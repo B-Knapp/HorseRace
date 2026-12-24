@@ -11,7 +11,7 @@ for(let n=0;n<300;n++){
  seed=before
  assert.deepEqual(simulate(field,random,false).rank,rank)
  gates[rank[0].gate]++;byStyle[rank[0].id]++
- assert(rank.every((h,i)=>h.time>0&&(!i||h.time>=rank[i-1].time)))
+ assert(rank.every((h,i)=>h.x>=DISTANCE&&h.time>0&&(!i||h.time>=rank[i-1].time)))
  let prev=-1
  for(const frame of frames){
   let first=0
@@ -21,10 +21,10 @@ for(let n=0;n<300;n++){
    assert(Math.abs(h.y)<=5.86&&h.energy>=0&&h.energy<=100)
    for(let j=0;j<i;j++){
     const a=frame[j]
-    if(Math.abs(h.x-a.x)<3.55)min=Math.min(min,Math.abs(h.y-a.y))
+    if(!['Finished','Retired'].includes(h.state)&&!['Finished','Retired'].includes(a.state)&&Math.abs(h.x-a.x)<3.55)min=Math.min(min,Math.abs(h.y-a.y))
    }
   })
-  if(frame[first].x>50&&frame[first].x<600){if(prev!==-1&&prev!==first)changes++;prev=first}
+  if(frame[first].x>50&&frame[first].x<DISTANCE){if(prev!==-1&&prev!==first)changes++;prev=first}
  }
 }
 console.log({gates,byStyle,states,min,changes})
@@ -55,8 +55,12 @@ eval(['field','race','market','game'].map(read).join('\n')+`
  assert.equal(position,0)
  tick(start+1200)
  assert(position>0)
- const first=race.rank[0].time,last=race.rank[race.rank.length-1].time
+ const first=race.rank[0].time,last=race.endTime
  assert(last>first)
+ const crossing=race.frames.findIndex(f=>f.some(h=>h.x>=LAP))/Hz
+ tick(start+crossing/.0015)
+ assert.equal(phase,1)
+ assert.equal(cash,10000)
  tick(start+(first+last)/2/.0015)
  assert.equal(phase,1)
  assert.equal(cash,10000)
