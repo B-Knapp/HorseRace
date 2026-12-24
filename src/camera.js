@@ -31,3 +31,42 @@ function direct(cam,s,T,xs,lead,wide,replay,focusLane){
   cam.lookAt(55,1,R)
  }
 }
+ // Precompute editorial shots from the recorded race, independent of render rate.
+function broadcastPlan(race){
+ const shots=[], candidates=[], finish=race.rank[0].time;
+ const order=f=>f.map((h,id)=>({h,id})).filter(o=>o.h.state!=='Retired'&&o.h.state!=='Finished').sort((a,b)=>b.h.x-a.h.x);
+ const weights={'Stumbling':8,'Temper tantrum':10,'Panic sprint':9,'Second wind':6,'Retired':3};
+ for(const e of race.events)if(e.kind!=='Retired')candidates.push({time:e.time-.55,id:e.id,kind:'Incident',label:e.kind,score:weights[e.kind]||5});
+ for(let t=5;t<finish-5;t+=1){
+  const a=order(race.frames[Math.floor(t*Hz)]),b=order(race.frames[Math.floor((t-3)*Hz)]);
+  if(a.length<2)continue;
+  if(a[0].id!==b[0]?.id)candidates.push({time:t-.7,id:a[0].id,kind:'Overtake',score:8});
+  for(let j=0;j<a.length;j++){const old=b.findIndex(o=>o.id===a[j].id);if(old-j>=3)candidates.push({time:t-.8,id:a[j].id,kind:'Comeback',score:7});}
+  if(a[0].h.x-a[1].h.x<4)candidates.push({time:t,id:a[0].id,kind:'Battle',score:4});
+ }
+ let t=0;
+ while(t<finish-5){
+  const available=candidates.filter(c=>c.time>=t&&c.time<t+2.5&&c.time<finish-8).sort((a,b)=>b.score-a.score||a.time-b.time);
+  const c=t>=4?available[0]:null;
+  if(c){shots.push({...c,start:c.time,end:Math.min(c.time+4,finish-5)});t=c.time+6;}
+  else{const kind=t===0?'Start':shots.length%3===1?'Aerial':'Low angle';shots.push({kind,start:t,end:Math.min(t+3.5,finish-5)});t+=7;}
+ }
+ return shots;
+}
+function broadcastShot(plan,t,lead){
+ if(lead>=DISTANCE-85)return {kind:'Finish'};
+ return plan.find(s=>t>=s.start&&t<s.end)||{kind:'Tracking'};
+}
+function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
+ const xs=frame.map(h=>h.x);
+ direct(cam,s,T,xs,lead,wide,replay||shot.kind==='Finish',null);
+ if(wide||replay||shot.kind==='Finish'||shot.kind==='Tracking')return;
+ const h=frame[shot.id]||frame[xs.indexOf(lead)];
+ const [x,z,a]=track(h.x-1.85,h.y);
+ const aerial=shot.kind==='Aerial',start=shot.kind==='Start',battle=shot.kind==='Battle'||shot.kind==='Overtake';
+ const d=Math.max(aerial?42:start?25:battle?20:13,(aerial?60:start?32:battle?25:17)/cam.aspect);
+ const height=aerial?d*.95:start?d*.55:shot.kind==='Low angle'?2.2:d*.32;
+ const ahead=start?.65:shot.kind==='Low angle'?.8:.25;
+ cam.position.set(x+d*(Math.sin(a)+ahead*Math.cos(a)),height,z+d*(Math.cos(a)-ahead*Math.sin(a)));
+ cam.lookAt(x,1.3,z);
+}
