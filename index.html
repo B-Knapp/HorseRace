@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>ITRF • Bellweather Park</title>
+<style>
+*{box-sizing:border-box}body{background:#081d21;color:#f3f3df;margin:0 auto;max-width:1220px;padding:2vw;font:15px Arial}header,footer,section{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}strong{font:italic 900 30px Arial;letter-spacing:-2px;color:#dcff68}small,b{letter-spacing:1.5px;font-size:11px}small{color:#abcbc6}main{position:relative;margin:16px 0}canvas{width:100%;height:clamp(260px,33vw,445px);display:block;border-radius:12px}#tag,#order{position:absolute;background:#05191deb;padding:10px 16px;border-radius:6px;left:12px;top:12px;font-weight:bold}#order{top:auto;bottom:12px;max-width:94%}article{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}button,input{font:inherit;background:#163438;color:inherit;border:1px solid #305053;border-radius:7px;padding:10px;cursor:pointer}article button{display:flex;align-items:center;gap:12px;text-align:left}button:hover,.pick{border-color:#dcff68;background:#254744}i{padding:6px 10px;border-radius:4px;font-weight:bold;color:white;text-shadow:0 1px 3px black}em{margin-left:auto;font:bold 17px monospace;color:#dcff68}#go{background:#dcff68;color:#092125;font-weight:bold;padding:14px 28px}input{width:92px}footer{padding:14px 0}#result{line-height:1.7;color:#dcff68}button:disabled{cursor:default} @media(max-width:740px){article{grid-template-columns:1fr}header small{display:none}}
+#telemetry{display:block;margin:8px 0 16px;color:#dcff68}article button{flex-wrap:wrap} article small{display:block!important;letter-spacing:.5px}button[hidden]{display:none}#result{padding-bottom:16px}</style>
+<header><div><strong>ITRF ///</strong>　<small>INTERNATIONAL THOROUGHBRED RACING FEDERATION</small></div><div id=bank></div></header>
+<main><button hidden id="angle" style="position:absolute;right:10px;top:56px;z-index:2;background:#071d20dc">Oval view</button><canvas id=view></canvas><div id=tag></div><div id=order></div></main><small id=telemetry></small>
+<section><b id=heading></b><small id=mode>WIN MARKET • DECIMAL ODDS</small></section>
+<article id=card></article>
+<footer><label>Stake　<input id=stake type=number min=1 value=100></label><span id=ticket></span><button hidden id=replay>Finish replay</button><button id=go></button></footer><div id=result></div>
+<script src="src/field.js"></script>
+<script src="src/race.js"></script>
+<script src="src/market.js"></script>
+<script src="src/camera.js"></script>
+<script src="src/render.js"></script>
+<script src="src/game.js"></script>
