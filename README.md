@@ -1,4 +1,4 @@
-# HorseRace · ITRF v0.8.2-dev
+# HorseRace · ITRF v0.8.3-dev
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
@@ -76,3 +76,7 @@ Run `node test-runner.cjs` to check the GLB and animation pose weights, transiti
 - Replaced polygon tree crowns with seeded branching trees and alpha-tested individual-leaf textures, batched into instanced foliage, trunks and soft ground shadows. Added layered woodland, hazy rolling hills and a procedural cloud/sky panorama.
 - Higher-resolution turf textures, subtle mowing on the actual track and infield, natural wear, revised lighting and fog, sturdier white rails, a gravel maintenance path, infield board and planting beds, and more detailed grandstand facades. The optional oval overview includes more of the venue.
 - All scenery is generated locally; no new network assets, full-scene shadow maps, or changes to horses, jockeys, simulation, odds or broadcast shot selection.
+
+## 0.8.3 - Smooth opening camera
+
+- The start shot eases its framing from the gate to the leading group over 16-40 m, instead of snapping from center track to an individual leader and instantly widening at 24 m. The fixed tripod, later broadcast cuts and incident priorities are unchanged.

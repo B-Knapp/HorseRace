@@ -3,6 +3,24 @@ const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
 const TRIALS=Number(process.env.HORSE_TRIALS||300)
 for(const name of ['camera','render','game','runner-motion','runner','gate','standings'])new Function(read(name))
 eval(['field','race','jockey','market','camera','standings'].map(read).join('\n')+`
+// Opening shot: continuous pan/zoom through the old 24 m framing switch
+// and when different lanes exchange the lead.
+const f1=[{x:23.999,y:-5},{x:23.997,y:5},{x:21,y:0}]
+const f2=[{x:24.001,y:-5},{x:24.003,y:5},{x:21.006,y:0}]
+const o1=startCameraFraming(f1,23.999),o2=startCameraFraming(f2,24.003)
+assert(Math.hypot(o1.x-o2.x,o1.z-o2.z)<.02)
+assert(Math.abs(o1.width-o2.width)<.01)
+assert.equal(startCameraFraming(f1,0).width,23)
+assert.equal(startCameraFraming(f1,45).width,32)
+let prev=null
+for(let m=0;m<=48;m+=.05){
+ const f=Array.from({length:8},(_,i)=>({x:m-.2*(i%3),y:(i-3.5)*1.6}))
+ const o=startCameraFraming(f,m)
+ assert(Number.isFinite(o.x+o.z+o.width))
+ if(prev){assert(Math.hypot(o.x-prev.x,o.z-prev.z)<.085);assert(Math.abs(o.width-prev.width)<.04)}
+ prev=o
+}
+console.log('Continuous first-turn camera framing and lead exchanges passed')
 // Predictive swerve checks: detect a downed horse before contact, and choose the open side.
 const a={id:0,x:100,y:0,aim:0,v:16,fallPose:0,avoidId:-1}
 const b={id:1,x:124,y:0,v:0,dnf:true,fallPose:1}

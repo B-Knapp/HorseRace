@@ -68,6 +68,19 @@ function broadcastPlan(race){
 function broadcastShot(plan,t,lead){
  return plan.find(s=>t>=s.start&&t<s.end)||{kind:'Tracking'};
 }
+// Ease from the starting gate framing to the moving pack during the first
+// bend. Weight the leading group rather than snapping to whichever runner
+// happens to move into first place.
+function startCameraFraming(frame,lead){
+ const u=clamp((lead-16)/24,0,1),blend=u*u*(3-2*u)
+ let lane=0,total=0
+ for(const h of frame){
+  const w=Math.exp(-Math.max(0,lead-h.x)/8)
+  lane+=h.y*w;total+=w
+ }
+ const [x,z]=track(lead-1-.85*blend,blend*lane/Math.max(total,1e-6))
+ return {x,z,width:23+9*blend}
+}
 // Period television coverage: stationary trackside cameras on tripods and towers.
 function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  const xs=frame.map(h=>h.x);
@@ -75,7 +88,8 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  if(!s.fog)s.fog=new T.Fog(0xc1d8de,100,410);
  const h=frame[shot.id]||frame[xs.indexOf(lead)];
  const focusRider=shot.kind==='Incident'&&shot.label?.startsWith('Jockey')&&h.riderBlend>.35;
- const [x,z]=focusRider?track(h.riderX,h.riderY):shot.kind==='Start'&&lead<24?track(lead-1,0):track(h.x-1.85,h.y);
+ const opening=shot.kind==='Start'?startCameraFraming(frame,lead):null;
+ const [x,z]=opening?[opening.x,opening.z]:focusRider?track(h.riderX,h.riderY):track(h.x-1.85,h.y);
  // Select a physical camera once per editorial shot, then pan and zoom only.
  if(!shot.mount){
   if(shot.kind==='Start'){const [cx,cz]=track(15,18);shot.mount=[cx,4.8,cz]}
@@ -89,7 +103,7 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  cam.position.set(cx,cy,cz);
  cam.lookAt(x,1.4,z);
  const distance=Math.hypot(cx-x,cy-1.4,cz-z);
- const width=shot.kind==='Incident'?18:shot.kind==='Start'?(lead<24?23:32):32;
+ const width=opening?opening.width:shot.kind==='Incident'?18:32;
  cam.fov=Math.max(12,Math.min(65,2*Math.atan(width/(2*Math.max(.5,cam.aspect)*Math.max(1,distance)))*180/Math.PI));
  cam.updateProjectionMatrix();
 }
