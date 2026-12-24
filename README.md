@@ -1,25 +1,19 @@
-# HorseRace · ITRF
+# HorseRace · ITRF v0.3
 
-Clone the project on a new machine with `git clone https://github.com/B-Knapp/HorseRace.git`. Open **outputs/ITRF-Oval.html** in a browser to play v0.2. No build is required. Three.js loads from jsDelivr. Offline, the race runs on a 2D map.
+Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
-Pick one of eight runners, enter a fictional credit stake and select **Bet & race**. Switch between the broadcast and **Oval view** during the 600 m race. Your balance resets on reload.
+Choose a runner, enter a stake in fictional credits and select **Bet & race**. G1 is closest to the rail. Each market uses 300 fresh simulations with the displayed gate draw. The live race uses a separate random sequence. Finish replay shows the last 1.25 seconds at quarter speed. Balances reset on reload.
 
 ## Development
 
-- `outputs/ITRF-Oval.html` contains the current playable game.
-- `outputs/ITRF.html` preserves the original straight course.
-- `work/oval.cjs` generates an intermediate oval version from the original.
-- `work/test.cjs` applies the final camera and timing changes and runs 20 simulated races. It does not test WebGL.
+The classic scripts in src run in the order listed in index.html so local file URLs work. Field assigns gates and traits, race runs a 15 Hz simulation, market calculates odds and payouts, camera chooses shots, render draws the scene, and game controls playback and betting.
 
-To reproduce v0.2 from the repository root with Node.js (tested on 24), run the following in order. **These commands overwrite outputs/ITRF-Oval.html.** Commit any direct edits before rebuilding.
+Run `node test.cjs` from the repository root for 300 seeded races, headless versus recorded result comparisons, separation checks, and a simulated bet and replay. This does not test WebGL.
 
-```sh
-node work/oval.cjs
-node work/test.cjs
-```
+Outside paths cover more ground. An arcade speed adjustment offsets 78% of the bend radius difference. Inside gates retain an edge. Contact and stumbling are approximations. The finish is timed by interpolating the nose position between simulation steps.
 
-Before switching machines, commit and push your changes. Run `git pull --ff-only` in an existing checkout before resuming.
+## Switching machines
 
-## Next steps
+Clone https://github.com/B-Knapp/HorseRace.git or run `git pull --ff-only` in a clean existing checkout. Commit and push edits before switching machines.
 
-Verify camera framing in a WebGL browser. The horses currently keep fixed lanes and share a centreline distance for scoring. The next proposed milestone is pack behaviour, including passing, positioning on bends and stamina.
+The outputs and work directories preserve the v0.1 and v0.2 prototypes. Their scripts are unnecessary for v0.3.
