@@ -90,3 +90,10 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 - The main hosted game automatically loads the converted runtime cow GLB as the eighth runner, using the same race simulation and current hot-seat save as previous releases.
 - Cow: Low Poly Cow 3D Model – Holstein Dairy Rigged Animated, by RetroStyle Games, acquired from Fab by the project owner: https://www.fab.com/listings/01a64d14-45b2-461c-ad7e-f35f8199406c . The GLB is integrated for use by the game; the original FBX package and source textures are not included. The cow does not fall under the Quaternius CC0 notice, and no separate asset redistribution or reuse license is asserted. The listing's exact license designation was not visible when checked.
 - The optional private test page retains local file selection and its own separate saved session.
+
+## 0.9.1 - Randomized exotic roster and camel
+
+- Eight runners per race, with six guaranteed horses and two rotating slots. Each lineup has one or two unusual animals, chosen before odds are calculated; the assigned names, gates, colors and species remain fixed throughout the race and replay. Both unusual animals can occupy either rotating slot. No species speed bonus or penalty, race physics change or change to existing hot-seat saves.
+- User-supplied dromedary-camel-rigged.glb was simplified in Blender from 300,000 to 18,000 triangles, retaining 66 joints, skin weights, PBR textures and Idle, Walk and Gallop clips. The runtime GLB has a model-specific saddle, animated skin-surface attachment, jaw reins, procedural fall/rear and ground correction. Original high-poly model is not included; source and license were not supplied for the camel.
+- Intake check: reindeer, polar bear, buffalo, red deer stag, grizzly bear and donkey are static meshes of roughly 800,000 triangles each with no skin or animation. They are not yet in the game.
+- Run node test-roster.cjs to check the camel runtime rig and 80 varied fields. All three animal categories won races in the seeded sample.

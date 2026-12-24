@@ -93,7 +93,10 @@ function init3(asset){
  previewSelect.hidden=rateButton.hidden=!preview
  if(phase!==0)inspect=false
  if(!inspect)inspectButton.textContent='Animation lab'
- horses.forEach(({root,pose},i)=>{
+ horses.forEach((variants,i)=>{
+  const active=variants[field[i].species]||variants.horse
+  for(const variant of Object.values(variants))if(variant!==active)variant.hide()
+  const {root,pose}=active
   root.visible=preview?choice===i:true
   if(preview){
    root.position.set(0,0,0);root.rotation.y=0
@@ -109,7 +112,7 @@ function init3(asset){
  if(preview){
   const incident=+previewSelect.value>=16
   cam.fov=incident?33:32;cam.updateProjectionMatrix()
-  cam.position.set(incident?-.1:.7,2.25,Math.max(incident?6.3:5.6,(incident?8.8:7.6)/cam.aspect));cam.lookAt(incident?-.48:0,incident?1.13:1.35,incident?.45:0)
+  cam.position.set(incident?-.1:.7,2.25,Math.max(incident?6.3:5.6,(incident?8.8:7.6)/cam.aspect));cam.lookAt(incident?-.48:0,incident?1.13:field[choice].species==='camel'?1.65:1.35,incident?.45:0)
  }
  dust.draw(race?.frames,t,cam,canvas.height,(phase===1||phase===3)&&!preview)
  r.render(s,cam)

@@ -43,7 +43,7 @@ function renderPlayers(){
   const name=document.createElement('strong'),balance=document.createElement('span'),note=document.createElement('small')
   name.textContent=p.name
   balance.textContent=fmt(p.balance-(phase===1?(b?.stake||0):0))+' cr'
-  note.textContent=o?(o.won?'Won +':'Lost ')+fmt(o.delta)+' cr':b?markets[b.market]+' · #'+(b.runner+1)+' '+names[b.runner]+' · '+fmt(b.stake)+' cr':p.balance===0?'Out of credits':b===null?'Passed':i===activePlayer&&phase===0?'Your betting turn':'Waiting to bet'
+  note.textContent=o?(o.won?'Won +':'Lost ')+fmt(o.delta)+' cr':b?markets[b.market]+' · #'+(b.runner+1)+' '+field[b.runner].name+' · '+fmt(b.stake)+' cr':p.balance===0?'Out of credits':b===null?'Passed':i===activePlayer&&phase===0?'Your betting turn':'Waiting to bet'
   if(o)note.className=o.won?'win-note':'loss-note'
   card.append(name,balance,note);bar.append(card)
  }
@@ -99,7 +99,7 @@ function select(id){
  if(phase||!ready||activePlayer<0)return
  choice=id;marketUI(false)
  $('card').innerHTML=field.map(h=>'<button class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+' <small>G'+(h.gate+1)+' · '+h.style+'</small><em>'+h.odds[market].toFixed(2)+'</em></button>').join('')
- $('ticket').textContent=markets[market]+' · '+names[id]+' · Return '+fmt(Math.round(+$('stake').value*field[id].odds[market]))+' cr'
+ $('ticket').textContent=markets[market]+' · '+field[id].name+' · Return '+fmt(Math.round(+$('stake').value*field[id].odds[market]))+' cr'
 }
 $('stake').oninput=()=>select(choice)
 function lockBet(skip=false){
@@ -161,13 +161,13 @@ function tick(now){
  const liveLeader=frame.map((h,id)=>({h,id})).filter(r=>r.h.state!=='Retired').sort((a,b)=>b.h.x-a.h.x)[0]?.id??leader
  currentShot=phase===1?broadcastShot(shotPlan,t,lead):{kind:phase===0?'Start':'Finish'}
  $('tag').textContent=phase===3?'REPLAY • ¼ SPEED':phase===2&&!race.rank.length?'OFFICIAL / NO FINISHERS':phase===2?'OFFICIAL • '+race.rank[0].name+' +'+((race.rank[1]?.time??race.rank[0].time)-race.rank[0].time).toFixed(3)+' s':phase===1&&race.rank.length&&t>=race.rank[0].time?'WINNER • '+race.rank[0].name+' • '+race.rank.filter(h=>h.time<=t).length+'/'+field.length+' finished • '+race.events.filter(e=>e.kind==='Retired'&&e.time<=t).length+' DNF':phase?'LIVE • LAP '+Math.min(2,Math.floor(lead/LAP)+1)+'/2 • '+Math.max(0,Math.ceil(DISTANCE-lead))+' m left':'BELLWEATHER PARK • 1200 M'
- $('order').textContent=phase===1&&race.rank.length&&t>=race.rank[0].time?'Waiting for remaining runners':phase?'Leader • '+names[liveLeader]:'Pick a winner below'
+ $('order').textContent=phase===1&&race.rank.length&&t>=race.rank[0].time?'Waiting for remaining runners':phase?'Leader • '+field[liveLeader].name:'Pick a winner below'
  const recent=phase===1?race.events.filter(e=>e.time<=t&&e.time>t-2).at(-1):null
- if(recent)$('order').textContent=names[recent.id]+' • '+recent.kind
+ if(recent)$('order').textContent=field[recent.id].name+' • '+recent.kind
  if(phase===1)$('order').textContent+=' | '+currentShot.kind+' CAM'
  if(phase)renderStandings(frame,t)
  const h=frame[choice]
- $('telemetry').textContent=phase?names[choice]+'  /  '+h.state+'  /  '+Math.round(h.speed*3.6)+' km/h  /  '+Math.round(h.energy)+'% stamina':'G1 is the inside gate • Draw changes each race'
+ $('telemetry').textContent=phase?field[choice].name+'  /  '+h.state+'  /  '+Math.round(h.speed*3.6)+' km/h  /  '+Math.round(h.energy)+'% stamina':'G1 is the inside gate • Draw changes each race'
  ;(draw3||flat)(xs,lead,t,frame)
  requestAnimationFrame(tick)
 }
