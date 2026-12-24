@@ -6,7 +6,7 @@ assert.equal(data.length,data.readUInt32LE(8))
 const g=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)))
 for(const name of ['Head','Torso2'])assert(g.nodes.some(n=>n.name===name))
 for(const view of g.bufferViews)assert(view.byteOffset+view.byteLength<=g.buffers[0].byteLength)
-for(const name of ['Idle','Gallop','Walk','Idle_HitReact_Left']){
+for(const name of ['Idle','Gallop','Walk','Idle_HitReact_Left','Death']){
  const clip=g.animations.find(c=>c.name.endsWith('|'+name))
  for(const s of clip.samplers){
   const input=g.accessors[s.input],output=g.accessors[s.output]
@@ -16,9 +16,9 @@ for(const name of ['Idle','Gallop','Walk','Idle_HitReact_Left']){
 }
 assert.equal(g.meshes[0].primitives.length,8)
 new Function(fs.readFileSync('src/runner.js','utf8'))
-console.log('Runner mesh, attachment bones and four clip references passed')
+console.log('Runner mesh, attachment bones and five clip references passed')
 
-eval(fs.readFileSync('src/runner-motion.js','utf8')+`
+eval(fs.readFileSync('src/race.js','utf8')+'\n'+fs.readFileSync('src/runner-motion.js','utf8')+`
 const base={cycle:12,speed:16,energy:80,state:'Cruising'}
 const normal=runnerMotion(base,0,3)
 for(const [label,state,speed,energy] of motionPreviews){
@@ -41,5 +41,17 @@ assert.deepEqual(motionAt(frames,11.3,0),motionAt(frames,11.3,0))
 const replay=runnerMotion({...base,motion:motionAt(frames,12.5,0)},0,12.5/15)
 runnerMotion(base,0,999)
 assert.deepEqual(runnerMotion({...base,motion:motionAt(frames,12.5,0)},0,12.5/15),replay)
-console.log('Independent pose weights, previews, transition and replay checks passed')
+assert.equal(incidentProfile('Falling',0).state,'Falling')
+assert.equal(incidentProfile('Falling',1).state,'Down')
+assert.equal(incidentProfile('Falling',1).fall,1)
+assert.equal(incidentProfile('Falling',3).state,'Recovering')
+assert(incidentProfile('Falling',3.6).fall<incidentProfile('Falling',3).fall)
+assert.equal(incidentProfile('Falling',5).fall,0)
+assert(incidentProfile('Rearing',1.0).rear>.8)
+assert.equal(incidentProfile('Rearing',2).rear,0)
+const down=runnerMotion({...base,state:'Down',speed:0,fallPose:1},1,2)
+assert.equal(down.weights.Death,1)
+assert.equal(down.weights.Gallop,0)
+assert(runnerMotion({...base,rearPose:1,speed:0,state:'Rearing'},1,2).pitch>.6)
+console.log('Independent pose weights, previews, transition, incidents and replay checks passed')
 `)

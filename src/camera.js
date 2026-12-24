@@ -33,20 +33,21 @@ function direct(cam,s,T,xs,lead,wide,replay,focusLane){
 }
  // Precompute editorial shots from the recorded race, independent of render rate.
 function broadcastPlan(race){
- const shots=[], finish=race.rank[0].time, minimum=9, anticipation=2.25;
+ const shots=[], finish=race.rank[0]?.time??race.endTime, minimum=9, anticipation=2.25;
  const finishStart=Math.max(0,finish-5);
- const major=new Set(['Stumbling','Temper tantrum','Falling','Fall','Collision','Jockey falls']);
+ const major=new Set(['Stumbling','Temper tantrum','Rearing','Falling','Fall','Collision','Jockey falls']);
  const events=race.events.filter(e=>major.has(e.kind)).slice();
  // Include physical stumbles that originate outside the random incident engine.
  for(let k=1;k<race.frames.length;k++)for(let id=0;id<race.frames[k].length;id++){
   if(race.frames[k][id].state==='Stumbling'&&race.frames[k-1][id].state!=='Stumbling'&&!events.some(e=>e.id===id&&Math.abs(e.time-k/Hz)<1))
    events.push({time:k/Hz,id,kind:'Stumbling'});
  }
- const incidents=events.map(e=>({...e,start:Math.max(0,e.time-anticipation)})).filter(e=>e.time<finishStart).sort((a,b)=>a.start-b.start);
+ const importance=e=>e.kind==='Falling'||e.kind==='Fall'||e.kind==='Jockey falls'?3:e.kind==='Rearing'||e.kind==='Collision'?2:1;
+ const incidents=events.map(e=>({...e,priority:importance(e),start:Math.max(0,e.time-anticipation)})).filter(e=>e.time<finishStart).sort((a,b)=>a.start-b.start);
  const order=t=>race.frames[Math.min(race.frames.length-1,Math.max(0,Math.floor(t*Hz)))].map((h,id)=>({h,id})).filter(o=>o.h.state!=='Retired'&&o.h.state!=='Finished').sort((a,b)=>b.h.x-a.h.x);
  let t=0,previous='';
  while(t<finishStart){
-  const urgent=incidents.find(e=>e.start<=t+.001&&e.time>=t);
+  const urgent=incidents.filter(e=>e.start<=t+.001&&e.time>=t).sort((a,b)=>b.priority-a.priority||a.time-b.time)[0];
   let shot;
   if(urgent)shot={kind:'Incident',id:urgent.id,label:urgent.kind};
   else if(!shots.length)shot={kind:'Start'};
@@ -57,8 +58,8 @@ function broadcastPlan(race){
    else shot={kind:previous==='Tracking'?(shots.length%2?'Grandstand':'Rail'):'Tracking'};
   }
   let end=Math.min(finishStart,t+(urgent?minimum:previous==='Tracking'?minimum:12));
-  const next=incidents.find(e=>e.start>t+.001&&e.start<end);
-  if(next&&!urgent)end=next.start;
+  const next=incidents.find(e=>e.start>t+.001&&e.start<end&&(!urgent||e.priority>urgent.priority));
+  if(next)end=next.start;
   shots.push({...shot,start:t,end});previous=shot.kind;t=end;
  }
  shots.push({kind:'Finish',start:finishStart,end:Infinity});

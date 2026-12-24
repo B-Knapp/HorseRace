@@ -1,7 +1,7 @@
 const fs=require("fs"),zlib=require('zlib')
 const b=fs.readFileSync(process.argv[2]),n=b.readUInt32LE(12)
 const g=JSON.parse(b.subarray(20,20+n)),data=b.subarray(28+n)
-g.animations=g.animations.filter(a=>/\|(Idle|Gallop|Walk|Idle_HitReact_Left)$/.test(a.name))
+g.animations=g.animations.filter(a=>/\|(Idle|Gallop|Walk|Idle_HitReact_Left|Death)$/.test(a.name))
 const accessors=[],views=[],chunks=[],ids=new Map(),vmap=new Map()
 let size=0
 function keep(i){
@@ -29,4 +29,4 @@ const l=Buffer.byteLength(json),out=Buffer.concat([ints(0x46546c67,2,28+l+size,l
 fs.writeFileSync('work/trim.glb',out)
 const content=zlib.gzipSync(out,{level:9}).toString('base64')
 console.log(content.length)
-fs.writeFileSync('src/runner-data.js',"// Quaternius, Ultimate Animated Animal Pack (CC0), four clips, gzip GLB\nconst runnerData='"+content+"'\n")
+fs.writeFileSync('src/runner-data.js',"// Quaternius, Ultimate Animated Animal Pack (CC0), five clips, gzip GLB\nconst runnerData='"+content+"'\n")

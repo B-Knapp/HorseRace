@@ -38,13 +38,13 @@ $('go').onclick=()=>{
  race=simulate(field);shotPlan=broadcastPlan(race);start=performance.now();select(choice);$('bank').textContent=(cash-bet).toLocaleString()+' credits'
 }
 function finish(){
- phase=2;$('replay').hidden=false;let won=pays(race.rank,choice,market),old=cash
+ phase=2;$('replay').hidden=!race.rank.length;let won=pays(race.rank,choice,market),old=cash
  cash=settle(cash,bet,field[choice].odds[market],won);select(choice)
  $('go').disabled=false;$('go').textContent=cash?'Next race →':'Restart with 10,000'
  $('result').textContent=markets[market]+' • '+names[choice]+' • '+(won?'Won +':'Lost ')+(cash-old)+' credits　|　'+race.rank.map((h,i)=>(i+1)+'. '+h.name+' '+h.time.toFixed(2)+'s').join('　 ')+(race.retired.length?' | DNF: '+race.retired.map(h=>h.name).join(', '):'')
 }
 $('replay').onclick=()=>{
- if(phase!==2)return
+ if(phase!==2||!race.rank.length)return
  phase=3;start=performance.now();$('go').disabled=true;$('replay').hidden=true
 }
 function tick(now){
@@ -52,7 +52,7 @@ function tick(now){
  if(phase){
   // A queued animation frame may predate the click that started playback.
   const elapsed=Math.max(0,now-start)
-  const winnerTime=race.rank[0].time
+  const winnerTime=race.rank[0]?.time??race.endTime
   const end=phase===3?winnerTime:race.endTime
   if(phase===1){
    t=Math.min(end,elapsed*.0015)
@@ -64,14 +64,14 @@ function tick(now){
   const f=clamp(t*Hz,0,race.frames.length-1),k=Math.floor(f)
   frame=race.frames[k].map((h,i)=>{
    const next=race.frames[k+1]?.[i]||h,out={...h}
-   for(const key of ['x','y','v','speed','cycle','energy'])out[key]+=(next[key]-h[key])*(f-k)
+   for(const key of ['x','y','v','speed','cycle','energy','fallPose','rearPose'])out[key]+=(next[key]-h[key])*(f-k)
    out.motion=motionAt(race.frames,f,i)
    return out
   })
  }
  let xs=frame.map(h=>h.x),lead=Math.max(...xs),leader=xs.indexOf(lead)
  currentShot=phase===1?broadcastShot(shotPlan,t,lead):{kind:phase===0?'Start':'Finish'}
- $('tag').textContent=phase===3?'REPLAY • ¼ SPEED':phase===2?'OFFICIAL • '+race.rank[0].name+' +'+(race.rank[1].time-race.rank[0].time).toFixed(3)+' s':phase===1&&t>=race.rank[0].time?'WINNER • '+race.rank[0].name+' • '+race.rank.filter(h=>h.time<=t).length+'/'+field.length+' finished • '+race.events.filter(e=>e.kind==='Retired'&&e.time<=t).length+' DNF':phase?'LIVE • LAP '+Math.min(2,Math.floor(lead/LAP)+1)+'/2 • '+Math.max(0,Math.ceil(DISTANCE-lead))+' m left':'BELLWEATHER PARK • 1200 M'
+ $('tag').textContent=phase===3?'REPLAY • ¼ SPEED':phase===2&&!race.rank.length?'OFFICIAL / NO FINISHERS':phase===2?'OFFICIAL • '+race.rank[0].name+' +'+((race.rank[1]?.time??race.rank[0].time)-race.rank[0].time).toFixed(3)+' s':phase===1&&race.rank.length&&t>=race.rank[0].time?'WINNER • '+race.rank[0].name+' • '+race.rank.filter(h=>h.time<=t).length+'/'+field.length+' finished • '+race.events.filter(e=>e.kind==='Retired'&&e.time<=t).length+' DNF':phase?'LIVE • LAP '+Math.min(2,Math.floor(lead/LAP)+1)+'/2 • '+Math.max(0,Math.ceil(DISTANCE-lead))+' m left':'BELLWEATHER PARK • 1200 M'
  $('order').textContent=phase===1&&t>=race.rank[0].time?'Waiting for remaining runners':phase?'Leader • '+names[leader]:'Pick a winner below'
  const recent=phase===1?race.events.filter(e=>e.time<=t&&e.time>t-2).at(-1):null
  if(recent)$('order').textContent=names[recent.id]+' • '+recent.kind

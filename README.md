@@ -1,4 +1,4 @@
-# HorseRace · ITRF v0.7.0-dev
+# HorseRace · ITRF v0.7.1-dev
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
@@ -14,11 +14,11 @@ Open lab.html with internet access and WebGL, then select the ITRF-001 evaluatio
 
 ## Horse models and motion
 
-Quaternius [Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html), CC0. The four retained clips are idle, walk, gallop and a left hit reaction for a stumble overlay. No Blender install or asset download is needed to play. The compressed GLB ships in src/runner-data.js. To rebuild it from the original evaluation pack, run `node pack-runner.cjs path/to/Quaternius-Horse.glb` at the root.
+Quaternius [Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html), CC0. The five retained clips are idle, walk, gallop, a left hit reaction for a stumble overlay, and the original collapse clip for falls. No Blender install or asset download is needed to play. The compressed GLB ships in src/runner-data.js. To rebuild it from the original evaluation pack, run `node pack-runner.cjs path/to/Quaternius-Horse.glb` at the root.
 
-src/runner.js creates independent skeletons and jockeys. The saddle follows Torso2 and the reins follow the Head bone. The Stride view button previews the selected horse, with a dropdown for standing, walking, galloping, sprinting, tiredness, blocked racing, moving out, stumbling, tantrums, panic sprints, second wind and after-finish poses.
+src/runner.js creates independent skeletons and jockeys. The saddle follows Torso2 and the reins follow the Head bone. The Stride view button previews the selected horse, with a dropdown for standing, walking, galloping, sprinting, tiredness, blocked racing, moving out, stumbling, tantrums, panic sprints, second wind, after-finish poses, plus animated rear-and-settle and fall-and-recover sequences and a retired pose.
 
-The visual-only runner-motion layer derives horse gait, body accents, and independently timed jockey position, grip, head movement and posture from each recorded race frame. Short trailing blends ease changes between states. The same simulation time produces the same animation in replay. Race physics, odds, distances and broadcast camera behavior are unchanged in v0.7.0. Full falls, dismounts and remounts are not yet implemented. The original v0.4 assets are retained for reference.
+The visual-only runner-motion layer derives horse gait, body accents, and independently timed jockey position, grip, head movement and posture from each recorded race frame. Short trailing blends ease changes between states. The same simulation time produces the same animation in replay. In v0.7.1, rear incidents brake a horse nearly to a stop; falls transition through collapse, a variable time down and recovery, with a chance of retirement. Retired downed horses remain visible as stationary obstacles, including on the next lap. A runner boxed in behind multiple stopped horses may take a short backward step to clear space and change lanes. The odds sampler uses the same incident physics as live races. Major incident shots can interrupt lower-priority incidents, and finish coverage still takes precedence. Full jockey separation and remounting are planned for the next version; riders currently remain attached. The original v0.4 assets are retained for reference.
 
 ## Development
 

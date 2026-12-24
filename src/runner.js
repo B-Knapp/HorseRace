@@ -95,22 +95,44 @@ function makeStable(T,scene,part,asset){
   part(leather,0x36211a,0,.023,0,.056,.287,.306,.6,true)
   const local=bone=>root.worldToLocal(bone.getWorldPosition(new T.Vector3()))
   root.updateMatrixWorld(true)
+  const restBack=back.getWorldQuaternion(new T.Quaternion()).invert()
   const point=head.worldToLocal(root.localToWorld(new T.Vector3(1.607,1.696,0)))
   function pose(h,stride,time=0){
    const m=runnerMotion(h,id,time)
    for(const [name,action] of actions){
     const d=action.getClip().duration
     const fraction=name==='Idle'?time/d+id*.173:m.phase/(2*Math.PI)
-    action.time=d*((fraction%1+1)%1)
+    action.time=name==='Death'?d*Math.min(.999999,m.fall):d*((fraction%1+1)%1)
     action.setEffectiveWeight(m.weights[name]||0)
    }
    horseRig.rotation.set(m.roll,0,m.pitch)
-   horseRig.position.y=Math.abs(m.pitch)*.6
+   // Rear around the hind feet, rather than pitching the horse through the turf.
+   const pivot=.85
+   horseRig.position.set(m.rear?pivot*(Math.cos(m.pitch)-1):0,
+    m.rear?pivot*Math.sin(m.pitch):Math.abs(m.pitch)*.6,0)
    mixer.update(0)
    root.updateMatrixWorld(true)
-   saddle.position.copy(local(back)).add(new T.Vector3(-.131,.35,0))
-   leather.position.copy(root.worldToLocal(head.localToWorld(point.clone())))
-   jockey.pose(m,leather.position.clone().sub(saddle.position))
+   // Flex the forelegs while rearing; the mixer restores their animated pose each draw.
+   if(m.rear>.001){
+    const worldAxis=new T.Vector3(0,0,1).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
+    for(const side of ['L','R'])for(const [name,angle] of [['FrontUpperLeg',.48],['FrontLowerLeg',-1.15]]){
+     const bone=model.getObjectByName(name+'.'+side)
+     if(!bone)continue
+     const axis=worldAxis.clone().applyQuaternion(bone.parent.getWorldQuaternion(new T.Quaternion()).invert())
+     bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,angle*m.rear))
+     bone.updateWorldMatrix(false,true)
+    }
+   }
+   root.updateMatrixWorld(true)
+   // Attach the saddle to the changing body orientation in a rear or collapse.
+   const localBack=root.getWorldQuaternion(new T.Quaternion()).invert().multiply(back.getWorldQuaternion(new T.Quaternion()))
+   const bodyDelta=localBack.multiply(restBack)
+   saddle.quaternion.identity().slerp(bodyDelta,Math.max(m.rear,motionEase(0,.25,m.fall)))
+   saddle.position.copy(local(back)).add(new T.Vector3(-.131,.35,0).applyQuaternion(saddle.quaternion))
+   const mouth=head.localToWorld(point.clone())
+   leather.position.copy(root.worldToLocal(mouth.clone()))
+   saddle.updateWorldMatrix(true,false)
+   jockey.pose(m,saddle.worldToLocal(mouth))
   }
   return {root,pose,jockey}
  })

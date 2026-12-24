@@ -7,8 +7,8 @@ function motionIntent(h){
  const state=h.state,energy=h.energy??100
  return {
   drive:state==='Sprinting'||state==='Panic sprint'?1:state==='Second wind'?.7:0,
-  brace:state==='Stumbling'?1:0,
-  pull:state==='Temper tantrum'?1:state==='Finished'?.75:state==='Boxed in'?.55:0,
+  brace:['Stumbling','Falling','Down','Recovering'].includes(state)?1:0,
+  pull:state==='Rearing'?1:state==='Temper tantrum'?1:state==='Finished'?.75:state==='Boxed in'||state==='Backing away'?.55:0,
   side:state==='Moving out'?1:state==='Moving in'?-1:0,
   fatigue:1-motionEase(5,48,energy),
   finish:state==='Finished'?1:0,
@@ -39,21 +39,22 @@ function runnerMotion(h,id,time){
  const m=h.motion||motionIntent(h),speed=Math.max(0,h.speed)
  const gallop=motionEase(4,11,speed)
  const walk=motionEase(.15,3,speed)*(1-gallop)
- const run=gallop,react=.38*m.brace
- const weights={Idle:(1-run-walk)*(1-react),Walk:walk*(1-react),Gallop:run*(1-react),Idle_HitReact_Left:react}
+ const fall=motionClamp(h.fallPose??0),rear=motionClamp(h.rearPose??0)
+ const fallWeight=motionEase(0,.22,fall),run=gallop,react=.52*m.brace*(1-fallWeight)
+ const weights={Idle:(1-run-walk)*(1-react)*(1-fallWeight),Walk:walk*(1-react)*(1-fallWeight),Gallop:run*(1-react)*(1-fallWeight),Idle_HitReact_Left:react*(1-fallWeight),Death:fallWeight}
  const phase=h.cycle+id*.73,independent=time*(2.55+(id%3)*.23)+id*1.71
  const idle=1-motionEase(.4,4,speed)
  return {
-  weights,phase,run,walk,idle,react,
+  weights,phase,run,walk,idle,react,fall,rear,
   // Small body accents, while the leg animation remains driven by actual distance.
-  pitch:-.065*m.brace+.024*m.pull-.018*m.drive+.012*m.fatigue*run,
-  roll:.032*m.side+.027*m.brace*Math.sin(independent*2),
-  lean:motionClamp(.27+.68*run+.15*m.drive-.37*m.pull-.28*m.brace-.13*m.fatigue*run,.12,1.22),
+  pitch:(-.19*m.brace+.024*m.pull-.018*m.drive+.012*m.fatigue*run)*(1-fallWeight)*(1-rear)+.72*rear,
+  roll:(.032*m.side+.075*m.brace*Math.sin(independent*2))*(1-fallWeight)*(1-rear),
+  lean:motionClamp(.27+.68*run+.15*m.drive-.37*m.pull-.28*m.brace-.13*m.fatigue*run+.44*fall-.12*rear,.12,1.22),
   bounce:run*(.039+.022*m.fatigue+.016*m.drive)*Math.sin(phase-.55)+idle*.013*Math.sin(independent),
   sway:.035*m.side+.025*m.brace*Math.sin(independent*2)+.013*run*Math.sin(phase*.5+id),
-  hipX:-.119-.075*m.pull-.055*m.brace+.05*m.drive,
+  hipX:-.119-.075*m.pull-.055*m.brace+.05*m.drive-.08*rear,
   grip:motionClamp(.56+.17*m.drive-.2*m.pull-.13*m.brace+.035*Math.sin(independent),.28,.81),
-  handY:.19+.13*m.pull+.1*m.brace-.06*m.drive+.024*Math.sin(phase+.4)*run,
+  handY:.19+.13*m.pull+.1*m.brace-.06*m.drive+.024*Math.sin(phase+.4)*run+.09*rear,
   headYaw:.14*m.side+.12*idle*Math.sin(independent*.65)+.07*m.brace*Math.sin(independent*2),
   headPitch:-.065*run*Math.sin(phase-.25)+.055*m.pull-.05*m.drive,
   focus:m.finish,panic:m.panic
@@ -65,9 +66,15 @@ const motionPreviews=[
  ['Tired','Cruising',14,8],['Boxed in','Boxed in',14,70],
  ['Moving out','Moving out',16,80],['Stumble','Stumbling',9,65],
  ['Temper tantrum','Temper tantrum',2,85],['Panic sprint','Panic sprint',20,80],
- ['Second wind','Second wind',18,80],['After finish','Finished',6,15]
+ ['Second wind','Second wind',18,80],['After finish','Finished',6,15],['Rear & settle','Rearing',0,70],['Fall & recover','Falling',0,70],['Retired after fall','Retired',0,70]
 ]
 function motionPreview(index,time,stride){
- const [,state,speed,energy]=motionPreviews[index]||motionPreviews[2]
- return {state,speed,energy,cycle:time*speed*2*Math.PI/stride}
+ let [,state,speed,energy]=motionPreviews[index]||motionPreviews[2]
+ let rearPose=0,fallPose=0
+ if(index===12||index===13){
+  const t=time%(index===12?4:7),p=incidentProfile(index===12?'Rearing':'Falling',Math.max(0,t-1),1.7)
+  if(t<1){state='Cruising';speed=Math.max(0,14*(1-t));}
+  else{state=p.state||'Cruising';speed=p.state?0:12;rearPose=p.rear;fallPose=p.fall}
+ }else if(index===14)fallPose=1
+ return {state,speed,energy,cycle:time*speed*2*Math.PI/stride,fallPose,rearPose}
 }

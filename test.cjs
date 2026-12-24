@@ -1,15 +1,26 @@
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
 for(const name of ['camera','render','game','runner-motion','runner'])new Function(read(name))
-eval(['field','race','market'].map(read).join('\n')+`
+eval(['field','race','market','camera'].map(read).join('\n')+`
 let seed=1223
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-let gates=Array(8).fill(0),byStyle=Array(8).fill(0),states=new Set(),min=99,changes=0
+let gates=Array(8).fill(0),byStyle=Array(8).fill(0),states=new Set(),min=99,changes=0,falls=0,rears=0,recovered=0,retired=0,covered=0,eligible=0
 for(let n=0;n<300;n++){
  const field=createField(random),before=seed
- const {rank,frames}=simulate(field,random)
+ const race=simulate(field,random),{rank,frames,events}=race
  seed=before
- assert.deepEqual(simulate(field,random,false).rank,rank)
+ const fast=simulate(field,random,false)
+ assert.deepEqual(fast.rank,rank)
+ assert.deepEqual(fast.events,events)
+ assert(rank.length>=3)
+ assert(!events.some(e=>e.time===TIME_LIMIT),'A race reached its emergency timeout')
+ const plan=broadcastPlan(race)
+ for(const e of events){
+  if(e.kind==='Falling'){falls++;if(e.time<rank[0].time-5){eligible++;const shot=broadcastShot(plan,Math.max(0,e.time-.03));if(shot.kind==='Incident'&&shot.id===e.id&&shot.start<e.time)covered++}}
+  if(e.kind==='Rearing')rears++
+  if(e.kind==='Recovering')recovered++
+  if(e.kind==='Retired')retired++
+ }
  gates[rank[0].gate]++;byStyle[rank[0].id]++
  assert(rank.every((h,i)=>h.x>=DISTANCE&&h.time>0&&(!i||h.time>=rank[i-1].time)))
  let prev=-1
@@ -19,6 +30,9 @@ for(let n=0;n<300;n++){
    if(h.x>frame[first].x)first=i
    states.add(h.state)
    assert(Math.abs(h.y)<=5.86&&h.energy>=0&&h.energy<=100)
+   assert(h.fallPose>=0&&h.fallPose<=1&&h.rearPose>=0&&h.rearPose<=1)
+   if(h.state==='Down'||h.state==='Retired'&&h.fallPose===1)assert(h.speed<.01)
+   if(h.state==='Retired'&&h.fallPose===1)assert(h.v===0)
    for(let j=0;j<i;j++){
     const a=frame[j]
     if(!['Finished','Retired'].includes(h.state)&&!['Finished','Retired'].includes(a.state)&&Math.abs(h.x-a.x)<3.55)min=Math.min(min,Math.abs(h.y-a.y))
@@ -27,7 +41,10 @@ for(let n=0;n<300;n++){
   if(frame[first].x>50&&frame[first].x<DISTANCE){if(prev!==-1&&prev!==first)changes++;prev=first}
  }
 }
-console.log({gates,byStyle,states,min,changes})
+console.log({gates,byStyle,states,min,changes,falls,rears,recovered,retired,covered,eligible})
+assert(falls>0&&rears>0&&recovered>0&&retired>0)
+assert(covered/eligible>.65)
+assert(states.has('Down')&&states.has('Recovering'))
 assert(min>=1.1)
 assert(byStyle.every(n=>n>0))
 assert.equal(settle(100,20,3,true),140)
