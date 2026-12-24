@@ -1,8 +1,14 @@
-# HorseRace · ITRF v0.3
+# HorseRace · ITRF v0.4
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
 Choose a runner, enter a stake in fictional credits and select **Bet & race**. G1 is closest to the rail. Each market uses 300 fresh simulations with the displayed gate draw. The live race uses a separate random sequence. Finish replay shows the last 1.25 seconds at quarter speed. Balances reset on reload.
+
+## Horse models and motion
+
+Before betting, select a runner and click **Stride view** in WebGL mode to inspect its slow gallop. Starting the race restores the race camera. The live race and replay use recorded stride phase.
+
+The exported meshes ship in src/mesh.js. Blender is optional. To regenerate them with Blender 5.3, run `blender --background --factory-startup --python build_horse.py` from the repository root. Edit the cross sections in that script to change proportions. src/horse.js assembles the procedural limbs, silks, rider and tack.
 
 ## Development
 
