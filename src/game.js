@@ -19,7 +19,7 @@ async function openRace(){
  $('go').textContent='Pricing…'
  marketUI(true);await price(field)
 
- $('heading').textContent='RACE '+num+'　/　BELLWEATHER PARK　 •　600 M TURF'
+ $('heading').textContent='RACE '+num+'　/　BELLWEATHER PARK　 •　1200 M TURF'
  $('result').textContent='';$('stake').disabled=false;$('go').disabled=false;$('go').textContent='Bet & race →'
  $('stake').value=Math.min(cash,100);select(0)
 }
@@ -69,9 +69,9 @@ function tick(now){
   })
  }
  let xs=frame.map(h=>h.x),lead=Math.max(...xs),leader=xs.indexOf(lead)
- if(phase===1&&lastLeader!==leader&&lead>70&&lead<420&&t>cutUntil+2)cutUntil=t+1.9
+ if(phase===1&&lastLeader!==leader&&lead>70&&lead<DISTANCE-180&&t>cutUntil+2)cutUntil=t+1.9
  lastLeader=leader
- $('tag').textContent=phase===3?'REPLAY • ¼ SPEED':phase===2?'OFFICIAL • '+race.rank[0].name+' +'+(race.rank[1].time-race.rank[0].time).toFixed(3)+' s':phase===1&&t>=race.rank[0].time?'WINNER • '+race.rank[0].name+' • '+race.rank.filter(h=>h.time<=t).length+'/'+field.length+' finished • '+race.events.filter(e=>e.kind==='Retired'&&e.time<=t).length+' DNF':phase?'LIVE • '+Math.max(0,Math.ceil(600-lead))+' m left':'BELLWEATHER PARK • 600 M'
+ $('tag').textContent=phase===3?'REPLAY • ¼ SPEED':phase===2?'OFFICIAL • '+race.rank[0].name+' +'+(race.rank[1].time-race.rank[0].time).toFixed(3)+' s':phase===1&&t>=race.rank[0].time?'WINNER • '+race.rank[0].name+' • '+race.rank.filter(h=>h.time<=t).length+'/'+field.length+' finished • '+race.events.filter(e=>e.kind==='Retired'&&e.time<=t).length+' DNF':phase?'LIVE • LAP '+Math.min(2,Math.floor(lead/LAP)+1)+'/2 • '+Math.max(0,Math.ceil(DISTANCE-lead))+' m left':'BELLWEATHER PARK • 1200 M'
  $('order').textContent=phase===1&&t>=race.rank[0].time?'Waiting for remaining runners':phase?'Leader • '+names[leader]:'Pick a winner below'
  const recent=phase===1?race.events.filter(e=>e.time<=t&&e.time>t-2).at(-1):null
  if(recent)$('order').textContent=names[recent.id]+' • '+recent.kind
