@@ -58,7 +58,8 @@ function simulate(field,random=Math.random,record=true){
   const lead=pack[0].x
   for(const h of pack){
    if(k%Hz===0)h.noise=random()*1.2-.6
-   if(h.time||h.dnf)continue
+   if(h.dnf)continue
+   if(h.time){const distance=Math.min(h.v*dt,Math.max(0,DISTANCE+65+h.gate*4-h.x));h.x+=distance;h.cycle+=distance*2*Math.PI/h.stride;h.v=Math.max(0,h.v-2.2*dt);h.speed=distance*Hz;continue}
    if(t<h.delay)continue
    if(k%Hz===0&&h.x>20&&h.x<DISTANCE-30&&t> (h.incidentUntil||0)){
     const roll=random()
@@ -116,7 +117,7 @@ function simulate(field,random=Math.random,record=true){
    h.energy=clamp(h.energy+dt*(h.v<13?1.8:-cost),0,100)
    h.state=t<h.recover?'Stumbling':blocked?'Boxed in':dy>.001?'Moving out':dy<-.001?'Moving in':sprint?'Sprinting':draft?'Drafting':'Cruising'
    if(t<h.incidentUntil)h.state=h.incident
-   if(!h.time&&h.x>=DISTANCE){h.time=t+dt*(1-(h.x-DISTANCE)/dx);h.state='Finished';h.speed=h.v=0}
+   if(!h.time&&h.x>=DISTANCE){h.time=t+dt*(1-(h.x-DISTANCE)/dx);h.state='Finished'}
   }
   if(record)save()
   if(pack.every(h=>h.time||h.dnf))break
