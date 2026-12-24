@@ -8,16 +8,21 @@ function track(m,lane=0){
 }
 const LAP=600, DISTANCE=1200, TIME_LIMIT=180
 const Hz=15, dt=1/Hz
+const STALL_WIDTH=1.6,GATE_OPEN_TIME=.18,GATE_CLEAR_START=4.5,GATE_CLEAR_END=13.5
+function gateState(t){
+ const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
+ return {open:ease(t/GATE_OPEN_TIME),withdraw:ease((t-GATE_CLEAR_START)/(GATE_CLEAR_END-GATE_CLEAR_START))}
+}
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 function curve(x){x=((x%LAP)+LAP)%LAP;return (x>=20&&x<170)||(x>=320&&x<470)}
 function initial(field){
- return field.map(h=>({name:h.name,id:h.id,gate:h.gate,stride:h.stride,rating:h.rating,corner:h.corner,form:0,delay:0,kick:0,stumble:0,recover:0,noise:0,speed:0,x:0,y:(h.gate-3.5)*1.6,v:0,energy:100,
-  aim:(h.gate-3.5)*1.6,cycle:0,state:'Ready',time:0,travel:0,fallPose:0,rearPose:0}))
+ return field.map(h=>({name:h.name,id:h.id,gate:h.gate,stride:h.stride,rating:h.rating,corner:h.corner,form:0,delay:0,kick:0,stumble:0,recover:0,noise:0,speed:0,x:0,y:(h.gate-3.5)*STALL_WIDTH,v:0,energy:100,
+  aim:(h.gate-3.5)*STALL_WIDTH,cycle:0,state:'Ready',time:0,travel:0,fallPose:0,rearPose:0,lateralSpeed:0,avoidId:-1,evading:false}))
 }
 // Retired horses remain as stationary obstacles, including on the next lap.
 function raceGap(h,o){
  const gap=o.x-h.x
- return o.dnf&&o.fallPose>0?((gap+LAP*2.5)%LAP)-LAP*.5:gap
+ return (o.dnf||o.physical||o.v<8)&&Math.abs(gap)>LAP/2?((gap+LAP*2.5)%LAP)-LAP*.5:gap
 }
 function isObstacle(h){return !h.time&&(!h.dnf||h.fallPose>0)}
 // Pure timing profile: used in the recorded simulation and the animation lab.
@@ -37,7 +42,7 @@ function physicalState(h,t,runners,events){
  const p=h.physical,age=t-p.start
  const pose=incidentProfile(p.type,age,p.down)
  if(p.type==='Falling'&&age>=.95&&p.retire&&runners.filter(o=>!o.dnf).length>3){
-  h.state='Retired';h.dnf=true;h.speed=h.v=0;h.fallPose=1;h.rearPose=0
+  h.state='Retired';h.dnf=true;h.speed=h.v=0;h.fallPose=1;h.rearPose=0;h.lateralSpeed=0
   events.push({time:t,id:h.id,kind:'Retired'})
   return null
  }
@@ -45,6 +50,51 @@ function physicalState(h,t,runners,events){
  h.fallPose=pose.fall;h.rearPose=pose.rear
  if(pose.state==='Recovering'&&!p.recovering){p.recovering=true;events.push({time:t,id:h.id,kind:'Recovering'})}
  return pose
+}
+// A collapsed horse occupies noticeably more lateral space than a standing racer.
+function clearance(h,o){return 1.28+.86*Math.max(h.fallPose||0,o.fallPose||0)}
+function slowHazard(h,o){return o.dnf||!!o.physical||o.v<Math.max(7.5,h.v*.60)}
+function avoidHazard(h,pack){
+ let danger=null,bestGap=Infinity
+ // Retain a clear passing lane until the hazard is behind us.
+ for(const o of pack){
+  if(o===h||!isObstacle(o)||!slowHazard(h,o))continue
+  const gap=raceGap(h,o),space=clearance(h,o)
+  const tracking=h.avoidId===o.id&&gap>-5&&gap<46
+  const look=clamp(10+Math.max(0,h.v-o.v)*1.6+h.v*.55,14,43)
+  if(!tracking&&(gap<=0||gap>look||Math.min(Math.abs(h.y-o.y),Math.abs(h.aim-o.y))>space+.48))continue
+  if(gap<bestGap){danger=o;bestGap=gap}
+ }
+ if(!danger){h.avoidId=-1;h.evading=false;return false}
+ const safety=clearance(h,danger)+.34
+ let lane=null,score=Infinity
+ // Test both passing sides and farther lanes, if the immediate corridors are taken.
+ const candidates=[h.y,h.aim]
+ for(const side of [-1,1])for(const offset of [0,1.35,2.7])candidates.push(clamp(danger.y+side*(safety+offset),-5.85,5.85))
+ for(const y of candidates){
+  if(Math.abs(y-danger.y)<safety-.0001)continue
+  let cost=Math.abs(y-h.y)+Math.abs(y)*.045,available=true
+  if(h.avoidId===danger.id)cost+=Math.abs(y-h.aim)*.55
+  for(const o of pack){
+   if(o===h||o===danger||!isObstacle(o))continue
+   const g=raceGap(h,o),future=g+(o.v-h.v)*.85,c=clearance(h,o)+.12
+   const pathGap=o.y<Math.min(h.y,y)?Math.min(h.y,y)-o.y:o.y>Math.max(h.y,y)?o.y-Math.max(h.y,y):0
+   if((Math.abs(g)<4.0&&pathGap<c&&Math.abs(y-o.y)<Math.abs(h.y-o.y))||
+      ((Math.abs(g)<5.1||Math.abs(future)<4.6)&&Math.abs(y-o.y)<c)){
+    available=false;break
+   }
+   if(g>0&&g<23&&Math.abs(y-o.y)<c&&slowHazard(h,o))cost+=8*(1-g/23)
+  }
+  if(available&&cost<score){score=cost;lane=y}
+ }
+ if(lane===null){
+  h.evading=false;h.avoidId=-1
+  // Slow down rather than barging into a blocked passing lane.
+  if(h.v>=4){h.aim=h.y;return true}
+  return false
+ }
+ h.avoidId=danger.id;h.evading=true;h.aim=lane
+ return true
 }
 // Evaluate a corridor on either side before committing to a pass.
 function steer(h,pack,random){
@@ -59,7 +109,7 @@ function steer(h,pack,random){
   for(const o of pack){
    if(o===h||!isObstacle(o))continue
    const gap=raceGap(h,o)
-   if(Math.abs(y-o.y)<1.18){
+   if(Math.abs(y-o.y)<clearance(h,o)+.04){
     if(Math.abs(gap)<4.2)occupied=true
     if(gap>0)room=Math.min(room,gap)
    }
@@ -79,11 +129,11 @@ function steer(h,pack,random){
 }
 function simulate(field,random=Math.random,record=true){
  const runners=initial(field),pack=runners.slice(),frames=[],events=[]
- const save=()=>frames.push(runners.map(({x,y,v,speed,cycle,energy,state,fallPose,rearPose})=>({x,y,v,speed,cycle,energy,state,fallPose,rearPose})))
+ const save=()=>frames.push(runners.map(({x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed})=>({x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed})))
  if(record)save()
  for(const h of runners){
   h.form=random()*1.65-.825
-  h.delay=random()*.47
+  h.delay=.09+random()*.11
   h.kick=DISTANCE-170+random()*95
   h.stumble=random()<.08?70+random()*(DISTANCE-200):Infinity
   h.recover=0
@@ -95,7 +145,7 @@ function simulate(field,random=Math.random,record=true){
   for(const h of pack){
    if(k%Hz===0)h.noise=random()*1.2-.6
    if(h.dnf)continue
-   if(h.time){const distance=Math.min(h.v*dt,Math.max(0,DISTANCE+65+h.gate*4-h.x));h.x+=distance;h.cycle+=distance*2*Math.PI/h.stride;h.v=Math.max(0,h.v-2.2*dt);h.speed=distance*Hz;continue}
+   if(h.time){const distance=Math.min(h.v*dt,Math.max(0,DISTANCE+65+h.gate*4-h.x));h.x+=distance;h.cycle+=distance*2*Math.PI/h.stride;h.v=Math.max(0,h.v-2.2*dt);h.speed=distance*Hz;h.lateralSpeed=0;continue}
    if(t<h.delay)continue
    if(!h.physical&&k%Hz===0&&h.x>35&&h.x<DISTANCE-45&&t> (h.incidentUntil||0)){
     const roll=random()
@@ -112,8 +162,8 @@ function simulate(field,random=Math.random,record=true){
    }
    const physical=physicalState(h,t,runners,events)
    if(h.dnf)continue
-   if(physical)h.aim=h.y
-   else if(h.x>6&&(k+h.id)%9===0)steer(h,pack,random)
+   if(physical){h.aim=h.y;h.avoidId=-1;h.evading=false}
+   else if(h.x>6&&(k+h.id)%3===0){if(!avoidHazard(h,pack)&&(k+h.id)%9===0)steer(h,pack,random)}
    const pace=h.id===0?(h.x<540?1.1:-.7):
     h.id===2?(h.x<700?-.85:1.45):
     h.id===1?clamp((lead-h.x-5)*.18,-.55,.7):0
@@ -124,59 +174,62 @@ function simulate(field,random=Math.random,record=true){
    if(physical)target=0
    if(t<h.incidentUntil){if(h.incident==='Temper tantrum')target=0;else if(h.incident==='Panic sprint')target+=5;else if(h.incident==='Second wind')target+=2;else if(h.incident==='Stumbling')target*=.52}
    let draft=false,blocked=false
-   let y=h.y+clamp(h.aim-h.y,-dt*1.65,dt*1.65)
+   const sideSpeed=h.evading?3.25:1.65
+   let y=h.y+clamp(h.aim-h.y,-dt*sideSpeed,dt*sideSpeed)
    for(const o of pack){
     if(o===h||!isObstacle(o))continue
     const gap=raceGap(h,o)
-    if(Math.abs(gap)<4.6&&Math.abs(o.y-y)<1.15){
-     if(h.id===4&&!o.dnf&&k%12===0&&random()<.08)o.recover=t+.38
+    const space=clearance(h,o)
+    if(Math.abs(gap)<4.8&&Math.abs(o.y-y)<space){
+     if(h.id===4&&!o.dnf&&!h.evading&&!slowHazard(h,o)&&Math.abs(gap)<3.5&&k%12===0&&random()<.06)o.recover=t+.38
      // A runner trapped behind a stationary horse must be able to steer away.
      // Reject moves that reduce lateral clearance; let safe escape moves proceed.
-     if(Math.abs(gap)<3.55&&Math.abs(o.y-y)<Math.abs(o.y-h.y)-1e-6)y=h.y
+     if(Math.abs(gap)<3.8&&Math.abs(o.y-y)<Math.abs(o.y-h.y)-1e-6)y=h.y
     }
-    if(Math.abs(o.y-y)<1.12&&gap>0){
+    if(Math.abs(o.y-y)<space&&gap>0){
      if(gap<10)draft=true
-     if(gap<5.6&&target>o.v){blocked=true;target=Math.min(target,o.v+Math.max(0,gap-4))}
+     if(slowHazard(h,o)&&gap<35){
+      const safe=Math.sqrt(o.v*o.v+2*9*Math.max(0,gap-4.05))
+      if(safe<target){blocked=true;target=safe}
+     }else if(gap<6.5&&target>o.v){blocked=true;target=Math.min(target,o.v+Math.max(0,gap-4.05))}
     }
    }
    if(h.x>=h.stumble){h.recover=t+.72;h.stumble=Infinity}
    if(t<h.recover)target*=.52
    if(physical)target=0
-   const acceleration=physical?-Math.min(physical.brake,h.v/dt):clamp((target-h.v)*1.9,-7,5.2)
+   const launching=t-h.delay<1.25&&h.x<13
+   const acceleration=physical?-Math.min(physical.brake,h.v/dt):clamp((target-h.v)*(launching?4.8:1.9),blocked?-10:-7,launching?21:5.2)
    h.v=Math.max(0,h.v+acceleration*dt)
    const dy=y-h.y
    // Arcade banking assist offsets most of the extra distance on outer lines.
    const factor=bend?1+y/R:1
    const assist=bend?1+.78*y/R:1
    let dx=Math.sqrt(Math.max(0,(h.v*dt*assist)**2-dy**2))/factor
-   // Front runners move first. Reserve one body length for each follower.
+   // Reserve a full body length along any occupied path, including lapped obstacles.
    for(const o of pack){
-    if(o===h)break
-    if(!o.dnf&&!o.time&&Math.abs(o.y-y)<1.12)dx=Math.min(dx,Math.max(0,o.x-h.x-3.65))
-   }
-   // A retired or downed horse remains physical even after being lapped.
-   for(const o of pack){
-    if(o===h||!o.dnf||!isObstacle(o)||Math.abs(o.y-y)>=1.12)continue
+    if(o===h||!isObstacle(o)||Math.abs(o.y-y)>=clearance(h,o))continue
     const gap=raceGap(h,o)
-    if(gap>=0&&gap<12)dx=Math.min(dx,Math.max(0,gap-3.65))
+    if(gap>0&&gap<14)dx=Math.min(dx,Math.max(0,gap-3.95))
    }
    // When wedged between two stopped horses, back up a little before trying a new lane.
    // Never step backwards into a runner; this is a last-resort low-speed clearance motion.
-   const blockedByFall=!physical&&pack.some(o=>o!==h&&o.dnf&&isObstacle(o)&&raceGap(h,o)>0&&raceGap(h,o)<5&&Math.abs(o.y-h.y)<1.5)
+   const blockedByFall=!physical&&pack.some(o=>o!==h&&o.dnf&&isObstacle(o)&&raceGap(h,o)>0&&raceGap(h,o)<5&&Math.abs(o.y-h.y)<clearance(h,o)+.25)
    h.stallTicks=blockedByFall&&dx<.015&&Math.abs(dy)<.035?(h.stallTicks||0)+1:0
    if(h.stallTicks>=Hz){
     const front=pack.filter(o=>o!==h&&isObstacle(o)&&raceGap(h,o)>0&&raceGap(h,o)<4.25&&Math.abs(o.y-h.y)<2.5)
-    const room=pack.every(o=>o===h||!isObstacle(o)||Math.abs(o.y-h.y)>=1.12||raceGap(h,o)>=0||raceGap(h,o)<-3.8)
+    const room=pack.every(o=>o===h||!isObstacle(o)||Math.abs(o.y-h.y)>=clearance(h,o)||raceGap(h,o)>=0||raceGap(h,o)<-4.1)
     if(front.length&&room){dx=-Math.min(.13,4.25-Math.min(...front.map(o=>raceGap(h,o))))}
    }
    const moved=Math.hypot(dx*factor,dy)
-   h.speed=moved*Hz
-   h.v=dx<0?0:moved*Hz/assist
+   h.speed=moved*Hz;h.lateralSpeed=dy*Hz
+   h.v=dx<0?0:dx*factor*Hz/assist
    h.x+=dx;h.y=y;h.travel+=moved
    h.cycle+=(dx<0?-moved:moved)*2*Math.PI/h.stride
    const cost=1.075*(h.v/16)**3*(draft?.72:1)+(sprint?.95:0)
    h.energy=clamp(h.energy+dt*(h.v<13?1.8:-cost),0,100)
    h.state=t<h.recover?'Stumbling':blocked?'Boxed in':dy>.001?'Moving out':dy<-.001?'Moving in':sprint?'Sprinting':draft?'Drafting':'Cruising'
+   if(h.evading&&Math.abs(dy)>.001)h.state=dy>0?'Swerving out':'Swerving in'
+   if(launching&&h.speed>0)h.state='Breaking'
    if(t<h.incidentUntil)h.state=h.incident
    if(physical)h.state=physical.state
    else if(dx<0)h.state='Backing away'
@@ -185,7 +238,7 @@ function simulate(field,random=Math.random,record=true){
   if(record)save()
   if(pack.every(h=>h.time||h.dnf))break
  }
- for(const h of pack)if(!h.time&&!h.dnf){h.dnf=true;h.state='Retired';h.speed=h.v=0;events.push({time:TIME_LIMIT,id:h.id,kind:'Retired'})}
+ for(const h of pack)if(!h.time&&!h.dnf){h.dnf=true;h.state='Retired';h.speed=h.v=h.lateralSpeed=0;events.push({time:TIME_LIMIT,id:h.id,kind:'Retired'})}
  if(record&&events.some(e=>e.time===TIME_LIMIT))save()
  return {rank:pack.filter(h=>!h.dnf).sort((a,b)=>a.time-b.time),retired:pack.filter(h=>h.dnf),events,frames,endTime:Math.max(...pack.map(h=>h.time||0),...events.map(e=>e.time),0)}
 }

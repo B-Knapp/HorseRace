@@ -9,6 +9,9 @@ function flat(xs,lead,t,frame){
  c.strokeStyle=size===25?'white':'#91bd59';c.lineWidth=size;c.stroke()
  }
  c.fillStyle='white';c.fillRect(54,R-12,2,24)
+ const gate=gateState(t),gateZ=R-18*gate.withdraw*1.8
+ c.strokeStyle='#24453f';c.lineWidth=.75;c.strokeRect(50.7,gateZ-11.52,4.6,23.04)
+ for(let i=1;i<8;i++){c.beginPath();c.moveTo(50.7,gateZ-11.52+i*2.88);c.lineTo(55.3,gateZ-11.52+i*2.88);c.stroke()}
  c.textAlign='center';c.font='italic bold 12px Arial';c.fillText('BELLWEATHER',0,0)
  c.font='bold 5px Arial';c.fillText('1200 M   /   TWO LAPS',0,10)
  xs.forEach((m,i)=>{
@@ -41,6 +44,8 @@ function init3(asset){
  s.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:0x86b44d,side:T.DoubleSide})))
  for(let side of [-7,7]){
  for(let m=0;m<600;m+=4){
+ // Leave a service opening on the inside rail so the towable gate can clear the oval.
+ if(side===-7&&(m<8||m>=592))continue
  let [x,z]=track(m,side),[X,Z]=track(m+4,side)
  part(s,0xf9f6df,x,.51,z,.095,1.02,.095)
  for(let y of [.53,1])part(s,0xfff9ec,(x+X)/2,y,(z+Z)/2,Math.hypot(X-x,Z-z)+.03,.1,.1).rotation.y=Math.atan2(z-Z,X-x)
@@ -70,6 +75,7 @@ function init3(asset){
  batch.forEach((o,i)=>{o.updateMatrix();inst.setMatrixAt(i,o.matrix);s.remove(o)})
  s.add(inst)
  }
+ const gate=makeStartingGate(T,s,part)
  const horses=makeStable(T,s,part,asset)
  let inspect=false,previewStart=performance.now()
  const inspectButton=document.createElement('button')
@@ -92,6 +98,7 @@ function init3(asset){
  if(canvas.width!==Math.floor(w*r.getPixelRatio())||canvas.height!==Math.floor(h*r.getPixelRatio()))r.setSize(w,h,false)
  cam.aspect=w/h;cam.updateProjectionMatrix()
  const preview=inspect&&phase===0
+ gate.pose(t,preview)
  inspectButton.hidden=phase!==0
  previewSelect.hidden=!preview
  if(phase!==0)inspect=false
@@ -104,7 +111,7 @@ function init3(asset){
    pose(motionPreview(+previewSelect.value,demoTime,field[i].stride),field[i].stride,demoTime)
   }else{
    const [x,z,yaw]=track(xs[i]-1.85,frame[i].y)
-   root.position.set(x,0,z);root.rotation.y=yaw
+   root.position.set(x,0,z);root.rotation.y=yaw-clamp(Math.atan2(frame[i].lateralSpeed||0,Math.max(4,frame[i].v)), -.43,.43)
    pose(frame[i],field[i].stride,phase===0?performance.now()/1000:t)
   }
  })

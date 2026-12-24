@@ -6,10 +6,11 @@ const motionMix=(a,b,t)=>a+(b-a)*t
 function motionIntent(h){
  const state=h.state,energy=h.energy??100
  return {
-  drive:state==='Sprinting'||state==='Panic sprint'?1:state==='Second wind'?.7:0,
+  drive:state==='Sprinting'||state==='Panic sprint'||state==='Breaking'?1:state==='Second wind'?.7:state==='Ready'?.22:0,
+  launch:state==='Breaking'?1:0,
   brace:['Stumbling','Falling','Down','Recovering'].includes(state)?1:0,
   pull:state==='Rearing'?1:state==='Temper tantrum'?1:state==='Finished'?.75:state==='Boxed in'||state==='Backing away'?.55:0,
-  side:state==='Moving out'?1:state==='Moving in'?-1:0,
+  side:state==='Swerving out'?1:state==='Swerving in'?-1:state==='Moving out'?.5:state==='Moving in'?-.5:0,
   fatigue:1-motionEase(5,48,energy),
   finish:state==='Finished'?1:0,
   panic:state==='Panic sprint'?1:0
@@ -37,7 +38,7 @@ function motionAt(frames,frameIndex,id){
 }
 function runnerMotion(h,id,time){
  const m=h.motion||motionIntent(h),speed=Math.max(0,h.speed)
- const gallop=motionEase(4,11,speed)
+ const gallop=motionEase(4-2.5*(m.launch||0),11-4*(m.launch||0),speed)
  const walk=motionEase(.15,3,speed)*(1-gallop)
  const fall=motionClamp(h.fallPose??0),rear=motionClamp(h.rearPose??0)
  const fallWeight=motionEase(0,.22,fall),run=gallop,react=.52*m.brace*(1-fallWeight)
@@ -48,7 +49,7 @@ function runnerMotion(h,id,time){
   weights,phase,run,walk,idle,react,fall,rear,
   // Small body accents, while the leg animation remains driven by actual distance.
   pitch:(-.19*m.brace+.024*m.pull-.018*m.drive+.012*m.fatigue*run)*(1-fallWeight)*(1-rear)+.72*rear,
-  roll:(.032*m.side+.075*m.brace*Math.sin(independent*2))*(1-fallWeight)*(1-rear),
+  roll:(.075*m.side+.075*m.brace*Math.sin(independent*2))*(1-fallWeight)*(1-rear),
   lean:motionClamp(.27+.68*run+.15*m.drive-.37*m.pull-.28*m.brace-.13*m.fatigue*run+.44*fall-.12*rear,.12,1.22),
   bounce:run*(.039+.022*m.fatigue+.016*m.drive)*Math.sin(phase-.55)+idle*.013*Math.sin(independent),
   sway:.035*m.side+.025*m.brace*Math.sin(independent*2)+.013*run*Math.sin(phase*.5+id),

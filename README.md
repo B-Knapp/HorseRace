@@ -1,4 +1,4 @@
-# HorseRace · ITRF v0.7.1-dev
+# HorseRace · ITRF v0.7.2-dev
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
@@ -6,7 +6,11 @@ Choose a runner, enter a stake in fictional credits and select **Bet & race**. G
 
 ### Betting
 
-Choose one runner and one market per race. Win pays first, Place pays first or second, and Show pays any top-three finish. The decimal return includes your stake. Switching markets updates all prices using the same 300 trials. Controls lock at the start.
+Choose one runner and one market per race. Win pays first, Place pays first or second, and Show pays any top-three finish. The decimal return includes your stake. Switching markets updates all prices using the same 300 trials. Controls lock at the start. The odds panel changes to a live standings table, displaying position, status, distance behind the leader (or distance to the finish after the winner crosses), speed and stamina. It displays official finish times and DNFs after the race. The next race restores the odds panel.
+
+### Start and gate
+
+The eight stalls match the gate draw, with opening front doors, an inside rail service gap and a towable frame that withdraws to the infield before the second lap. Racers have short launch reaction variation and a brisk initial acceleration profile. The launch is included in both the betting simulations and recorded races.
 
 ### Animation lab
 
@@ -18,7 +22,7 @@ Quaternius [Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimate
 
 src/runner.js creates independent skeletons and jockeys. The saddle follows Torso2 and the reins follow the Head bone. The Stride view button previews the selected horse, with a dropdown for standing, walking, galloping, sprinting, tiredness, blocked racing, moving out, stumbling, tantrums, panic sprints, second wind, after-finish poses, plus animated rear-and-settle and fall-and-recover sequences and a retired pose.
 
-The visual-only runner-motion layer derives horse gait, body accents, and independently timed jockey position, grip, head movement and posture from each recorded race frame. Short trailing blends ease changes between states. The same simulation time produces the same animation in replay. In v0.7.1, rear incidents brake a horse nearly to a stop; falls transition through collapse, a variable time down and recovery, with a chance of retirement. Retired downed horses remain visible as stationary obstacles, including on the next lap. A runner boxed in behind multiple stopped horses may take a short backward step to clear space and change lanes. The odds sampler uses the same incident physics as live races. Major incident shots can interrupt lower-priority incidents, and finish coverage still takes precedence. Full jockey separation and remounting are planned for the next version; riders currently remain attached. The original v0.4 assets are retained for reference.
+The visual-only runner-motion layer derives horse gait, body accents, and independently timed jockey position, grip, head movement and posture from each recorded race frame. Short trailing blends ease changes between states. The same simulation time produces the same animation in replay. In v0.7.1, rear incidents brake a horse nearly to a stop; falls transition through collapse, a variable time down and recovery, with a chance of retirement. Retired downed horses remain visible as stationary obstacles, including on the next lap. A runner boxed in behind multiple stopped horses may take a short backward step to clear space and change lanes. Horses look ahead for slow or fallen racers, select a clear passing lane, steer visibly into the lane and brake when no safe lane is available. A fallen horse requires wider clearance. The odds sampler uses the same incident physics as live races. Major incident shots can interrupt lower-priority incidents, and finish coverage still takes precedence. Full jockey separation and remounting are still planned; riders currently remain attached. The original v0.4 assets are retained for reference.
 
 ## Development
 

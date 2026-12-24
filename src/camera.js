@@ -74,18 +74,21 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  if(wide||replay||shot.kind==='Finish'){cam.fov=38;cam.updateProjectionMatrix();direct(cam,s,T,xs,lead,wide,replay||shot.kind==='Finish',null);return;}
  if(!s.fog)s.fog=new T.Fog(0xcce5e3,90,390);
  const h=frame[shot.id]||frame[xs.indexOf(lead)];
- const [x,z]=track(h.x-1.85,h.y);
+ const [x,z]=shot.kind==='Start'&&lead<24?track(lead-1,0):track(h.x-1.85,h.y);
  // Select a physical camera once per editorial shot, then pan and zoom only.
  if(!shot.mount){
+  if(shot.kind==='Start'){const [cx,cz]=track(15,18);shot.mount=[cx,4.8,cz]}
+  else{
   const m=h.x+Math.min(85,Math.max(25,h.speed*3));
   const [cx,cz]=track(m,shot.kind==='Rail'?10:shot.kind==='Grandstand'?34:23);
   shot.mount=[cx,shot.kind==='Rail'?2.4:shot.kind==='Grandstand'?10:5.5,cz];
+  }
  }
  const [cx,cy,cz]=shot.mount;
  cam.position.set(cx,cy,cz);
  cam.lookAt(x,1.4,z);
  const distance=Math.hypot(cx-x,cy-1.4,cz-z);
- const width=shot.kind==='Incident'?18:shot.kind==='Start'?42:32;
+ const width=shot.kind==='Incident'?18:shot.kind==='Start'?(lead<24?23:32):32;
  cam.fov=Math.max(12,Math.min(65,2*Math.atan(width/(2*Math.max(.5,cam.aspect)*Math.max(1,distance)))*180/Math.PI));
  cam.updateProjectionMatrix();
 }

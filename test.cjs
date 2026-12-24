@@ -1,10 +1,20 @@
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
-for(const name of ['camera','render','game','runner-motion','runner'])new Function(read(name))
-eval(['field','race','market','camera'].map(read).join('\n')+`
+for(const name of ['camera','render','game','runner-motion','runner','gate','standings'])new Function(read(name))
+eval(['field','race','market','camera','standings'].map(read).join('\n')+`
+// Predictive swerve checks: detect a downed horse before contact, and choose the open side.
+const a={id:0,x:100,y:0,aim:0,v:16,fallPose:0,avoidId:-1}
+const b={id:1,x:124,y:0,v:0,dnf:true,fallPose:1}
+assert(avoidHazard(a,[a,b]))
+assert(Math.abs(a.aim-b.y)>=clearance(a,b))
+assert(a.evading&&a.avoidId===b.id)
+a.aim=0;a.avoidId=-1
+const flank={id:2,x:101,y:-1.8,v:16,fallPose:0}
+assert(avoidHazard(a,[a,b,flank]))
+assert(a.aim>0)
 let seed=1223
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-let gates=Array(8).fill(0),byStyle=Array(8).fill(0),states=new Set(),min=99,changes=0,falls=0,rears=0,recovered=0,retired=0,covered=0,eligible=0
+let gates=Array(8).fill(0),byStyle=Array(8).fill(0),states=new Set(),min=99,changes=0,falls=0,rears=0,recovered=0,retired=0,covered=0,eligible=0,minLaunch=Infinity,launchTotal=0,swerveFrames=0,hazardClose=0
 for(let n=0;n<300;n++){
  const field=createField(random),before=seed
  const race=simulate(field,random),{rank,frames,events}=race
@@ -14,6 +24,17 @@ for(let n=0;n<300;n++){
  assert.deepEqual(fast.events,events)
  assert(rank.length>=3)
  assert(!events.some(e=>e.time===TIME_LIMIT),'A race reached its emergency timeout')
+ for(const h of frames[Hz]){minLaunch=Math.min(minLaunch,h.speed);launchTotal+=h.speed}
+ assert(frames[Math.floor(.3*Hz)].every(h=>h.x>0))
+ assert(frames[Math.floor(GATE_OPEN_TIME*Hz)].every(h=>h.x<.31))
+ assert.equal(gateState(0).open,0);assert.equal(gateState(GATE_OPEN_TIME).open,1)
+ assert.equal(gateState(GATE_CLEAR_START).withdraw,0);assert.equal(gateState(GATE_CLEAR_END).withdraw,1)
+ const beforeFinish=raceStandings(field,frames[Math.floor(Hz*3)],rank,3)
+ assert.equal(beforeFinish.done,0);assert.equal(beforeFinish.running,8)
+ const after=raceStandings(field,frames.at(-1),rank,race.endTime)
+ assert.equal(after.running,0);assert.equal(after.done,rank.length);assert.equal(after.outs,8-rank.length)
+ assert.deepEqual(after.rows.slice(0,rank.length).map(h=>h.id),rank.map(h=>h.id))
+ assert(after.rows.slice(rank.length).every(h=>h.out&&h.position==='DNF'))
  const plan=broadcastPlan(race)
  for(const e of events){
   if(e.kind==='Falling'){falls++;if(e.time<rank[0].time-5){eligible++;const shot=broadcastShot(plan,Math.max(0,e.time-.03));if(shot.kind==='Incident'&&shot.id===e.id&&shot.start<e.time)covered++}}
@@ -29,19 +50,24 @@ for(let n=0;n<300;n++){
   frame.forEach((h,i)=>{
    if(h.x>frame[first].x)first=i
    states.add(h.state)
+   if(h.state.startsWith("Swerving"))swerveFrames++
+   assert(Number.isFinite(h.lateralSpeed)&&Math.abs(h.lateralSpeed)<=3.26)
    assert(Math.abs(h.y)<=5.86&&h.energy>=0&&h.energy<=100)
    assert(h.fallPose>=0&&h.fallPose<=1&&h.rearPose>=0&&h.rearPose<=1)
    if(h.state==='Down'||h.state==='Retired'&&h.fallPose===1)assert(h.speed<.01)
    if(h.state==='Retired'&&h.fallPose===1)assert(h.v===0)
    for(let j=0;j<i;j++){
     const a=frame[j]
+    if((h.fallPose>.5||a.fallPose>.5)&&Math.abs(h.x-a.x)<3.6&&Math.abs(h.y-a.y)<1.2)hazardClose++
     if(!['Finished','Retired'].includes(h.state)&&!['Finished','Retired'].includes(a.state)&&Math.abs(h.x-a.x)<3.55)min=Math.min(min,Math.abs(h.y-a.y))
    }
   })
   if(frame[first].x>50&&frame[first].x<DISTANCE){if(prev!==-1&&prev!==first)changes++;prev=first}
  }
 }
-console.log({gates,byStyle,states,min,changes,falls,rears,recovered,retired,covered,eligible})
+console.log({gates,byStyle,states,min,changes,falls,rears,recovered,retired,covered,eligible,minLaunch,meanLaunch:launchTotal/(300*8),swerveFrames,hazardClose})
+assert(swerveFrames>0)
+assert(minLaunch>10)
 assert(falls>0&&rears>0&&recovered>0&&retired>0)
 assert(covered/eligible>.65)
 assert(states.has('Down')&&states.has('Recovering'))
@@ -53,7 +79,7 @@ assert.equal(settle(100,20,3,false),80)
 
 const elements={}, document={getElementById:id=>elements[id]??={getContext:()=>({})}}
 const requestAnimationFrame=()=>{}
-eval(['field','race','market','camera','runner-motion','game'].map(read).join('\n')+`
+eval(['field','race','market','camera','runner-motion','standings','game'].map(read).join('\n')+`
 ;(async()=>{
  while($('go').disabled)await new Promise(r=>setTimeout(r,20))
  draw3=(xs,lead,t,frame)=>assert(frame.every(h=>Number.isFinite(h.speed)))
@@ -64,6 +90,11 @@ eval(['field','race','market','camera','runner-motion','game'].map(read).join('\
  }
  for(const h of field)assert(h.odds[0]>=h.odds[1]&&h.odds[1]>=h.odds[2])
  select(3);$('go').onclick()
+ assert.equal($('standings').hidden,false)
+ assert.equal($('card').hidden,true)
+ assert.equal($('bettypes').hidden,true)
+ assert($('mode').textContent.includes('LIVE STANDINGS'))
+ assert.equal(($('standingsRows').innerHTML.match(/<tr /g)||[]).length,8)
  let position=-1
  draw3=(xs,lead,t,frame)=>{
   assert(frame.every(h=>Number.isFinite(h.speed)))
@@ -85,11 +116,13 @@ eval(['field','race','market','camera','runner-motion','game'].map(read).join('\
  assert.equal($('go').disabled,true)
  tick(start+last/.0015+1)
  assert.equal(phase,2)
+ assert($('mode').textContent.includes('OFFICIAL ORDER'))
  assert.equal(cash,settle(10000,100,field[3].odds[2],pays(race.rank,3,2)))
  const balance=cash
  $('replay').onclick();tick(start-8);tick(start+300);tick(start+5100)
  assert.equal(cash,balance);assert.equal(phase,2)
- console.log('Bet and replay passed')
+ $('go').onclick();assert.equal(phase,0);assert.equal($('card').hidden,false);assert.equal($('standings').hidden,true);assert.equal($('bettypes').hidden,false)
+ console.log('Bet, live standings, official order, replay and next race passed')
 })()
 `)
 
