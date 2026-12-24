@@ -105,18 +105,31 @@ function rebuild(){
 }
 async function add(bytes,name){
  const files=/\.zip$/i.test(name)?unzipSync(bytes,{filter:f=>/\.glb$/i.test(f.name)&&f.originalSize<50000000}):{[name]:bytes}
+ return loadModels(files)
+}
+async function loadModels(files){
+ const failures=[]
  for(const path of Object.keys(files).sort()){
-  if(path.endsWith('/rig-horse.glb'))continue
-  const data=await loader.parseAsync(files[path].slice().buffer,'')
+  if(!/\.glb$/i.test(path)||/(^|\/)rig-horse\.glb$/i.test(path))continue
+  try{
+  const bytes=files[path]
+  if(bytes.byteLength<20||bytes.byteLength>50000000)throw Error('Invalid file size')
+  const header=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+  if(header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||
+     header.getUint32(8,true)!==bytes.byteLength)throw Error('Invalid or incomplete GLB')
+  const data=await loader.parseAsync(new Uint8Array(bytes).buffer,'')
   if(/mint-jockey/i.test(path)){mint=data;continue}
   data.turn=Math.PI/2
   const title=path.split('/').pop().replace('.glb','').replace('race-horse','Vinish • Race Horse').replace('horse-animations','Mesh2Motion')
   models.push(data)
   for(const id of ['model','other'])$(id).add(new Option(title))
+  }catch(e){failures.push(path.split('/').pop()+' • '+e.message)}
  }
+ if(!models.length)throw Error(failures.join('; ')||'No usable horse GLB found')
  $('rider').disabled=!mint
  $('model').selectedIndex=0;$('other').selectedIndex=Math.min(1,models.length-1)
  clips('model','clip');clips('other','second');rebuild()
+ if(failures.length)$('status').textContent='Skipped '+failures.join('; ')
 }
 $('rider').disabled=true
 function fail(e){$('status').textContent='Load failed • '+e.message}
@@ -149,6 +162,9 @@ function draw(now){
 }
 fit();requestAnimationFrame(draw)
 const encoded=$('pack').textContent.trim()
-if(encoded){$('status').textContent='Opening evaluation pack…';add(Uint8Array.from(atob(encoded),x=>x.charCodeAt(0)),'pack.zip').catch(fail)}
+if(encoded){$('status').textContent='Opening evaluation models…';try{
+ const files=Object.fromEntries(Object.entries(JSON.parse(encoded)).map(([name,b64])=>[name,Uint8Array.from(atob(b64),x=>x.charCodeAt(0))]))
+ loadModels(files).catch(fail)
+}catch(e){fail(e)}}
 else $('status').textContent='Open the ITRF-001 evaluation ZIP or a GLB'
 </script></html>
