@@ -54,7 +54,7 @@ function broadcastPlan(race){
    const now=order(t),before=order(t-4),leader=now[0];
    if(leader&&before[0]&&leader.id!==before[0].id&&previous!=='Overtake')shot={kind:'Overtake',id:leader.id};
    else if(leader&&now[1]&&leader.h.x-now[1].h.x<4&&previous!=='Battle')shot={kind:'Battle',id:leader.id};
-   else shot={kind:previous==='Tracking'?(shots.length%2?'Aerial':'Low angle'):'Tracking'};
+   else shot={kind:previous==='Tracking'?(shots.length%2?'Grandstand':'Rail'):'Tracking'};
   }
   let end=Math.min(finishStart,t+(urgent?minimum:previous==='Tracking'?minimum:12));
   const next=incidents.find(e=>e.start>t+.001&&e.start<end);
@@ -67,17 +67,24 @@ function broadcastPlan(race){
 function broadcastShot(plan,t,lead){
  return plan.find(s=>t>=s.start&&t<s.end)||{kind:'Tracking'};
 }
+// Period television coverage: stationary trackside cameras on tripods and towers.
 function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  const xs=frame.map(h=>h.x);
- direct(cam,s,T,xs,lead,wide,replay||shot.kind==='Finish',null);
- if(wide||replay||shot.kind==='Finish')return;
+ if(wide||replay||shot.kind==='Finish'){cam.fov=38;cam.updateProjectionMatrix();direct(cam,s,T,xs,lead,wide,replay||shot.kind==='Finish',null);return;}
+ if(!s.fog)s.fog=new T.Fog(0xcce5e3,90,390);
  const h=frame[shot.id]||frame[xs.indexOf(lead)];
- const [x,z,a]=track(h.x-1.85,h.y);
- const aerial=shot.kind==='Aerial',start=shot.kind==='Start',battle=shot.kind==='Battle'||shot.kind==='Overtake';
- const tracking=shot.kind==='Tracking';
- const d=Math.max(aerial?42:start?25:tracking?27:battle?20:13,(aerial?60:start?32:tracking?35:battle?25:17)/cam.aspect);
- const height=aerial?d*.95:start?d*.55:shot.kind==='Low angle'?2.2:d*.32;
- const ahead=start?.65:shot.kind==='Low angle'?.8:.25;
- cam.position.set(x+d*(Math.sin(a)+ahead*Math.cos(a)),height,z+d*(Math.cos(a)-ahead*Math.sin(a)));
- cam.lookAt(x,1.3,z);
+ const [x,z]=track(h.x-1.85,h.y);
+ // Select a physical camera once per editorial shot, then pan and zoom only.
+ if(!shot.mount){
+  const m=h.x+Math.min(85,Math.max(25,h.speed*3));
+  const [cx,cz]=track(m,shot.kind==='Rail'?10:shot.kind==='Grandstand'?34:23);
+  shot.mount=[cx,shot.kind==='Rail'?2.4:shot.kind==='Grandstand'?10:5.5,cz];
+ }
+ const [cx,cy,cz]=shot.mount;
+ cam.position.set(cx,cy,cz);
+ cam.lookAt(x,1.4,z);
+ const distance=Math.hypot(cx-x,cy-1.4,cz-z);
+ const width=shot.kind==='Incident'?18:shot.kind==='Start'?42:32;
+ cam.fov=Math.max(12,Math.min(65,2*Math.atan(width/(2*Math.max(.5,cam.aspect)*Math.max(1,distance)))*180/Math.PI));
+ cam.updateProjectionMatrix();
 }
