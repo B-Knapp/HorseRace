@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id),names=['Sir Reginald','Long Geoffrey','Damp Biscuit','Colin','Minor Inconvenience','Office Hours','Velvet Hammer','The Incident'],colors=['#dc3349','#206bea','#edac0c','#1da276','#984cdc','#e65e20','#178ba3','#be478b']
+const $=id=>document.getElementById(id),names=['Sir Reginald','Long Geoffrey','Damp Biscuit','Colin','Minor Inconvenience','Office Hours','Velvet Hammer',(typeof cowAssetPath==='string'?'The Incident (Cow)':'The Incident')],colors=['#dc3349','#206bea','#edac0c','#1da276','#984cdc','#e65e20','#178ba3','#be478b']
 const styles=['Front runner','Stalker','Closer','Rail hugger','Bully','Nervous','Opportunist','Wildcard']
 function createField(random=Math.random){
  const gates=names.map((_,i)=>i)

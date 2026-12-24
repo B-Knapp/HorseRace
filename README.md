@@ -80,3 +80,7 @@ Run `node test-runner.cjs` to check the GLB and animation pose weights, transiti
 ## 0.8.3 - Smooth opening camera
 
 - The start shot eases its framing from the gate to the leading group over 16-40 m, instead of snapping from center track to an individual leader and instantly widening at 24 m. The fixed tripod, later broadcast cuts and incident priorities are unchanged.
+
+## Private 0.9.0 cow test
+
+Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0-Cow-Test.html or the compatible self-contained converted cow.glb. The test extracts the GLB locally without executing the selected HTML, creates a temporary object URL and uses a separate hot-seat save. The public repository contains integration code only, not the third-party model or its textures. The regular game still uses eight horses. Model: RetroStyle Games, Low Poly Cow 3D Model – Holstein Dairy Rigged Animated (Fab).

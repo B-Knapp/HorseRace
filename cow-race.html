@@ -1,0 +1,62 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>ITRF • Bellweather Park</title>
+<style>
+*{box-sizing:border-box}body{background:#081d21;color:#f3f3df;margin:0 auto;max-width:1220px;padding:2vw;font:15px Arial}header,footer,section{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}strong{font:italic 900 30px Arial;letter-spacing:-2px;color:#dcff68}small,b{letter-spacing:1.5px;font-size:11px}small{color:#abcbc6}main{position:relative;margin:16px 0}canvas{width:100%;height:clamp(260px,33vw,445px);display:block;border-radius:12px}#tag,#order{position:absolute;background:#05191deb;padding:10px 16px;border-radius:6px;left:12px;top:12px;font-weight:bold}#order{top:auto;bottom:12px;max-width:94%}article{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}button,input{font:inherit;background:#163438;color:inherit;border:1px solid #305053;border-radius:7px;padding:10px;cursor:pointer}article button{display:flex;align-items:center;gap:12px;text-align:left}button:hover,.pick{border-color:#dcff68;background:#254744}i{padding:6px 10px;border-radius:4px;font-weight:bold;color:white;text-shadow:0 1px 3px black}em{margin-left:auto;font:bold 17px monospace;color:#dcff68}#go{background:#dcff68;color:#092125;font-weight:bold;padding:14px 28px}input{width:92px}footer{padding:14px 0}#result{line-height:1.7;color:#dcff68}button:disabled{cursor:default} @media(max-width:740px){article{grid-template-columns:1fr}header small{display:none}}
+#telemetry{display:block;margin:8px 0 16px;color:#dcff68}article button{flex-wrap:wrap} article small{display:block!important;letter-spacing:.5px}button[hidden]{display:none}#result{padding-bottom:16px}[hidden]{display:none!important}
+#standings{margin:12px 0;overflow-x:auto;border:1px solid #305053;border-radius:8px}
+#standings table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:left}
+#standings th{background:#163438;color:#abcbc6;font-size:11px;letter-spacing:1px;text-transform:uppercase;padding:10px 12px}
+#standings td{padding:9px 12px;border-top:1px solid #254744}
+#standings tbody tr:nth-child(even){background:#102c30}
+#standings tbody tr.race-lead{background:#28473d;color:#e6ff91}
+#standings td:first-child{font-weight:900;width:65px}
+#standings .runner-name{font-weight:bold}
+#standings i{display:inline-block;min-width:27px;text-align:center;padding:4px 6px;margin-right:9px}
+#standings .state-out{color:#e99f82;font-weight:bold}
+#standings .state-incident{color:#ffd18a}
+#standings .state-finished{color:#c9f989;font-weight:bold}
+#standings .bet-row td:nth-child(2){color:#dcff68}
+#standings .numeric{text-align:right}
+#standings .energy{width:65px;height:5px;background:#315457;border-radius:2px;display:inline-block;vertical-align:middle;margin-left:5px}
+#standings .energy span{display:block;height:100%;background:#a8cd64;border-radius:2px}
+#standings .energy-low span{background:#e6b15b}
+@media(max-width:680px){#standings td,#standings th{padding:8px 7px;font-size:12px}#standings .energy{display:none}#standings .stamina-col{display:none}#standings i{margin-right:5px}#standings .runner-name{white-space:normal;min-width:105px}}
+
+#headerActions{display:flex;gap:10px;align-items:center}#newGame{padding:8px 12px;font-size:13px}
+#playerbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin-top:12px}
+.player-chip{background:#123035;border:1px solid #305053;border-radius:7px;padding:10px;display:grid;gap:5px;min-width:0}
+.player-chip.active{border-color:#dcff68;background:#29473d}
+.player-chip strong{font:700 15px Arial;letter-spacing:0;color:#f3f3df;overflow-wrap:anywhere}.player-chip span{color:#dcff68;font:700 15px monospace}
+.player-chip small{letter-spacing:0;display:block;line-height:1.4}.player-chip .win-note{color:#dcff68}.player-chip .loss-note{color:#e9a28d}
+#setup{position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:#05191de8;padding:20px;overflow:auto}
+#setupForm{background:#102c30;border:1px solid #537a69;border-radius:12px;padding:24px;width:min(440px,100%);max-height:90vh;overflow:auto}
+#setupForm h2{margin:0 0 8px}#setupForm p{color:#abcbc6;line-height:1.5}#playerFields{display:grid;gap:10px;margin:18px 0}#playerFields label{display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center}#playerFields input{width:100%;min-width:0;cursor:text}
+.setup-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}#startGame{background:#dcff68;color:#092125;font-weight:bold;flex:1}#setupError{color:#ffc4aa;min-height:18px;font-size:13px}
+</style>
+<header><div><strong>ITRF ///</strong>　<small>INTERNATIONAL THOROUGHBRED RACING FEDERATION</small></div><div id=headerActions><div id=bank></div><button id=newGame>New game</button></div></header><div id=playerbar aria-label="Players"></div>
+<main><button hidden id="angle" style="position:absolute;right:10px;top:56px;z-index:2;background:#071d20dc">Oval view</button><canvas id=view></canvas><div id=tag></div><div id=order></div></main><small id=telemetry></small>
+<section><b id=heading></b><small id=mode>WIN MARKET • DECIMAL ODDS</small></section>
+<div id="bettypes" style="margin:14px 0;display:flex;gap:6px;flex-wrap:wrap" role="group" aria-label="Bet type"><button id=m0>Win · 1st</button><button id=m1>Place · Top 2</button><button id=m2>Show · Top 3</button></div><article id=card></article><div hidden id="standings"><table aria-label="Race standings"><thead><tr><th>Pos</th><th>Runner</th><th>Status</th><th class="numeric">Gap / time</th><th class="numeric">km/h</th><th class="numeric stamina-col">Stamina</th></tr></thead><tbody id="standingsRows"></tbody></table></div>
+<footer><label id="stakeLabel">Stake　<input id=stake type=number min=1 value=100></label><span id=ticket></span><button hidden id=skipBet>Pass</button><button hidden id=replay>Finish replay</button><button id=go></button></footer><div id=result></div>
+<div id=setup hidden role="dialog" aria-modal="true" aria-labelledby="setupTitle"><form id=setupForm><h2 id=setupTitle>New game</h2><p>Play solo or share the screen. Each player starts with 10,000 fictional credits and places one bet per race.</p><div id=playerFields></div><div class="setup-actions"><button type=button id=addPlayer>+ Add player</button><button type=button id=removePlayer>− Remove player</button></div><p id=setupError role=alert></p><div class="setup-actions"><button type=button id=cancelSetup>Cancel</button><button type=submit id=startGame>Start game</button></div></form></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script>const cowAssetPath=window.parent!==window?window.parent.itrfCowAssetURL:undefined;if(typeof cowAssetPath!=="string")location.replace("./cow-test.html");</script>
+<script src="src/field.js?v=0.9.0-cow-test"></script>
+<script src="src/jockey.js?v=0.9.0-cow-test"></script>
+<script src="src/race.js?v=0.9.0-cow-test"></script>
+<script src="src/market.js?v=0.9.0-cow-test"></script>
+<script src="src/camera.js?v=0.9.0-cow-test"></script>
+<script src="src/runner-data.js?v=0.9.0-cow-test"></script>
+<script src="src/runner-motion.js?v=0.9.0-cow-test"></script>
+<script src="src/jockey-data.js?v=0.9.0-cow-test"></script>
+<script src="src/jockey-incidents.js?v=0.9.0-cow-test"></script>
+<script src="src/jockey-model.js?v=0.9.0-cow-test"></script>
+<script src="src/runner.js?v=0.9.0-cow-test"></script>
+<script src="src/gate.js?v=0.9.0-cow-test"></script>
+<script src="src/venue.js?v=0.9.0-cow-test"></script>
+<script src="src/scenery.js?v=0.9.0-cow-test"></script>
+<script src="src/dust.js?v=0.9.0-cow-test"></script>
+<script src="src/render.js?v=0.9.0-cow-test"></script>
+<script src="src/standings.js?v=0.9.0-cow-test"></script>
+<script src="src/hotseat.js?v=0.9.0-cow-test"></script>
+<script src="src/game.js?v=0.9.0-cow-test"></script>
+<small>ITRF 0.9.0-cow-test　 /　 Horse by Quaternius · CC0　 /　 Independent jockeys / Private model test</small>

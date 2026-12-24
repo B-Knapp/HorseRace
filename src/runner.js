@@ -5,7 +5,8 @@ async function loadRunner(){
  ])
  const unpack=async encoded=>{const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));return new GLTFLoader().parseAsync(await new Response(stream).arrayBuffer(),'')}
  const [data,jockey]=await Promise.all([unpack(runnerData),unpack(jockeyData)])
- return {T,data,jockey,clone}
+ const cow=typeof cowAssetPath==='string'?await new GLTFLoader().loadAsync(cowAssetPath):null
+ return {T,data,jockey,cow,clone}
 }
 
 function createJockey(T,part,id){
@@ -66,23 +67,27 @@ function createJockey(T,part,id){
 function makeStable(T,scene,part,asset){
  const coats=[0x914427,0x372626,0xc0733b,0xd8d6ca,0x63331e,0x292932,0xbd9261,0x785544]
  return names.map((_,id)=>{
-  const root=new T.Group(),model=asset.clone(asset.data.scene)
+  const isCow=id===7&&!!asset.cow,runnerAsset=isCow?asset.cow:asset.data
+  const root=new T.Group(),model=asset.clone(runnerAsset.scene)
   const horseRig=new T.Group()
   scene.add(root);root.add(horseRig);horseRig.add(model)
-  model.rotation.y=Math.PI/2;model.scale.setScalar(.48);model.position.y=.039
+  model.rotation.y=Math.PI/2;model.scale.setScalar(isCow?1.7:.48);model.position.y=.039
   const accent=[0xffefd2,0xffffff,0xb06837,0x99928b,0xead7b7,0xe1dfd4,0xcfa571,0xfff6eb]
   model.traverse(o=>{
    if(!o.isMesh)return
    o.frustumCulled=false
    const m=o.material=o.material.clone()
+   if(isCow)return
    if(m.name==='Main')m.color.setHex(coats[id])
    if(m.name==='Main_Light')m.color.setHex(accent[id])
    if(m.name==='Hair')m.color.setHex([0x32201c,0x19171b,0x884327,0xf2eddf,0x24181a,0x181821,0x493427,0x291c1c][id])
    if(m.name==='Hooves'&&id%3===1)m.color.setHex(0x635844)
   })
   const mixer=new T.AnimationMixer(model)
-  const actions=asset.data.animations.map(clip=>[clip.name.split('|').pop(),mixer.clipAction(clip).play()])
-  const back=model.getObjectByName('Torso2'),head=model.getObjectByName('Head')
+  const actions=runnerAsset.animations.map(clip=>[clip.name.split('|').pop(),mixer.clipAction(clip).play()])
+  const boneByName=name=>model.getObjectByName(name)||(isCow?model.getObjectByName(T.PropertyBinding.sanitizeNodeName(name)):null)
+  const back=boneByName(isCow?'DEF-spine.007':'Torso2'),head=boneByName(isCow?'DEF-jaw.002':'Head')
+  if(!back||!head)throw Error('Missing runner saddle or mouth attachment')
   const saddle=new T.Group(),jockey=asset.jockey?createRiggedJockey(T,part,id,asset):createJockey(T,part,id)
   root.add(saddle);const riderRoot=new T.Group();scene.add(riderRoot);riderRoot.add(jockey.rider)
   part(saddle,0x32221d,0,.008,0,.7,.134,.628,0,true)
@@ -104,7 +109,8 @@ function makeStable(T,scene,part,asset){
   const local=bone=>root.worldToLocal(bone.getWorldPosition(new T.Vector3()))
   root.updateMatrixWorld(true)
   const restBack=back.getWorldQuaternion(new T.Quaternion()).invert()
-  const point=head.worldToLocal(root.localToWorld(new T.Vector3(1.607,1.696,0)))
+  const point=head.worldToLocal(root.localToWorld(new T.Vector3(...(isCow?[1.45,1.08,0]:[1.607,1.696,0]))))
+  const cowSkin=[];if(isCow)model.traverse(o=>{if(o.isSkinnedMesh)cowSkin.push(o)})
   function pose(h,stride,time=0){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
    const m=runnerMotion(h,id,time)
@@ -113,9 +119,10 @@ function makeStable(T,scene,part,asset){
     const d=action.getClip().duration
     const fraction=name==='Idle'?time/d+id*.173:m.phase/(2*Math.PI)
     action.time=name==='Death'?d*Math.min(.999999,m.fall):d*((fraction%1+1)%1)
-    action.setEffectiveWeight(m.weights[name]||0)
+    action.setEffectiveWeight((m.weights[name]||0)+(isCow&&name==='Idle'?(m.weights.Death||0)+(m.weights.Idle_HitReact_Left||0):0))
    }
-   horseRig.rotation.set(m.roll,0,m.pitch)
+   const cowFall=isCow?motionEase(0,1,m.fall):0
+   horseRig.rotation.set(isCow?m.roll-Math.PI*.5*cowFall:m.roll,0,m.pitch)
    // Rear around the hind feet, rather than pitching the horse through the turf.
    const pivot=.85
    horseRig.position.set(m.rear?pivot*(Math.cos(m.pitch)-1):0,
@@ -126,7 +133,7 @@ function makeStable(T,scene,part,asset){
    if(m.rear>.001){
     const worldAxis=new T.Vector3(0,0,1).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
     for(const side of ['L','R'])for(const [name,angle] of [['FrontUpperLeg',.48],['FrontLowerLeg',-1.15]]){
-     const bone=model.getObjectByName(name+'.'+side)
+     const bone=boneByName(isCow?(name==='FrontUpperLeg'?'DEF-front_thigh.':'DEF-front_shin.')+side:name+'.'+side)
      if(!bone)continue
      const axis=worldAxis.clone().applyQuaternion(bone.parent.getWorldQuaternion(new T.Quaternion()).invert())
      bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,angle*m.rear))
@@ -134,11 +141,17 @@ function makeStable(T,scene,part,asset){
     }
    }
    root.updateMatrixWorld(true)
+   // Correct small hoof/mesh penetration on the alternate runner, including the procedural collapse.
+   if(isCow){
+    let floor=Infinity;const v=new T.Vector3()
+    for(const mesh of cowSkin){for(let i=0;i<mesh.geometry.attributes.position.count;i++){mesh.getVertexPosition(i,v);v.applyMatrix4(mesh.matrixWorld);floor=Math.min(floor,v.y)}}
+    if(Number.isFinite(floor)&&floor<.022){horseRig.position.y+=.022-floor;root.updateMatrixWorld(true)}
+   }
    // Attach the saddle to the changing body orientation in a rear or collapse.
    const localBack=root.getWorldQuaternion(new T.Quaternion()).invert().multiply(back.getWorldQuaternion(new T.Quaternion()))
    const bodyDelta=localBack.multiply(restBack)
-   saddle.quaternion.identity().slerp(bodyDelta,Math.max(m.rear,motionEase(0,.25,m.fall)))
-   saddle.position.copy(local(back)).add(new T.Vector3(-.131,.35,0).applyQuaternion(saddle.quaternion))
+   saddle.quaternion.identity().slerp(bodyDelta,Math.max(m.rear,motionEase(0,.25,m.fall),isCow?.65:0))
+   saddle.position.copy(local(back)).add(new T.Vector3(...(isCow?[-.13,.41,0]:[-.131,.35,0])).applyQuaternion(saddle.quaternion))
    const mouth=head.localToWorld(point.clone())
    leather.position.copy(root.worldToLocal(mouth.clone()))
    saddle.updateWorldMatrix(true,false)
