@@ -84,3 +84,9 @@ Run `node test-runner.cjs` to check the GLB and animation pose weights, transiti
 ## Private 0.9.0 cow test
 
 Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0-Cow-Test.html or the compatible self-contained converted cow.glb. The test extracts the GLB locally without executing the selected HTML, creates a temporary object URL and uses a separate hot-seat save. The public repository contains integration code only, not the third-party model or its textures. The regular game still uses eight horses. Model: RetroStyle Games, Low Poly Cow 3D Model – Holstein Dairy Rigged Animated (Fab).
+
+## 0.9.0 - Mixed field browser build
+
+- The main hosted game automatically loads the converted runtime cow GLB as the eighth runner, using the same race simulation and current hot-seat save as previous releases.
+- Cow: Low Poly Cow 3D Model – Holstein Dairy Rigged Animated, by RetroStyle Games, acquired from Fab by the project owner: https://www.fab.com/listings/01a64d14-45b2-461c-ad7e-f35f8199406c . The GLB is integrated for use by the game; the original FBX package and source textures are not included. The cow does not fall under the Quaternius CC0 notice, and no separate asset redistribution or reuse license is asserted. The listing's exact license designation was not visible when checked.
+- The optional private test page retains local file selection and its own separate saved session.

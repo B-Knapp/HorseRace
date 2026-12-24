@@ -1,4 +1,4 @@
-const SESSION_KEY=typeof cowAssetPath==='string'?'itrf.hotseat.cow-test.v1':'itrf.hotseat.v1', START_CREDITS=10000, MAX_PLAYERS=8
+const SESSION_KEY=typeof cowAssetPath==='string'&&cowAssetPath.startsWith('blob:')?'itrf.hotseat.cow-test.v1':'itrf.hotseat.v1', START_CREDITS=10000, MAX_PLAYERS=8
 function createSession(names){
  const cleaned=names.map(n=>String(n).trim())
  if(cleaned.length<1||cleaned.length>MAX_PLAYERS||cleaned.some(n=>!n||n.length>24))throw new Error('Enter 1–8 names, up to 24 characters each.')
