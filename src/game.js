@@ -1,3 +1,14 @@
+let market=0
+function marketUI(locked){
+ markets.forEach((name,i)=>{
+  const b=$('m'+i)
+  b.disabled=locked
+  b.className=market===i?'pick':''
+  b.setAttribute?.('aria-pressed',market===i)
+  b.onclick=()=>{if(!phase&&!b.disabled){market=i;select(choice)}}
+ })
+ $('mode').textContent=markets[market].toUpperCase()+' MARKET • DECIMAL ODDS'
+}
 let cutUntil=0,lastLeader=-1
 let cash=10000,num=0,field,choice,phase,start,race,bet,draw3
 const view=$('view'),ctx=view.getContext('2d')
@@ -6,16 +17,16 @@ async function openRace(){
  $('go').disabled=true;$('replay').hidden=true
  $('card').innerHTML='';$('result').textContent=''
  $('go').textContent='Pricing…'
- await price(field)
- $('mode').textContent='WIN MARKET • DECIMAL ODDS'
+ marketUI(true);await price(field)
+
  $('heading').textContent='RACE '+num+'　/　BELLWEATHER PARK　 •　600 M TURF'
  $('result').textContent='';$('stake').disabled=false;$('go').disabled=false;$('go').textContent='Bet & race →'
  $('stake').value=Math.min(cash,100);select(0)
 }
 function select(id){
- choice=id;$('card').innerHTML=field.map(h=>'<button '+(phase?'disabled':'')+' class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+' <small>'+('G'+(h.gate+1)+' · '+h.style)+'</small><em>'+h.odds.toFixed(2)+'</em></button>').join('')
+ marketUI(phase!==0);choice=id;$('card').innerHTML=field.map(h=>'<button '+(phase?'disabled':'')+' class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+' <small>'+('G'+(h.gate+1)+' · '+h.style)+'</small><em>'+h.odds[market].toFixed(2)+'</em></button>').join('')
  $('bank').textContent=cash.toLocaleString()+' credits'
- $('ticket').textContent=names[id]+' • Return '+Math.round(+$('stake').value*field[id].odds)+' cr'
+ $('ticket').textContent=markets[market]+' • '+names[id]+' • Return '+Math.round(+$('stake').value*field[id].odds[market])+' cr'
 }
 $('stake').oninput=()=>select(choice)
 $('go').onclick=()=>{
@@ -27,10 +38,10 @@ $('go').onclick=()=>{
  cutUntil=0;lastLeader=-1;race=simulate(field);start=performance.now();select(choice);$('bank').textContent=(cash-bet).toLocaleString()+' credits'
 }
 function finish(){
- phase=2;$('replay').hidden=false;let won=race.rank[0].id===choice,old=cash
- cash=settle(cash,bet,field[choice].odds,won);select(choice)
+ phase=2;$('replay').hidden=false;let won=pays(race.rank,choice,market),old=cash
+ cash=settle(cash,bet,field[choice].odds[market],won);select(choice)
  $('go').disabled=false;$('go').textContent=cash?'Next race →':'Restart with 10,000'
- $('result').textContent=(won?'Won +':'Lost ')+(cash-old)+' credits　|　'+race.rank.map((h,i)=>(i+1)+'. '+h.name+' '+h.time.toFixed(2)+'s').join('　 ')
+ $('result').textContent=markets[market]+' • '+names[choice]+' • '+(won?'Won +':'Lost ')+(cash-old)+' credits　|　'+race.rank.map((h,i)=>(i+1)+'. '+h.name+' '+h.time.toFixed(2)+'s').join('　 ')
 }
 $('replay').onclick=()=>{
  if(phase!==2)return
