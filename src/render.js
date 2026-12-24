@@ -100,7 +100,7 @@ function init3(asset){
    pose(frame[i],field[i].stride,phase===0?performance.now()/1000:0)
   }
  })
- direct(cam,s,T,xs,lead,wide,phase===3||phase===2,phase===1&&t<cutUntil?frame[xs.indexOf(lead)].y:null)
+ editorialCamera(cam,s,T,frame,lead,wide,phase===3||phase===2,currentShot)
  if(preview){
   cam.position.set(.7,1.56,Math.max(5,7/cam.aspect));cam.lookAt(0,1.21,0)
  }
