@@ -50,15 +50,17 @@ $('replay').onclick=()=>{
 function tick(now){
  let frame=initial(field),t=0
  if(phase){
+  // A queued animation frame may predate the click that started playback.
+  const elapsed=Math.max(0,now-start)
   const end=race.rank[0].time
   if(phase===1){
-   t=Math.min(end,(now-start)*.0015)
+   t=Math.min(end,elapsed*.0015)
    if(t>=end)finish()
   }else if(phase===3){
-   t=Math.min(end,end-1.25+(now-start)*.00025)
+   t=Math.min(end,end-1.25+elapsed*.00025)
    if(t>=end){phase=2;$('go').disabled=false;$('replay').hidden=false}
   }else t=end
-  const f=t*Hz,k=Math.floor(f)
+  const f=clamp(t*Hz,0,race.frames.length-1),k=Math.floor(f)
   frame=race.frames[k].map((h,i)=>{
    const next=race.frames[k+1]?.[i]||h,out={...h}
    for(const key of ['x','y','v','speed','cycle','energy'])out[key]+=(next[key]-h[key])*(f-k)
