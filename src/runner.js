@@ -3,10 +3,9 @@ async function loadRunner(){
  const [T,{GLTFLoader},{clone}]=await Promise.all([
   import('three'),import('three/addons/loaders/GLTFLoader.js'),import('three/addons/utils/SkeletonUtils.js')
  ])
- const bytes=Uint8Array.from(atob(runnerData),c=>c.charCodeAt(0))
- const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
- const data=await new GLTFLoader().parseAsync(await new Response(stream).arrayBuffer(),'')
- return {T,data,clone}
+ const unpack=async encoded=>{const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));return new GLTFLoader().parseAsync(await new Response(stream).arrayBuffer(),'')}
+ const [data,jockey]=await Promise.all([unpack(runnerData),unpack(jockeyData)])
+ return {T,data,jockey,clone}
 }
 
 function createJockey(T,part,id){
@@ -84,10 +83,11 @@ function makeStable(T,scene,part,asset){
   const mixer=new T.AnimationMixer(model)
   const actions=asset.data.animations.map(clip=>[clip.name.split('|').pop(),mixer.clipAction(clip).play()])
   const back=model.getObjectByName('Torso2'),head=model.getObjectByName('Head')
-  const saddle=new T.Group(),jockey=createJockey(T,part,id)
+  const saddle=new T.Group(),jockey=asset.jockey?createRiggedJockey(T,part,id,asset):createJockey(T,part,id)
   root.add(saddle);const riderRoot=new T.Group();scene.add(riderRoot);riderRoot.add(jockey.rider)
   part(saddle,0x32221d,0,.008,0,.7,.134,.628,0,true)
   const shadow=addContactShadow(T,root,3.55,1.37)
+  const riderShadowRoot=new T.Group();scene.add(riderShadowRoot);const riderShadow=addContactShadow(T,riderShadowRoot,.72,.65);riderShadowRoot.visible=false
   const badge=document.createElement('canvas');badge.width=badge.height=128
   const c=badge.getContext('2d');c.fillStyle=colors[id];c.fillRect(0,0,128,128)
   c.font='bold 102px Arial';c.textAlign='center';c.fillStyle='white';c.fillText(id+1,64,101)
@@ -104,6 +104,7 @@ function makeStable(T,scene,part,asset){
   const restBack=back.getWorldQuaternion(new T.Quaternion()).invert()
   const point=head.worldToLocal(root.localToWorld(new T.Vector3(1.607,1.696,0)))
   function pose(h,stride,time=0){
+   riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
    const m=runnerMotion(h,id,time)
    shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall
    for(const [name,action] of actions){
@@ -146,12 +147,14 @@ function makeStable(T,scene,part,asset){
    riderRoot.position.add(new T.Vector3(-.10*hang,-.08*hang,.25*side*hang).applyQuaternion(riderRoot.quaternion))
    riderRoot.quaternion.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-.65*side*hang))
    if(blend>0){
-    const [x,z,yaw]=track(h.riderX,h.riderY)
+    const [x,z,yaw]=h.riderPreview?[h.riderX,h.riderY,0]:track(h.riderX,h.riderY)
     const freeQuat=new T.Quaternion().setFromEuler(new T.Euler(h.riderRoll||0,yaw+(h.riderDir<0?Math.PI:0),h.riderPitch||0,'YXZ'))
     riderRoot.position.lerp(new T.Vector3(x,h.riderHeight,z),blend)
     riderRoot.quaternion.slerp(freeQuat,blend)
+    if(h.riderState==='Remounting'){const arc=Math.sin(Math.PI*blend);riderRoot.position.add(new T.Vector3(0,.13*arc,side*.62*arc).applyQuaternion(saddle.getWorldQuaternion(new T.Quaternion())))}
    }
-   m.free=blend;m.freeRun=clamp((h.riderSpeed||0)/5.5,0,1);m.freeCycle=h.riderCycle||0;m.freeGround=clamp((.78-(h.riderHeight??.78))/.53,0,1)
+   m.hang=hang;m.hangSide=side;m.riderState=h.riderState||'Mounted';m.free=blend;m.freeRun=clamp((h.riderSpeed||0)/5.5,0,1);m.freeCycle=h.riderCycle||0;m.freeGround=clamp((.78-(h.riderHeight??.78))/.53,0,1)
+   riderShadowRoot.visible=root.visible&&blend>.70;riderShadowRoot.position.set(riderRoot.position.x,0,riderRoot.position.z);riderShadow.scale.set(1,1+1.1*m.freeGround,1)
    riderRoot.updateMatrixWorld(true);jockey.pose(m,riderRoot.worldToLocal(mouth))
   }
   return {root,pose,jockey}

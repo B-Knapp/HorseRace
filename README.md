@@ -1,4 +1,4 @@
-# HorseRace · ITRF v0.7.5-dev
+# HorseRace · ITRF v0.8.0-dev
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
@@ -24,7 +24,7 @@ Open lab.html with internet access and WebGL, then select the ITRF-001 evaluatio
 
 Quaternius [Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html), CC0. The five retained clips are idle, walk, gallop, a left hit reaction for a stumble overlay, and the original collapse clip for falls. No Blender install or asset download is needed to play. The compressed GLB ships in src/runner-data.js. To rebuild it from the original evaluation pack, run `node pack-runner.cjs path/to/Quaternius-Horse.glb` at the root.
 
-src/runner.js creates independent skeletons and jockeys. The saddle follows Torso2 and the reins follow the Head bone. The Stride view button previews the selected horse, with a dropdown for standing, walking, galloping, sprinting, tiredness, blocked racing, moving out, stumbling, tantrums, panic sprints, second wind, after-finish poses, plus animated rear-and-settle and fall-and-recover sequences and a retired pose.
+src/runner.js creates independent skeletons and jockeys. The saddle follows Torso2 and the reins follow the Head bone. The Animation lab button previews the selected horse, with a dropdown for standing, walking, galloping, sprinting, tiredness, blocked racing, moving out, stumbling, tantrums, panic sprints, second wind, after-finish poses, plus animated rear-and-settle and fall-and-recover sequences and a retired pose.
 
 The visual-only runner-motion layer derives horse gait, body accents, and independently timed jockey position, grip, head movement and posture from each recorded race frame. Short trailing blends ease changes between states. The same simulation time produces the same animation in replay. In v0.7.1, rear incidents brake a horse nearly to a stop; falls transition through collapse, a variable time down and recovery, with a chance of retirement. Retired downed horses remain visible as stationary obstacles, including on the next lap. A runner boxed in behind multiple stopped horses may take a short backward step to clear space and change lanes. Horses look ahead for slow or fallen racers, select a clear passing lane, steer visibly into the lane and brake when no safe lane is available. A fallen horse requires wider clearance. The odds sampler uses the same incident physics as live races. Major incident shots can interrupt lower-priority incidents, and finish coverage still takes precedence. Jockeys can now detach, chase and remount (see 0.7.4 below). The original v0.4 assets are retained for reference.
 
@@ -55,3 +55,11 @@ Run `node test-runner.cjs` to check the GLB and animation pose weights, transiti
 - Normal runners predict slower traffic and competing lane changes, choose open passing corridors early, and keep more of their initial running line instead of converging at the rail. Hazard swerves still take priority.
 - Incidental minor stumbles are less frequent, shorter, and less severe, with a cooldown to prevent repeated stumbles. Major falls, rearing, and rider incidents retain their previous probabilities.
 - Regression sample (60 seeded races): 5.83 → 1.52 visible stumble transitions per race; 3.38% → 0.03% boxed-in running frames; all eight racers won at least once; no emergency timeouts. The 300-race test now includes passing and traffic-rate regressions.
+
+## 0.8.0 — Skeletal jockeys
+
+- Original low-poly jockey model created with Blender 5.3, with 16 bones and weighted mesh, recolorable racing silks and helmet, fitted goggles and boots. No account-gated animation or external jockey asset. The compressed GLB is embedded in src/jockey-data.js.
+- Run Blender in background with `blender -b -P build_jockey.py`, then `node pack-jockey.cjs` to rebuild the asset. The generator also saves work/jockey-rig.blend for editing.
+- Runtime analytic two-link inverse kinematics preserves limb lengths and reaches for the stirrups and reins; neck, spine and head react to pace, steering and incidents. Losing balance can release a rein and stirrup. Detached jockeys use a separate grounded running cycle and recover/remount blends, with individual shadows. All visual motion uses recorded race state; the race physics and odds are unchanged.
+- The Animation lab previews 19 poses/state sequences, including a jockey clinging on, fall/get-up, chasing and remount. These first-version motions are hand-authored/procedural skeletal poses, not captured real-world animations.
+- Run `node test-jockey.cjs` for GLB skinning, bone references, IK limb-length and deterministic pose-target tests.

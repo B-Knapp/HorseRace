@@ -64,7 +64,7 @@ function init3(asset){
  let inspect=false,previewStart=performance.now()
  const inspectButton=document.createElement('button')
  inspectButton.style.cssText='position:absolute;right:10px;top:104px;z-index:2;background:#071d20dc'
- inspectButton.textContent='Stride view'
+ inspectButton.textContent='Animation lab'
  const previewSelect=document.createElement('select')
  previewSelect.style.cssText='position:absolute;right:10px;top:150px;z-index:2;background:#071d20dc;color:inherit;padding:7px;border:1px solid #305053;border-radius:6px'
  previewSelect.setAttribute('aria-label','Animation preview')
@@ -72,7 +72,7 @@ function init3(asset){
  previewSelect.value='2';previewSelect.hidden=true
  previewSelect.onchange=()=>{previewStart=performance.now()}
  $('angle').after(inspectButton,previewSelect)
- inspectButton.onclick=()=>{inspect=!inspect;previewStart=performance.now();inspectButton.textContent=inspect?'Exit stride view':'Stride view'}
+ inspectButton.onclick=()=>{inspect=!inspect;previewStart=performance.now();inspectButton.textContent=inspect?'Exit animation lab':'Animation lab'}
  let canvas=r.domElement;view.replaceWith(canvas)
  let wide=false
  $('angle').hidden=false
@@ -86,7 +86,7 @@ function init3(asset){
  inspectButton.hidden=phase!==0
  previewSelect.hidden=!preview
  if(phase!==0)inspect=false
- if(!inspect)inspectButton.textContent='Stride view'
+ if(!inspect)inspectButton.textContent='Animation lab'
  horses.forEach(({root,pose},i)=>{
   root.visible=preview?choice===i:true
   if(preview){
@@ -101,7 +101,9 @@ function init3(asset){
  })
  editorialCamera(cam,s,T,frame,lead,wide,phase===3||phase===2,currentShot)
  if(preview){
-  cam.position.set(.7,2.25,Math.max(6,8/cam.aspect));cam.lookAt(0,1.35,0)
+  const incident=+previewSelect.value>=16
+  cam.fov=incident?33:32;cam.updateProjectionMatrix()
+  cam.position.set(incident?-.1:.7,2.25,Math.max(incident?6.3:5.6,(incident?8.8:7.6)/cam.aspect));cam.lookAt(incident?-.48:0,incident?1.13:1.35,incident?.45:0)
  }
  dust.draw(race?.frames,t,cam,canvas.height,(phase===1||phase===3)&&!preview)
  r.render(s,cam)

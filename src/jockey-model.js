@@ -1,0 +1,115 @@
+// Original anatomical jockey rig. Pose targets live in horse/saddle coordinates, never alter the race simulation.
+// Analytic two-link IK: fixed limb lengths, target clamp and a joint pole.
+function jockeyIK(start,target,pole,a,b){
+ const sub=(p,q)=>p.map((v,i)=>v-q[i]),add=(p,q)=>p.map((v,i)=>v+q[i]),mul=(p,k)=>p.map(v=>v*k),dot=(p,q)=>p.reduce((s,v,i)=>s+v*q[i],0),norm=p=>Math.hypot(...p)
+ let d=sub(target,start),distance=norm(d)
+ if(distance<1e-6){d=[1,0,0];distance=1e-6}else d=mul(d,1/distance)
+ let reach=clamp(distance,Math.abs(a-b)+.0001,a+b-.0001)
+ let p=sub(pole,start);p=sub(p,mul(d,dot(p,d)))
+ if(norm(p)<1e-5){const axis=Math.abs(d[1])<.8?[0,1,0]:[0,0,1];p=sub(axis,mul(d,dot(axis,d)))}
+ p=mul(p,1/norm(p))
+ const along=(a*a-b*b+reach*reach)/(2*reach),height=Math.sqrt(Math.max(0,a*a-along*along))
+ return {joint:add(start,add(mul(d,along),mul(p,height))),end:add(start,mul(d,reach)),clamped:Math.abs(distance-reach)>.001}
+}
+// Continuous on-foot gait: stance moves backwards relative to the root, swing lifts and travels forwards.
+function jockeyGroundStep(cycle,run,side){
+ const speed=clamp(run,0,1),p=((cycle*.55/(2*Math.PI)+(side>0?.5:0))%1+1)%1
+ const length=.36+.45*speed,stance=.57-.13*speed
+ if(p<stance)return {x:length*(.5-p/stance),lift:0,roll:-.10+.22*p/stance}
+ const q=(p-stance)/(1-stance),e=q*q*(3-2*q)
+ return {x:length*(e-.5),lift:(.09+.19*speed)*Math.sin(Math.PI*q),roll:.10*Math.sin(Math.PI*q)-.16*(1-q)}
+}
+function jockeyTargets(m,side,mouth){
+ const f=clamp(m.free||0,0,1),run=m.freeRun||0,ground=m.freeGround||0,hang=m.hang||0
+ const step=jockeyGroundStep(m.freeCycle||0,run,side)
+ const mix=(a,b)=>a.map((v,i)=>motionMix(v,b[i],f))
+ const released=hang>.35&&side===(m.hangSide||1)
+ const footMounted=[.09-.10*(m.pull||0),-.40+.035*m.run,.365*side]
+ if(released){footMounted[0]-=.13*hang;footMounted[1]+=.20*hang;footMounted[2]+=.20*side*hang}
+ const footGround=[step.x*run+.16*ground,-.692+step.lift*run+.33*ground,.123*side+.10*ground*side]
+ const handMounted=[Math.min(.63,Math.max(.30,m.grip+.10*(mouth.x-.85))),m.handY+.08*(mouth.y-.2),.164*side+.022*m.sway]
+ if(released){handMounted[0]-=.17*hang;handMounted[1]+=.25*hang;handMounted[2]+=.30*side*hang}
+ const handGround=[-.36*step.x*run+.21*ground,.12+.04*run-.34*ground,.23*side+.09*ground*side]
+ if(m.riderState==='Remounting'){
+  const rise=Math.sin(Math.PI*f),mountSide=m.hangSide||1
+  handGround[0]=.25;handGround[1]=.29+.24*rise;handGround[2]=-.23*mountSide
+  if(side!==mountSide){footGround[0]=.10+.24*rise;footGround[1]+=.39*rise;footGround[2]=.15*side+.18*mountSide*rise}
+ }
+ return {ankle:mix(footMounted,footGround),wrist:mix(handMounted,handGround),
+  kneePole:[.45,.11,.36*side],elbowPole:[-.19,-.12,.35*side],roll:motionMix(.08,step.roll*run+.24*ground,f),
+  rein:f<.35&&!released,stirrup:f<.25&&!released}
+}
+function createRiggedJockey(T,part,id,asset){
+ const rider=new T.Group(),model=asset.clone(asset.jockey.scene);rider.add(model)
+ const skin=[0xcb8660,0x915634,0xe2aa81,0xb57550][id%4],silk=new T.Color(colors[id])
+ model.traverse(o=>{
+  if(!o.isMesh)return;o.frustumCulled=false
+  const mat=o.material=o.material.clone()
+  if(mat.name==='Silk')mat.color.copy(silk)
+  if(mat.name==='SilkAccent')mat.color.setHex([0xf9e6b8,0xe7eaf0,0x29292e,0xe7e9d8,0xf2aa5b,0xf7f2cc,0xeffbf3,0xe8bed8][id])
+  if(mat.name==='Skin')mat.color.setHex(skin)
+ })
+ const V=(...a)=>new T.Vector3(...a),Q=()=>new T.Quaternion()
+ const from=a=>V(...a),rad=(x,y,z)=>Q().setFromEuler(new T.Euler(x,y,z,'YXZ'))
+ const bones={},rest={}
+ rider.updateMatrixWorld(true)
+ const roomRot=()=>rider.getWorldQuaternion(Q())
+ const point=name=>rider.worldToLocal(bones[name].getWorldPosition(V()))
+ for(const name of ['Pelvis','Spine','Neck','Head',...['L','R'].flatMap(s=>['Thigh_','Shin_','Foot_','UpperArm_','Forearm_','Hand_'].map(n=>n+s))]){
+  const b=bones[name]=model.getObjectByName(name);if(!b?.isBone)throw new Error('Missing jockey bone: '+name)
+  rest[name]={q:roomRot().invert().multiply(b.getWorldQuaternion(Q())),p:point(name)}
+ }
+ for(const s of ['L','R'])for(const [a,b] of [['Thigh_','Shin_'],['Shin_','Foot_'],['UpperArm_','Forearm_'],['Forearm_','Hand_']]){
+  const r=rest[a+s],d=rest[b+s].p.clone().sub(r.p);r.len=d.length();r.dir=d.normalize()
+ }
+ function rotate(name,delta){
+  const b=bones[name]
+  b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(roomRot()).multiply(delta).multiply(rest[name].q))
+  b.updateWorldMatrix(false,true)
+ }
+ function aim(name,end){
+  const d=from(end).sub(point(name)).normalize()
+  rotate(name,Q().setFromUnitVectors(rest[name].dir,d))
+ }
+ function limb(a,b,c,target,pole){
+  const start=point(a).toArray(),ik=jockeyIK(start,target,pole,rest[a].len,rest[b].len)
+  aim(a,ik.joint);aim(b,ik.end)
+  return point(c)
+ }
+ const up=V(0,1,0)
+ function link(color,r){
+  const mesh=part(rider,color,0,0,0,r,1,r,0,true)
+  return {draw(a,b,visible){mesh.visible=visible;if(!visible)return;const d=b.clone().sub(a);mesh.position.lerpVectors(a,b,.5);mesh.scale.y=Math.max(.001,d.length());mesh.quaternion.setFromUnitVectors(up,d.normalize())}}
+ }
+ const accessories=['L','R'].map(()=>({rein:link(0x4a3024,.019),stirrup:link(0xb4a28c,.028),strap:link(0x4f382c,.035)}))
+ function pose(m,mouth){
+  const f=clamp(m.free||0,0,1),run=m.freeRun||0,ground=m.freeGround||0
+  const hip=V(m.hipX,.145+.038*m.run+.64*m.bounce,m.sway*.5)
+  hip.lerp(V(.01,.01-.095*run+.024*run*Math.sin((m.freeCycle||0)*1.1)-.025*ground,0),f)
+  const lean=motionMix(m.lean,.09+.30*run+.72*ground,f),roll=motionMix(m.sway*.70,0,f)
+  const pelvis=bones.Pelvis
+  pelvis.position.copy(pelvis.parent.worldToLocal(rider.localToWorld(hip.clone())))
+  pelvis.updateWorldMatrix(false,true)
+  rotate('Pelvis',rad(roll*.55,0,-lean*.20))
+  rotate('Spine',rad(roll,0,-lean))
+  rotate('Neck',rad(roll*.35,0,-lean*.44))
+  rotate('Head',rad(-roll*.5,m.headYaw*(1-f),-.16*lean+m.headPitch))
+  for(const [i,s] of ['L','R'].entries()){
+   const side=i===0?1:-1,target=jockeyTargets(m,side,mouth)
+   const ankle=limb('Thigh_'+s,'Shin_'+s,'Foot_'+s,target.ankle,target.kneePole)
+   rotate('Foot_'+s,rad(0,side*.06,target.roll))
+   const wrist=limb('UpperArm_'+s,'Forearm_'+s,'Hand_'+s,target.wrist,target.elbowPole)
+   // Fists extend along the forearm, without changing arm length.
+   const fore=point('Forearm_'+s),direction=wrist.clone().sub(fore).normalize()
+   const ref=V(.035,-.087,0).normalize()
+   rotate('Hand_'+s,Q().setFromUnitVectors(ref,direction))
+   const grip=wrist.clone().addScaledVector(direction,.038),bit=V(mouth.x,mouth.y,mouth.z+side*.115)
+   accessories[i].rein.draw(grip,bit,target.rein)
+   const stirrup=ankle.clone().add(V(.075,-.055,0))
+   accessories[i].stirrup.draw(stirrup.clone().add(V(0,0,-.057)),stirrup.clone().add(V(0,0,.057)),target.stirrup)
+   accessories[i].strap.draw(V(.025,-.015,.35*side),stirrup,target.stirrup)
+  }
+  rider.updateMatrixWorld(true)
+ }
+ return {rider,pose,rigged:true,bones,rest}
+}

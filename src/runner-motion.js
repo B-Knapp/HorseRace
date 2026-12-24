@@ -58,7 +58,7 @@ function runnerMotion(h,id,time){
   handY:.19+.13*m.pull+.1*m.brace-.06*m.drive+.024*Math.sin(phase+.4)*run+.09*rear,
   headYaw:.14*m.side+.12*idle*Math.sin(independent*.65)+.07*m.brace*Math.sin(independent*2),
   headPitch:-.065*run*Math.sin(phase-.25)+.055*m.pull-.05*m.drive,
-  focus:m.finish,panic:m.panic
+  focus:m.finish,panic:m.panic,pull:m.pull
  }
 }
 const motionPreviews=[
@@ -67,11 +67,24 @@ const motionPreviews=[
  ['Tired','Cruising',14,8],['Boxed in','Boxed in',14,70],
  ['Moving out','Moving out',16,80],['Stumble','Stumbling',9,65],
  ['Temper tantrum','Temper tantrum',2,85],['Panic sprint','Panic sprint',20,80],
- ['Second wind','Second wind',18,80],['After finish','Finished',6,15],['Rear & settle','Rearing',0,70],['Fall & recover','Falling',0,70],['Retired after fall','Retired',0,70]
+ ['Second wind','Second wind',18,80],['After finish','Finished',6,15],['Rear & settle','Rearing',0,70],['Fall & recover','Falling',0,70],['Retired after fall','Retired',0,70],
+ ['Jockey: clinging on','Cruising',12,70],['Jockey: fall & get up','Cruising',3,70],['Jockey: chasing','Cruising',0,70],['Jockey: remount','Cruising',0,70]
 ]
 function motionPreview(index,time,stride){
  let [,state,speed,energy]=motionPreviews[index]||motionPreviews[2]
  let rearPose=0,fallPose=0
+ if(index>=15){
+  const demo={riderPreview:true,riderState:'Mounted',riderBlend:0,riderHang:0,riderX:0,riderY:0,riderHeight:1.62,riderRoll:0,riderPitch:0,riderSpeed:0,riderCycle:0,riderSide:1,riderDir:1}
+  if(index===15){const t=time%4;demo.riderState='Hanging on';demo.riderHang=motionEase(.4,1.0,t)*(1-motionEase(2.8,3.6,t));speed=12}
+  if(index===16){
+   const t=time%6,fall=motionEase(.65,1.5,t),up=motionEase(3.0,4.0,t)
+   speed=t<.65?4:0;demo.riderState=t<.65?'Mounted':t<1.5?'Falling off':t<3?'On ground':t<4?'Getting up':'Left behind'
+   demo.riderBlend=fall;demo.riderHang=motionEase(.15,.65,t)*(1-fall);demo.riderX=-.7*fall;demo.riderY=1.44*fall;demo.riderHeight=1.6*(1-fall)+(.25+.53*up)*fall+.18*Math.sin(Math.PI*fall);demo.riderRoll=1.48*fall*(1-up);demo.riderPitch=-.35*Math.sin(Math.PI*fall)
+  }
+  if(index===17){demo.riderState='Chasing';demo.riderBlend=1;demo.riderX=-1.65;demo.riderY=1.20;demo.riderHeight=.78;demo.riderSpeed=5.8;demo.riderCycle=time*5.8*5.5;speed=1}
+  if(index===18){const t=time%4,a=motionEase(1,2.2,t);demo.riderState=t<1?'Chasing':t<2.2?'Remounting':'Mounted';demo.riderBlend=1-a;demo.riderX=-.38*(1-a);demo.riderY=1.03*(1-a);demo.riderHeight=.78+.83*a;demo.riderRoll=-.26*Math.sin(Math.PI*a);demo.riderSpeed=t<1?1.4:0;demo.riderCycle=t*7;speed=0}
+  return {state,speed,energy,cycle:time*speed*2*Math.PI/stride,fallPose:0,rearPose:0,...demo}
+ }
  if(index===12||index===13){
   const t=time%(index===12?4:7),p=incidentProfile(index===12?'Rearing':'Falling',Math.max(0,t-1),1.7)
   if(t<1){state='Cruising';speed=Math.max(0,14*(1-t));}
