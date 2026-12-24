@@ -1,5 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
+const TRIALS=Number(process.env.HORSE_TRIALS||300)
 for(const name of ['camera','render','game','runner-motion','runner','gate','standings'])new Function(read(name))
 eval(['field','race','jockey','market','camera','standings'].map(read).join('\n')+`
 // Predictive swerve checks: detect a downed horse before contact, and choose the open side.
@@ -12,10 +13,16 @@ a.aim=0;a.avoidId=-1
 const flank={id:2,x:101,y:-1.8,v:16,fallPose:0}
 assert(avoidHazard(a,[a,b,flank]))
 assert(a.aim>0)
+// Ordinary runners pass proactively, rather than reaching the back of a slower horse.
+const pursuer={id:0,x:150,y:0,aim:0,preferredLane:0,lineUntil:0,v:17,fallPose:0}
+const slower={id:1,x:162,y:0,aim:0,v:14,fallPose:0}
+const inside={id:2,x:150.5,y:-1.6,aim:-1.6,v:17,fallPose:0}
+steer(pursuer,[pursuer,slower,inside],18,10)
+assert(pursuer.aim>=clearance(pursuer,slower),'Pass into the open lane before braking')
 let seed=1223
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-let riderStates=new Set(),riderFalls=0,riderRemounts=0;let gates=Array(8).fill(0),byStyle=Array(8).fill(0),states=new Set(),min=99,changes=0,falls=0,rears=0,recovered=0,retired=0,covered=0,eligible=0,minLaunch=Infinity,launchTotal=0,swerveFrames=0,hazardClose=0
-for(let n=0;n<300;n++){
+let riderStates=new Set(),riderFalls=0,riderRemounts=0;let gates=Array(8).fill(0),byStyle=Array(8).fill(0),states=new Set(),min=99,changes=0,falls=0,rears=0,recovered=0,retired=0,covered=0,eligible=0,minLaunch=Infinity,launchTotal=0,swerveFrames=0,hazardClose=0,stumbleEvents=0,boxedFrames=0,racingFrames=0
+for(let n=0;n<TRIALS;n++){
  const field=createField(random),before=seed
  const race=simulate(field,random),{rank,frames,events}=race
  seed=before
@@ -38,6 +45,7 @@ for(let n=0;n<300;n++){
  const plan=broadcastPlan(race)
  for(const e of events){
   if(e.kind==='Falling'){falls++;if(e.time<rank[0].time-5){eligible++;const shot=broadcastShot(plan,Math.max(0,e.time-.03));if(shot.kind==='Incident'&&shot.id===e.id&&shot.start<e.time)covered++}}
+  if(e.kind==='Stumbling')stumbleEvents++
   if(e.kind==='Jockey falls')riderFalls++
   if(e.kind==='Jockey remounted')riderRemounts++
   if(e.kind==='Rearing')rears++
@@ -52,6 +60,7 @@ for(let n=0;n<300;n++){
   frame.forEach((h,i)=>{
    if(h.x>frame[first].x)first=i
    states.add(h.state);riderStates.add(h.riderState)
+   if(h.x>25&&h.x<DISTANCE&&h.state!=='Retired'){racingFrames++;if(h.state==='Boxed in')boxedFrames++}
    assert(h.riderBlend>=0&&h.riderBlend<=1)
    assert([h.riderX,h.riderY,h.riderHeight,h.riderRoll,h.riderPitch,h.riderSpeed,h.riderCycle].every(Number.isFinite))
    if(h.state.startsWith("Swerving"))swerveFrames++
@@ -69,8 +78,10 @@ for(let n=0;n<300;n++){
   if(frame[first].x>50&&frame[first].x<DISTANCE){if(prev!==-1&&prev!==first)changes++;prev=first}
  }
 }
-console.log({gates,byStyle,states,min,changes,falls,rears,recovered,retired,covered,eligible,minLaunch,meanLaunch:launchTotal/(300*8),swerveFrames,hazardClose})
+console.log({gates,byStyle,states,min,changes,falls,rears,recovered,retired,covered,eligible,minLaunch,meanLaunch:launchTotal/(TRIALS*8),swerveFrames,hazardClose,stumblesPerRace:stumbleEvents/TRIALS,boxedPct:100*boxedFrames/racingFrames})
 assert(swerveFrames>0)
+assert(stumbleEvents/TRIALS<2.6)
+assert(boxedFrames/racingFrames<.01)
 assert(riderFalls>0&&riderRemounts>0&&riderStates.has('Left behind')&&riderStates.has('On ground'))
 assert(minLaunch>10)
 assert(falls>0&&rears>0&&recovered>0&&retired>0)

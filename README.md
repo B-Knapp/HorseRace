@@ -1,4 +1,4 @@
-# HorseRace · ITRF v0.7.4-dev
+# HorseRace · ITRF v0.7.5-dev
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
@@ -26,7 +26,7 @@ Quaternius [Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimate
 
 src/runner.js creates independent skeletons and jockeys. The saddle follows Torso2 and the reins follow the Head bone. The Stride view button previews the selected horse, with a dropdown for standing, walking, galloping, sprinting, tiredness, blocked racing, moving out, stumbling, tantrums, panic sprints, second wind, after-finish poses, plus animated rear-and-settle and fall-and-recover sequences and a retired pose.
 
-The visual-only runner-motion layer derives horse gait, body accents, and independently timed jockey position, grip, head movement and posture from each recorded race frame. Short trailing blends ease changes between states. The same simulation time produces the same animation in replay. In v0.7.1, rear incidents brake a horse nearly to a stop; falls transition through collapse, a variable time down and recovery, with a chance of retirement. Retired downed horses remain visible as stationary obstacles, including on the next lap. A runner boxed in behind multiple stopped horses may take a short backward step to clear space and change lanes. Horses look ahead for slow or fallen racers, select a clear passing lane, steer visibly into the lane and brake when no safe lane is available. A fallen horse requires wider clearance. The odds sampler uses the same incident physics as live races. Major incident shots can interrupt lower-priority incidents, and finish coverage still takes precedence. Full jockey separation and remounting are still planned; riders currently remain attached. The original v0.4 assets are retained for reference.
+The visual-only runner-motion layer derives horse gait, body accents, and independently timed jockey position, grip, head movement and posture from each recorded race frame. Short trailing blends ease changes between states. The same simulation time produces the same animation in replay. In v0.7.1, rear incidents brake a horse nearly to a stop; falls transition through collapse, a variable time down and recovery, with a chance of retirement. Retired downed horses remain visible as stationary obstacles, including on the next lap. A runner boxed in behind multiple stopped horses may take a short backward step to clear space and change lanes. Horses look ahead for slow or fallen racers, select a clear passing lane, steer visibly into the lane and brake when no safe lane is available. A fallen horse requires wider clearance. The odds sampler uses the same incident physics as live races. Major incident shots can interrupt lower-priority incidents, and finish coverage still takes precedence. Jockeys can now detach, chase and remount (see 0.7.4 below). The original v0.4 assets are retained for reference.
 
 ## Development
 
@@ -49,3 +49,9 @@ Run `node test-runner.cjs` to check the GLB and animation pose weights, transiti
 - New Game: enter 1–8 distinct player names. Everyone receives 10,000 fictional credits, makes one Win/Place/Show bet or passes in turn, and shares a single race. Names, completed-race count and balances are stored in the current browser until New Game. Reloading an unfinished race discards the unsettled tickets.
 - Independent jockeys may cling on, fall, get back up, chase their horse, remount or be left behind. Horses can wait or continue riderless; other racers attempt to avoid people on the track. Live standings show jockey states; the broadcast anticipates falls. Riderless horses can still finish and count for bets.
 - Finish replay is presentation only; settlement occurs once for each completed race.
+
+## 0.7.5 — Cleaner racing lines
+
+- Normal runners predict slower traffic and competing lane changes, choose open passing corridors early, and keep more of their initial running line instead of converging at the rail. Hazard swerves still take priority.
+- Incidental minor stumbles are less frequent, shorter, and less severe, with a cooldown to prevent repeated stumbles. Major falls, rearing, and rider incidents retain their previous probabilities.
+- Regression sample (60 seeded races): 5.83 → 1.52 visible stumble transitions per race; 3.38% → 0.03% boxed-in running frames; all eight racers won at least once; no emergency timeouts. The 300-race test now includes passing and traffic-rate regressions.

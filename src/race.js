@@ -96,36 +96,62 @@ function avoidHazard(h,pack){
  h.avoidId=danger.id;h.evading=true;h.aim=lane
  return true
 }
-// Evaluate a corridor on either side before committing to a pass.
-function steer(h,pack,random){
- let best=-Infinity
- const step=h.id===5?1.8:1.38
- const stalled=h.v<4&&pack.some(o=>o!==h&&isObstacle(o,h)&&o.v<.5&&raceGap(h,o)>0&&raceGap(h,o)<7&&Math.abs(h.y-o.y)<1.5)
- // A stopped horse against the rail may need to cross behind the obstacle to a farther lane.
- const changes=stalled?[0,-step,step,-step*2,step*2,-step*3,step*3]:[0,-step,step]
- for(const change of changes){
-  const y=clamp(h.y+change,-5.85,5.85)
-  let room=15,occupied=false,pressure=0
-  for(const o of pack){
-   if(o===h||!isObstacle(o,h))continue
-   const gap=raceGap(h,o)
-   if(Math.abs(y-o.y)<clearance(h,o)+.04){
-    if(Math.abs(gap)<4.2)occupied=true
-    if(gap>0)room=Math.min(room,gap)
-   }
-   if(Math.abs(gap)<6&&Math.abs(y-o.y)<2.1)pressure++
-  }
-  if(change&&occupied)continue
-  const inward=(h.y-y)*(h.id===3?1.7:curve(h.x+12)?.85:.22)
-  let score=inward-Math.abs(change)*.15
-  if(room<11)score-=(11-room)*(h.id===6?1.7:.65)
-  if(stalled&&room<8)score-=24
-  if(h.id===5)score-=pressure*2
-  if(h.id===1&&room>5&&room<11)score+=4
-  if(h.id===4&&change===0&&room>8)score+=.8
-  if(h.id===7)score+=random()*3
-  if(score>best){h.aim=y;best=score}
+// Pick a sustainable running line before a faster horse reaches the one ahead.
+// We predict shared lanes, prefer open space and hold a passing line until it clears.
+function steer(h,pack,target,t){
+ const stalled=h.v<4&&pack.some(o=>o!==h&&isObstacle(o,h)&&o.v<4&&raceGap(h,o)>0&&raceGap(h,o)<10&&Math.abs(h.y-o.y)<1.65)
+ if(!stalled&&t<(h.lineUntil||0)&&Math.abs(h.aim-h.y)>.16)return
+ const step=h.id===5?1.8:1.52
+ const preference=h.id===3?Math.max(-5.3,h.preferredLane-1.5):h.preferredLane
+ const horizon=2.3,referenceSpeed=Math.max(h.v,target-.6),nearby=[]
+ // Reuse the same traffic forecast for every candidate line.
+ for(const o of pack){
+  if(o===h||!isObstacle(o,h))continue
+  const g=raceGap(h,o);if(Math.abs(g)>49)continue
+  const oAim=o.riderObstacle?o.y:clamp(o.aim??o.y,-5.85,5.85)
+  nearby.push({o,g,c:clearance(h,o)+.12,oFuture:o.y+clamp(oAim-o.y,-1.9*horizon,1.9*horizon),relative:o.v-referenceSpeed})
  }
+ const candidates=[h.y,h.aim,preference]
+ for(const side of [-1,1])for(const d of [step,step*2,step*3])candidates.push(h.y+d*side)
+ let best=-Infinity,bestLane=h.y
+ for(const raw of candidates){
+  const lane=clamp(raw,-5.85,5.85),shift=Math.abs(lane-h.y),eta=shift/1.9
+  if(shift>4.7&&!stalled)continue
+  let speed=target,pressure=0,unsafe=false
+  const lo=Math.min(h.y,lane),hi=Math.max(h.y,lane),predict=Math.min(eta+.35,1.25)
+  for(const {o,g,c,oFuture,relative} of nearby){
+   // A nearby horse already occupying the corridor gets priority.
+   // A lane change cannot move through a horse running alongside.
+   const pathGap=o.y<lo?lo-o.y:o.y>hi?o.y-hi:0
+   const approach=g+relative*predict
+   if(shift>.16&&((Math.abs(g)<4.4&&pathGap<c&&Math.abs(lane-o.y)<Math.abs(h.y-o.y)+.02)||
+      (Math.abs(approach)<4.6&&Math.min(Math.abs(lane-o.y),Math.abs(lane-oFuture))<c&&Math.abs(lane-o.y)<Math.abs(h.y-o.y)+.15))){
+    unsafe=true;break
+   }
+   if(g>0){
+    const gapNow=Math.abs(lane-o.y),gapFuture=Math.abs(lane-oFuture)
+    if(gapNow<c||gapFuture<c){
+     // Estimate comfortable speed over the next few seconds rather than braking at the last metre.
+     speed=Math.min(speed,o.v+Math.max(0,g-5.2)/horizon)
+     if(g<13)pressure+=(13-g)*.16
+    }
+   }
+   if(Math.abs(g)<9&&Math.min(Math.abs(lane-o.y),Math.abs(lane-oFuture))<c+.28)pressure+=.25
+  }
+  if(unsafe)continue
+  const railWeight=h.id===3?.29:.115
+  let score=3.4*(speed-target)-shift*.30-Math.abs(lane-preference)*railWeight-pressure
+  // Don't give up an open passing lane just to drift towards the rail.
+  if(Math.abs(lane-h.aim)<.18)score+=.30
+  if(stalled&&speed<5)score-=12
+  // Stalkers favour a little drafting; nervous runners favour extra clearance.
+  if(h.id===1&&shift<.2&&speed>target-.4)score+=.28
+  if(h.id===5)score-=pressure*.7
+  if(h.id===4&&shift>0&&speed>target-.2)score+=.12
+  if(score>best){best=score;bestLane=lane}
+ }
+ if(Math.abs(bestLane-h.aim)>.3&&Math.abs(bestLane-h.y)>.25)h.lineUntil=t+Math.abs(bestLane-h.y)/1.9+.55
+ h.aim=bestLane
 }
 function simulate(field,random=Math.random,record=true){
  const runners=initial(field),pack=runners.slice(),frames=[],events=[]
@@ -135,7 +161,8 @@ function simulate(field,random=Math.random,record=true){
   h.form=random()*1.65-.825
   h.delay=.09+random()*.11
   h.kick=DISTANCE-170+random()*95
-  h.stumble=random()<.08?70+random()*(DISTANCE-200):Infinity
+  h.preferredLane=clamp(h.y*.76-.25,-5.4,5.4);h.lineUntil=0;h.stumbleCooldown=0
+  h.stumble=random()<.025?70+random()*(DISTANCE-200):Infinity
   h.recover=0
  }
  for(let k=0;k<Hz*TIME_LIMIT;k++){
@@ -159,14 +186,13 @@ function simulate(field,random=Math.random,record=true){
     }else if(roll<.009){kind='Temper tantrum';duration=1.4}
     else if(roll<.0185){kind='Panic sprint';duration=2.5}
     else if(roll<.0275){kind='Second wind';duration=2;h.energy=Math.min(100,h.energy+24)}
-    else if(roll<.0375){kind='Stumbling';duration=.8}
-    else if(roll<.03835&&h.riderState==='Mounted'){kind='Jockey loses balance';duration=0}
+    else if(roll<.0300&&t>=h.stumbleCooldown){kind='Stumbling';duration=.55;h.stumbleCooldown=t+8}
+    else if(roll>=.0300&&roll<.03085&&h.riderState==='Mounted'){kind='Jockey loses balance';duration=0}
     if(kind){h.incident=kind;h.incidentUntil=t+duration;events.push({time:t,id:h.id,kind});if(['Falling','Rearing','Jockey loses balance'].includes(kind))startJockeyIncident(h,t,random,events,kind,pack)}
    }
    const physical=physicalState(h,t,runners,events)
    if(h.dnf)continue
    if(physical){h.aim=h.y;h.avoidId=-1;h.evading=false}
-   else if(h.x>6&&(k+h.id)%3===0){if(!avoidHazard(h,traffic)&&(k+h.id)%9===0)steer(h,traffic,random)}
    const pace=h.id===0?(h.x<540?1.1:-.7):
     h.id===2?(h.x<700?-.85:1.45):
     h.id===1?clamp((lead-h.x-5)*.18,-.55,.7):0
@@ -177,31 +203,37 @@ function simulate(field,random=Math.random,record=true){
    if(h.riderState==='Hanging on')target*=.86
    else if(h.riderBlend>.1)target*=.94
    if(physical)target=0
-   if(t<h.incidentUntil){if(h.incident==='Temper tantrum')target=0;else if(h.incident==='Panic sprint')target+=5;else if(h.incident==='Second wind')target+=2;else if(h.incident==='Stumbling')target*=.52}
+   if(t<h.incidentUntil){if(h.incident==='Temper tantrum')target=0;else if(h.incident==='Panic sprint')target+=5;else if(h.incident==='Second wind')target+=2;else if(h.incident==='Stumbling')target*=.74}
+   const waiting=riderWaiting(h,t)
+   if(waiting){h.aim=h.y;h.evading=false;h.avoidId=-1}
+   else if(!physical&&h.x>10&&(k+h.id)%3===0){
+    if(!avoidHazard(h,traffic)&&(k+h.id)%6===0)steer(h,traffic,target,t)
+   }
    let draft=false,blocked=false
-   const sideSpeed=h.evading?3.25:1.65
+   const sideSpeed=h.evading?3.25:1.9
    let y=h.y+clamp(h.aim-h.y,-dt*sideSpeed,dt*sideSpeed)
    for(const o of traffic){
     if(o===h||!isObstacle(o,h))continue
     const gap=raceGap(h,o)
     const space=clearance(h,o)
     if(Math.abs(gap)<4.8&&Math.abs(o.y-y)<space){
-     if(h.id===4&&!o.riderObstacle&&!o.dnf&&!h.evading&&!slowHazard(h,o)&&Math.abs(gap)<3.5&&k%12===0&&random()<.06)o.recover=t+.38
      // A runner trapped behind a stationary horse must be able to steer away.
      // Reject moves that reduce lateral clearance; let safe escape moves proceed.
-     if(Math.abs(gap)<3.8&&Math.abs(o.y-y)<Math.abs(o.y-h.y)-1e-6)y=h.y
+     if(Math.abs(gap)<4.05&&Math.abs(o.y-y)<Math.abs(o.y-h.y)-1e-6)y=h.y
     }
     if(Math.abs(o.y-y)<space&&gap>0){
      if(gap<10)draft=true
      if(slowHazard(h,o)&&gap<35){
       const safe=Math.sqrt(o.v*o.v+2*9*Math.max(0,gap-4.05))
       if(safe<target){blocked=true;target=safe}
-     }else if(gap<6.5&&target>o.v){blocked=true;target=Math.min(target,o.v+Math.max(0,gap-4.05))}
+     }else if(gap<23&&target>o.v){
+      const safe=Math.min(Math.sqrt(o.v*o.v+10*Math.max(0,gap-4.35)),o.v+Math.max(0,gap-4.35)*.85)
+      if(safe<target){if(target-safe>.4)blocked=true;target=safe}
+     }
     }
    }
-   if(h.x>=h.stumble){h.recover=t+.72;h.stumble=Infinity}
-   if(t<h.recover)target*=.52
-   const waiting=riderWaiting(h,t)
+   if(h.x>=h.stumble){h.stumble=Infinity;if(t>=h.stumbleCooldown&&!physical&&!waiting){h.recover=t+.48;h.stumbleCooldown=t+8;events.push({time:t,id:h.id,kind:'Stumbling'})}}
+   if(t<h.recover)target*=.74
    if(waiting||physical)target=0
    const launching=t-h.delay<1.25&&h.x<13
    const acceleration=physical?-Math.min(physical.brake,h.v/dt):clamp((target-h.v)*(launching?4.8:1.9),blocked?-10:-7,launching?21:5.2)
