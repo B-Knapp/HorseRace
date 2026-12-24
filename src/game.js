@@ -152,6 +152,7 @@ function tick(now){
   frame=race.frames[k].map((h,i)=>{
    const next=race.frames[k+1]?.[i]||h,out={...h}
    for(const key of ['x','y','v','speed','cycle','energy','fallPose','rearPose','lateralSpeed','riderBlend','riderHang','riderX','riderY','riderHeight','riderRoll','riderPitch','riderSpeed','riderCycle'])out[key]+=(next[key]-h[key])*(f-k)
+   out.riderAnim=clamp(h.riderAnim+(h.riderState===next.riderState?next.riderAnim-h.riderAnim:1-h.riderAnim)*(f-k),0,1)
    out.motion=motionAt(race.frames,f,i)
    return out
   })

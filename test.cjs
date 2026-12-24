@@ -61,7 +61,7 @@ for(let n=0;n<TRIALS;n++){
    if(h.x>frame[first].x)first=i
    states.add(h.state);riderStates.add(h.riderState)
    if(h.x>25&&h.x<DISTANCE&&h.state!=='Retired'){racingFrames++;if(h.state==='Boxed in')boxedFrames++}
-   assert(h.riderBlend>=0&&h.riderBlend<=1)
+   assert(h.riderBlend>=0&&h.riderBlend<=1);assert(h.riderAnim>=0&&h.riderAnim<=1)
    assert([h.riderX,h.riderY,h.riderHeight,h.riderRoll,h.riderPitch,h.riderSpeed,h.riderCycle].every(Number.isFinite))
    if(h.state.startsWith("Swerving"))swerveFrames++
    assert(Number.isFinite(h.lateralSpeed)&&Math.abs(h.lateralSpeed)<=3.26)

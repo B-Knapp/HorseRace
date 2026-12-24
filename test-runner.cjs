@@ -18,7 +18,7 @@ assert.equal(g.meshes[0].primitives.length,8)
 new Function(fs.readFileSync('src/runner.js','utf8'))
 console.log('Runner mesh, attachment bones and five clip references passed')
 
-eval(fs.readFileSync('src/race.js','utf8')+'\n'+fs.readFileSync('src/runner-motion.js','utf8')+`
+eval(fs.readFileSync('src/race.js','utf8')+'\n'+fs.readFileSync('src/jockey.js','utf8')+'\n'+fs.readFileSync('src/runner-motion.js','utf8')+`
 const base={cycle:12,speed:16,energy:80,state:'Cruising'}
 const normal=runnerMotion(base,0,3)
 for(const [label,state,speed,energy] of motionPreviews){

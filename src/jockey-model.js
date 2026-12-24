@@ -30,11 +30,6 @@ function jockeyTargets(m,side,mouth){
  const handMounted=[Math.min(.63,Math.max(.30,m.grip+.10*(mouth.x-.85))),m.handY+.08*(mouth.y-.2),.164*side+.022*m.sway]
  if(released){handMounted[0]-=.17*hang;handMounted[1]+=.25*hang;handMounted[2]+=.30*side*hang}
  const handGround=[-.36*step.x*run+.21*ground,.12+.04*run-.34*ground,.23*side+.09*ground*side]
- if(m.riderState==='Remounting'){
-  const rise=Math.sin(Math.PI*f),mountSide=m.hangSide||1
-  handGround[0]=.25;handGround[1]=.29+.24*rise;handGround[2]=-.23*mountSide
-  if(side!==mountSide){footGround[0]=.10+.24*rise;footGround[1]+=.39*rise;footGround[2]=.15*side+.18*mountSide*rise}
- }
  return {ankle:mix(footMounted,footGround),wrist:mix(handMounted,handGround),
   kneePole:[.45,.11,.36*side],elbowPole:[-.19,-.12,.35*side],roll:motionMix(.08,step.roll*run+.24*ground,f),
   rein:f<.35&&!released,stirrup:f<.25&&!released}
@@ -51,7 +46,8 @@ function createRiggedJockey(T,part,id,asset){
  })
  const V=(...a)=>new T.Vector3(...a),Q=()=>new T.Quaternion()
  const from=a=>V(...a),rad=(x,y,z)=>Q().setFromEuler(new T.Euler(x,y,z,'YXZ'))
- const bones={},rest={}
+ const bones={},rest={},skinMeshes=[]
+ model.traverse(o=>{if(o.isSkinnedMesh)skinMeshes.push(o)})
  rider.updateMatrixWorld(true)
  const roomRot=()=>rider.getWorldQuaternion(Q())
  const point=name=>rider.worldToLocal(bones[name].getWorldPosition(V()))
@@ -86,16 +82,19 @@ function createRiggedJockey(T,part,id,asset){
   const f=clamp(m.free||0,0,1),run=m.freeRun||0,ground=m.freeGround||0
   const hip=V(m.hipX,.145+.038*m.run+.64*m.bounce,m.sway*.5)
   hip.lerp(V(.01,.01-.095*run+.024*run*Math.sin((m.freeCycle||0)*1.1)-.025*ground,0),f)
-  const lean=motionMix(m.lean,.09+.30*run+.72*ground,f),roll=motionMix(m.sway*.70,0,f)
+  let lean=motionMix(m.lean,.09+.30*run+.72*ground,f),roll=motionMix(m.sway*.70,0,f),headPitch=m.headPitch,headYaw=m.headYaw*(1-f)
+  const authored=m.mountPose||jockeyIncidentPose(m)
+  if(authored){const w=authored.weight;hip.lerp(from(authored.hip||[0,0,0]),w);lean=motionMix(lean,authored.lean,w);roll=motionMix(roll,authored.roll??0,w);headPitch=motionMix(headPitch,authored.headPitch??0,w);headYaw=motionMix(headYaw,0,w)}
   const pelvis=bones.Pelvis
   pelvis.position.copy(pelvis.parent.worldToLocal(rider.localToWorld(hip.clone())))
   pelvis.updateWorldMatrix(false,true)
   rotate('Pelvis',rad(roll*.55,0,-lean*.20))
   rotate('Spine',rad(roll,0,-lean))
   rotate('Neck',rad(roll*.35,0,-lean*.44))
-  rotate('Head',rad(-roll*.5,m.headYaw*(1-f),-.16*lean+m.headPitch))
+  rotate('Head',rad(-roll*.5,headYaw,-.16*lean+headPitch))
   for(const [i,s] of ['L','R'].entries()){
    const side=i===0?1:-1,target=jockeyTargets(m,side,mouth)
+   if(authored){const key=authored.target(side),w=authored.weight;for(const k of ['ankle','wrist','kneePole','elbowPole'])target[k]=target[k].map((v,i)=>motionMix(v,key[k][i],w));target.roll=motionMix(target.roll,key.roll,w);if(w>.35){target.rein=key.rein;target.stirrup=key.stirrup}}
    const ankle=limb('Thigh_'+s,'Shin_'+s,'Foot_'+s,target.ankle,target.kneePole)
    rotate('Foot_'+s,rad(0,side*.06,target.roll))
    const wrist=limb('UpperArm_'+s,'Forearm_'+s,'Hand_'+s,target.wrist,target.elbowPole)
@@ -111,5 +110,11 @@ function createRiggedJockey(T,part,id,asset){
   }
   rider.updateMatrixWorld(true)
  }
- return {rider,pose,rigged:true,bones,rest}
+ // Skin-aware ground contact, only evaluated during a fall or getting up.
+ function lowestPoint(){
+  rider.updateMatrixWorld(true);let min=Infinity;const v=V();
+  for(const mesh of skinMeshes){const count=mesh.geometry.attributes.position.count;for(let i=0;i<count;i++){mesh.getVertexPosition(i,v);v.applyMatrix4(mesh.matrixWorld);min=Math.min(min,v.y)}}
+  return min
+ }
+ return {rider,pose,rigged:true,bones,rest,lowestPoint}
 }

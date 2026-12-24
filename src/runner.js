@@ -86,6 +86,8 @@ function makeStable(T,scene,part,asset){
   const saddle=new T.Group(),jockey=asset.jockey?createRiggedJockey(T,part,id,asset):createJockey(T,part,id)
   root.add(saddle);const riderRoot=new T.Group();scene.add(riderRoot);riderRoot.add(jockey.rider)
   part(saddle,0x32221d,0,.008,0,.7,.134,.628,0,true)
+  const parkedTack=new T.Group();saddle.add(parkedTack);parkedTack.visible=false
+  for(const s of [-1,1]){part(parkedTack,0x4f382c,.066,-.20,.35*s,.045,.40,.028);part(parkedTack,0xb4a28c,.09,-.407,.365*s,.075,.036,.15);part(parkedTack,0xb4a28c,.09,-.365,.43*s,.033,.085,.025)}
   const shadow=addContactShadow(T,root,3.55,1.37)
   const riderShadowRoot=new T.Group();scene.add(riderShadowRoot);const riderShadow=addContactShadow(T,riderShadowRoot,.72,.65);riderShadowRoot.visible=false
   const badge=document.createElement('canvas');badge.width=badge.height=128
@@ -141,21 +143,43 @@ function makeStable(T,scene,part,asset){
    leather.position.copy(root.worldToLocal(mouth.clone()))
    saddle.updateWorldMatrix(true,false)
    const blend=clamp(h.riderBlend||0,0,1),hang=(h.riderHang||0)*(1-blend),side=h.riderSide||1
+   const progress=clamp(h.riderAnim||0,0,1),state=h.riderState||'Mounted'
    riderRoot.visible=root.visible
-   riderRoot.position.copy(saddle.getWorldPosition(new T.Vector3()))
-   riderRoot.quaternion.copy(saddle.getWorldQuaternion(new T.Quaternion()))
+   const saddlePos=saddle.getWorldPosition(new T.Vector3()),saddleQuat=saddle.getWorldQuaternion(new T.Quaternion())
+   riderRoot.position.copy(saddlePos);riderRoot.quaternion.copy(saddleQuat)
    riderRoot.position.add(new T.Vector3(-.10*hang,-.08*hang,.25*side*hang).applyQuaternion(riderRoot.quaternion))
    riderRoot.quaternion.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-.65*side*hang))
+   let mount=null
    if(blend>0){
     const [x,z,yaw]=h.riderPreview?[h.riderX,h.riderY,0]:track(h.riderX,h.riderY)
     const freeQuat=new T.Quaternion().setFromEuler(new T.Euler(h.riderRoll||0,yaw+(h.riderDir<0?Math.PI:0),h.riderPitch||0,'YXZ'))
-    riderRoot.position.lerp(new T.Vector3(x,h.riderHeight,z),blend)
+    const freePosition=new T.Vector3(x,h.riderHeight,z)
+    riderRoot.position.lerp(freePosition,blend)
     riderRoot.quaternion.slerp(freeQuat,blend)
-    if(h.riderState==='Remounting'){const arc=Math.sin(Math.PI*blend);riderRoot.position.add(new T.Vector3(0,.13*arc,side*.62*arc).applyQuaternion(saddle.getWorldQuaternion(new T.Quaternion())))}
+    if(state==='Remounting'){
+     mount=jockeyMountProfile(progress,side,saddlePos.y)
+     const goal=saddle.localToWorld(new T.Vector3(...mount.root))
+     const goalQuat=saddleQuat.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(mount.roll,mount.yaw,0,'YXZ')))
+     const contact=motionEase(0,.18,progress)
+     riderRoot.position.copy(freePosition).lerp(goal,contact)
+     const groundQuat=new T.Quaternion().setFromEuler(new T.Euler(0,yaw,0,'YXZ'))
+     riderRoot.quaternion.copy(groundQuat).slerp(goalQuat,contact)
+    }
    }
-   m.hang=hang;m.hangSide=side;m.riderState=h.riderState||'Mounted';m.free=blend;m.freeRun=clamp((h.riderSpeed||0)/5.5,0,1);m.freeCycle=h.riderCycle||0;m.freeGround=clamp((.78-(h.riderHeight??.78))/.53,0,1)
+   m.hang=hang;m.hangSide=side;m.riderState=state;m.riderProgress=progress;m.free=blend
+   m.freeRun=clamp((h.riderSpeed||0)/5.5,0,1)*(state==='Chasing'?motionEase(0,1,progress):1);m.freeCycle=h.riderCycle||0;m.freeGround=clamp((.78-(h.riderHeight??.78))/.53,0,1)
+   parkedTack.visible=blend>.25||state==='Remounting'
+   riderRoot.updateMatrixWorld(true)
+   if(mount){
+    const localTarget=v=>riderRoot.worldToLocal(saddle.localToWorld(new T.Vector3(...v))).toArray()
+    m.mountPose={...mount,roll:0,hip:[0,0,0],target:s=>{const target=mount.target(s);for(const k of ['ankle','wrist','kneePole','elbowPole'])target[k]=localTarget(target[k]);return target}}
+   }
+   jockey.pose(m,riderRoot.worldToLocal(mouth))
+   const contact=jockeyGroundContact(state,progress)
+   if(contact>0&&jockey.lowestPoint){
+    const low=jockey.lowestPoint();if(Number.isFinite(low)){riderRoot.position.y+=clamp(.026-low,-.45,.38)*contact;riderRoot.updateMatrixWorld(true)}
+   }
    riderShadowRoot.visible=root.visible&&blend>.70;riderShadowRoot.position.set(riderRoot.position.x,0,riderRoot.position.z);riderShadow.scale.set(1,1+1.1*m.freeGround,1)
-   riderRoot.updateMatrixWorld(true);jockey.pose(m,riderRoot.worldToLocal(mouth))
   }
   return {root,pose,jockey}
  })

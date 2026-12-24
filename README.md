@@ -1,4 +1,4 @@
-# HorseRace · ITRF v0.8.0-dev
+# HorseRace · ITRF v0.8.1-dev
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
@@ -63,3 +63,10 @@ Run `node test-runner.cjs` to check the GLB and animation pose weights, transiti
 - Runtime analytic two-link inverse kinematics preserves limb lengths and reaches for the stirrups and reins; neck, spine and head react to pace, steering and incidents. Losing balance can release a rein and stirrup. Detached jockeys use a separate grounded running cycle and recover/remount blends, with individual shadows. All visual motion uses recorded race state; the race physics and odds are unchanged.
 - The Animation lab previews 19 poses/state sequences, including a jockey clinging on, fall/get-up, chasing and remount. These first-version motions are hand-authored/procedural skeletal poses, not captured real-world animations.
 - Run `node test-jockey.cjs` for GLB skinning, bone references, IK limb-length and deterministic pose-target tests.
+
+## 0.8.1 - Jockey incident choreography
+
+- Authored skeletal poses for loss of balance, saddle release, ground impact, settling, rolling onto hands and knees, planting a foot and pushing upright. Mesh-aware ground contact keeps the detached rider above the track.
+- Remounting has saddle-relative hand grips and a stirrup anchor: the jockey approaches the saddle, raises a foot, pushes up, swings the other leg across and settles back into the normal mounted pose. The horse waits for the climb to complete.
+- Normal riding and grounded running cycles retain the 0.8.0 motion. Incident timing now allows 1.02 seconds to fall, 1.55 seconds to rise and 2.60 seconds to remount; this also affects the simulation and therefore odds.
+- The in-game Animation lab has 1x, 0.5x and 0.25x preview speeds. Incident animation timing is shared with recorded races and replay.

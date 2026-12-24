@@ -71,7 +71,11 @@ function init3(asset){
  motionPreviews.forEach(([label],i)=>{const option=document.createElement('option');option.value=i;option.textContent=label;previewSelect.append(option)})
  previewSelect.value='2';previewSelect.hidden=true
  previewSelect.onchange=()=>{previewStart=performance.now()}
- $('angle').after(inspectButton,previewSelect)
+ const rateButton=document.createElement('button');let previewRate=1
+ rateButton.style.cssText='position:absolute;right:10px;top:192px;z-index:2;background:#071d20dc;padding:7px 12px'
+ rateButton.textContent='Speed: 1×';rateButton.hidden=true
+ rateButton.onclick=()=>{previewRate=previewRate===1?.5:previewRate===.5?.25:1;previewStart=performance.now();rateButton.textContent='Speed: '+previewRate+'×'}
+ $('angle').after(inspectButton,previewSelect,rateButton)
  inspectButton.onclick=()=>{inspect=!inspect;previewStart=performance.now();inspectButton.textContent=inspect?'Exit animation lab':'Animation lab'}
  let canvas=r.domElement;view.replaceWith(canvas)
  let wide=false
@@ -84,14 +88,14 @@ function init3(asset){
  const preview=inspect&&phase===0
  gate.pose(t,preview)
  inspectButton.hidden=phase!==0
- previewSelect.hidden=!preview
+ previewSelect.hidden=rateButton.hidden=!preview
  if(phase!==0)inspect=false
  if(!inspect)inspectButton.textContent='Animation lab'
  horses.forEach(({root,pose},i)=>{
   root.visible=preview?choice===i:true
   if(preview){
    root.position.set(0,0,0);root.rotation.y=0
-   const demoTime=(performance.now()-previewStart)/1000
+   const demoTime=(performance.now()-previewStart)/1000*previewRate
    pose(motionPreview(+previewSelect.value,demoTime,field[i].stride),field[i].stride,demoTime)
   }else{
    const [x,z,yaw]=track(xs[i]-1.85,frame[i].y)

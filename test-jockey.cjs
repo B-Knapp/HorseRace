@@ -23,7 +23,7 @@ for(const mesh of g.meshes)for(const p of mesh.primitives){
 }
 assert(vertexCount>1000&&vertexCount<10000)
 console.log('Valid GLB, 16 joints, normalized skin weights, '+vertexCount+' exported vertices')
-eval(['race','runner-motion','jockey-model'].map(read).join('\n')+`
+eval(['race','jockey','runner-motion','jockey-incidents','jockey-model'].map(read).join('\n')+`
 const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]))
 for(let i=0;i<500;i++){
  const a=[Math.sin(i),Math.cos(i),i*.001],b=[Math.cos(i*.4),Math.sin(i*.2),.8*Math.cos(i*.1)],p=[.5,.2,1]
@@ -36,7 +36,8 @@ let previews=0
 for(let index=0;index<motionPreviews.length;index++){
  for(let t=0;t<6;t+=.07){
   const h=motionPreview(index,t,7),m=runnerMotion(h,2,t)
-  m.free=h.riderBlend||0;m.freeRun=clamp((h.riderSpeed||0)/5.5,0,1);m.freeCycle=h.riderCycle||0;m.freeGround=clamp((.78-(h.riderHeight??.78))/.53,0,1);m.hang=h.riderHang||0;m.hangSide=h.riderSide||1;m.riderState=h.riderState||'Mounted'
+  m.free=h.riderBlend||0;m.freeRun=clamp((h.riderSpeed||0)/5.5,0,1);m.freeCycle=h.riderCycle||0;m.freeGround=clamp((.78-(h.riderHeight??.78))/.53,0,1);m.hang=h.riderHang||0;m.hangSide=h.riderSide||1;m.riderState=h.riderState||'Mounted';m.riderProgress=h.riderAnim||0
+  const authored=jockeyIncidentPose(m);if(authored){assert([authored.lean,authored.roll,authored.headPitch,...authored.hip].every(Number.isFinite));assert(authored.weight>=0&&authored.weight<=1);for(const side of [-1,1])assert([...authored.target(side).ankle,...authored.target(side).wrist].every(Number.isFinite))}
   for(const side of [-1,1]){
    const p=jockeyTargets(m,side,{x:1.1,y:.2,z:0})
    assert([...p.ankle,...p.wrist,...p.kneePole,...p.elbowPole,p.roll].every(Number.isFinite))
@@ -48,5 +49,19 @@ for(let index=0;index<motionPreviews.length;index++){
 }
 assert.equal(motionPreviews.length,19)
 assert.equal(jockeyTargets({...runnerMotion({state:'Cruising',speed:12,energy:70,cycle:1},0,1),hang:.8,hangSide:1},1,{x:1.1,y:.2,z:0}).rein,false)
+for(const p of [0,.1,.2,.32,.4,.53,.67,.74,.83,.93,1]){
+ const right=jockeyMountProfile(p,1,1.55),left=jockeyMountProfile(p,-1,1.55)
+ assert(right.root.every(Number.isFinite));assert.equal(right.root[0],left.root[0]);assert.equal(right.root[1],left.root[1]);assert.equal(right.root[2],-left.root[2])
+ for(const side of [-1,1]){
+  const key=right.target(side);assert([...key.ankle,...key.wrist,...key.kneePole,...key.elbowPole].every(Number.isFinite))
+ }
+ if(p>=.32&&p<=.93)assert.deepEqual(right.target(1).ankle,[.09,-.4,.365])
+}
+assert(jockeyMountProfile(.74,1,1.55).target(-1).ankle[1]>.20)
+assert(jockeyMountProfile(.83,1,1.55).target(-1).ankle[2]<0)
+assert.deepEqual(jockeyMountProfile(1,1,1.55).root,[0,0,0])
+assert.deepEqual(riderIncidentProfile('Falling off',1,1),{...riderIncidentProfile('On ground',0,1),riderAnim:1})
+assert.equal(riderIncidentProfile('Getting up',1,1).riderHeight,.78)
+console.log('Authored incident endpoints, mirrored mounts, planted stirrup and lifted leg checks passed')
 console.log('500 IK chains, '+previews+' preview samples, safe leg lengths, deterministic targets and separation checks passed')
 `)
