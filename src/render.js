@@ -69,40 +69,13 @@ function init3(){
  batch.forEach((o,i)=>{o.updateMatrix();inst.setMatrixAt(i,o.matrix);s.remove(o)})
  s.add(inst)
  }
- let horses=names.map((_,id)=>{
- let g=new T.Group(),body=new T.Group();s.add(g);g.add(body)
- let coat=[0x823e20,0x382727,0xb66435,0xded4bd,0x512d23,0x252127,0x904829,0x603520][id],dark=0x211a20,col=colors[id]
- function p(...args){return part(body,...args)}
- p(coat,0,1.22,0,1.95,.84,.74,0,true)
- p(coat,.72,1.62,0,.55,1.22,.49,-.5,true)
- p(dark,.53,1.8,0,.16,.93,.46,-.53)
- p(coat,1.17,2,0,.86,.43,.43,-.49,true)
- p(dark,1.49,1.84,0,.24,.28,.34,-.49,true)
- p(dark,-1.09,1,0,.22,1,.23,-.54,true)
- for(let z of [-.16,.16]){
- p(coat,.97,2.25,z,.1,.26,.09,-.18)
- p(dark,1.16,2.08,z*1.3,.08,.08,.05,0,true)
- p(col,-.12,1.36,z*2.2,.77,.49,.06)
- p(0xffffff,.04,1.51,z*2.6,.17,.65,.14,-.68)
- p(dark,.09,1.22,z*2.6,.14,.44,.15,.79)
- p(col,.56,1.89,z*1.15,.64,.13,.13,-.66)
- }
- p(col,.15,1.94,0,.84,.43,.46,.72,true)
- p(0xdd9e73,.57,2.22,0,.35,.38,.34,0,true)
- p(col,.56,2.36,0,.45,.26,.42,0,true)
- p(dark,.73,2.33,0,.34,.045,.35)
- let legs=[]
- for(let j=0;j<4;j++){
- let l=new T.Group();body.add(l);l.position.set(j<2?-.63:.63,1.2,j%2?.22:-.22)
- part(l,coat,0,-.29,0,.29,.8,.24,0,true)
- let shin=new T.Group();l.add(shin);shin.position.y=-.59
- part(shin,coat,0,-.25,0,.125,.54,.14)
- part(shin,dark,.025,-.53,0,.2,.13,.17);legs.push([l,shin])
- }
- part(g,0x476e32,0,.026,0,2.6,.024,.94,0,true)
- g.position.z=(id-3.5)*1.6
- return {g,body,legs}
- })
+ const horses=makeStable(T,s,part)
+ let inspect=false
+ const inspectButton=document.createElement('button')
+ inspectButton.style.cssText='position:absolute;right:10px;top:104px;z-index:2;background:#071d20dc'
+ inspectButton.textContent='Stride view'
+ $('angle').after(inspectButton)
+ inspectButton.onclick=()=>{inspect=!inspect;inspectButton.textContent=inspect?'Exit stride view':'Stride view'}
  let canvas=r.domElement;view.replaceWith(canvas)
  let wide=false
  $('angle').hidden=false
@@ -111,13 +84,26 @@ function init3(){
  let w=canvas.clientWidth,h=canvas.clientHeight
  if(canvas.width!==Math.floor(w*r.getPixelRatio())||canvas.height!==Math.floor(h*r.getPixelRatio()))r.setSize(w,h,false)
  cam.aspect=w/h;cam.updateProjectionMatrix()
- horses.forEach(({g,body,legs},i)=>{
- let [x,z,yaw]=track(xs[i]-1.6,frame[i].y);g.position.set(x,0,z);g.rotation.y=yaw;let a=frame[i].cycle+i;body.rotation.z=frame[i].state==='Stumbling'?-.16:0
- body.position.y=t?.085*(1+Math.sin(a*2)):0
- legs.forEach(([l,k],j)=>{let b=a+(j<2?0:3)+j%2*.85;l.rotation.z=t?Math.min(.82,frame[i].speed/22)*Math.sin(b):0;k.rotation.z=t?-.8*Math.max(0,Math.cos(b)):0})
+ const preview=inspect&&phase===0
+ inspectButton.hidden=phase!==0
+ if(phase!==0)inspect=false
+ if(!inspect)inspectButton.textContent='Stride view'
+ horses.forEach(({root,pose},i)=>{
+  root.visible=!preview||choice===i
+  if(preview){
+   root.position.set(0,0,0);root.rotation.y=0
+   pose({cycle:performance.now()*.0037,speed:16,state:'Cruising'},field[i].stride)
+  }else{
+   const [x,z,yaw]=track(xs[i]-1.6,frame[i].y)
+   root.position.set(x,0,z);root.rotation.y=yaw
+   pose(frame[i],field[i].stride)
+  }
  })
  direct(cam,s,T,xs,lead,wide,phase===3||phase===2,phase===1&&t<cutUntil?frame[xs.indexOf(lead)].y:null)
-r.render(s,cam)
+ if(preview){
+  cam.position.set(.7,1.56,Math.max(5,7/cam.aspect));cam.lookAt(0,1.21,0)
+ }
+ r.render(s,cam)
  }
 }
 let lib=document.createElement('script');lib.src='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js'
