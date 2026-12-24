@@ -17,8 +17,8 @@ function flat(xs,lead,t,frame){
  c.lineWidth=i===choice?.75:.24;c.strokeStyle=i===choice?'#fff':'#132e26';c.stroke()
  })
 }
-function init3(){
- const T=THREE,s=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,650),r=new T.WebGLRenderer({antialias:true})
+function init3(asset){
+ const T=asset.T,s=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,650),r=new T.WebGLRenderer({antialias:true})
  r.setPixelRatio(Math.min(devicePixelRatio,2));s.background=new T.Color(0x9ed6ee);s.fog=new T.Fog(0xcce5e3,90,390)
  s.add(new T.HemisphereLight(0xfff7e0,0x899570,1.8))
  let sun=new T.DirectionalLight(0xffefce,2);sun.position.set(6,9,4);s.add(sun)
@@ -69,7 +69,7 @@ function init3(){
  batch.forEach((o,i)=>{o.updateMatrix();inst.setMatrixAt(i,o.matrix);s.remove(o)})
  s.add(inst)
  }
- const horses=makeStable(T,s,part)
+ const horses=makeStable(T,s,part,asset)
  let inspect=false
  const inspectButton=document.createElement('button')
  inspectButton.style.cssText='position:absolute;right:10px;top:104px;z-index:2;background:#071d20dc'
@@ -94,9 +94,9 @@ function init3(){
    root.position.set(0,0,0);root.rotation.y=0
    pose({cycle:performance.now()*.0037,speed:16,state:'Cruising'},field[i].stride)
   }else{
-   const [x,z,yaw]=track(xs[i]-1.6,frame[i].y)
+   const [x,z,yaw]=track(xs[i]-1.85,frame[i].y)
    root.position.set(x,0,z);root.rotation.y=yaw
-   pose(frame[i],field[i].stride)
+   pose(frame[i],field[i].stride,phase===0?performance.now()/1000:0)
   }
  })
  direct(cam,s,T,xs,lead,wide,phase===3||phase===2,phase===1&&t<cutUntil?frame[xs.indexOf(lead)].y:null)
@@ -106,5 +106,11 @@ function init3(){
  r.render(s,cam)
  }
 }
-let lib=document.createElement('script');lib.src='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js'
-lib.onload=init3;window.addEventListener("DOMContentLoaded",()=>document.head.append(lib))
+window.addEventListener('DOMContentLoaded',()=>{
+ loadRunner().then(init3).catch(error=>{
+  console.error(error)
+  const note=document.createElement('small')
+  note.textContent='Map mode • 3D unavailable • '+error.message
+  $('view').parentNode.after(note)
+ })
+})
