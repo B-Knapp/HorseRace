@@ -35,7 +35,7 @@ assert.equal(settle(100,20,3,false),80)
 
 const elements={}, document={getElementById:id=>elements[id]??={getContext:()=>({})}}
 const requestAnimationFrame=()=>{}
-eval(['field','race','market','game'].map(read).join('\n')+`
+eval(['field','race','market','camera','game'].map(read).join('\n')+`
 ;(async()=>{
  while($('go').disabled)await new Promise(r=>setTimeout(r,20))
  draw3=(xs,lead,t,frame)=>assert(frame.every(h=>Number.isFinite(h.speed)))
