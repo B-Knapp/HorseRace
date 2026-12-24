@@ -19,6 +19,7 @@ function flat(xs,lead,t,frame){
  let [x,z]=track(m,frame[i].y*1.8)
  c.beginPath();c.arc(x,z,1.35,0,7);c.fillStyle=colors[i];c.fill()
  c.lineWidth=i===choice?.75:.24;c.strokeStyle=i===choice?'#fff':'#132e26';c.stroke()
+ if(frame[i].riderBlend>.5){const [rx,rz]=track(frame[i].riderX,frame[i].riderY*1.8);c.beginPath();c.arc(rx,rz,.78,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle=colors[i];c.lineWidth=.38;c.stroke()}
  })
 }
 function init3(asset){

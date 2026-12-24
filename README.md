@@ -1,8 +1,8 @@
-# HorseRace · ITRF v0.7.3-dev
+# HorseRace · ITRF v0.7.4-dev
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
-Choose a runner, enter a stake in fictional credits and select **Bet & race**. G1 is closest to the rail. Each market uses 300 fresh simulations with the displayed gate draw. The live race uses a separate random sequence. Finish replay shows the last 1.25 seconds at quarter speed. Balances reset on reload.
+Choose a runner, enter a stake in fictional credits and select **Bet & race**. G1 is closest to the rail. Each market uses 300 fresh simulations with the displayed gate draw. The live race uses a separate random sequence. Finish replay shows the last 1.25 seconds at quarter speed. Player names and balances persist in browser storage until a New Game is started.
 
 ### Betting
 
@@ -44,4 +44,8 @@ The outputs and work directories preserve the v0.1 and v0.2 prototypes. Their sc
 
 Run `node test-runner.cjs` to check the GLB and animation pose weights, transitions, previews and deterministic replay. The stride tests in test.cjs cover the earlier procedural horse.
 
-Run `node test-visuals.cjs` for the surface geometry, venue, contact-shadow, dust-buffer and replay checks. This is a headless check; inspect the final appearance in WebGL.
+## 0.7.4 — Hot-seat and independent jockeys
+
+- New Game: enter 1–8 distinct player names. Everyone receives 10,000 fictional credits, makes one Win/Place/Show bet or passes in turn, and shares a single race. Names, completed-race count and balances are stored in the current browser until New Game. Reloading an unfinished race discards the unsettled tickets.
+- Independent jockeys may cling on, fall, get back up, chase their horse, remount or be left behind. Horses can wait or continue riderless; other racers attempt to avoid people on the track. Live standings show jockey states; the broadcast anticipates falls. Riderless horses can still finish and count for bets.
+- Finish replay is presentation only; settlement occurs once for each completed race.

@@ -5,7 +5,7 @@ function raceStandings(field,frame,rank,t){
  const rows=frame.map((h,id)=>({
   id,name:field[id].name,gate:field[id].gate,x:h.x,speed:h.speed,energy:h.energy,
   time:finished.get(id),state:finished.has(id)?'Finished':h.state,
-  out:!finished.has(id)&&h.state==='Retired'
+  riderState:h.riderState||'Mounted',out:!finished.has(id)&&h.state==='Retired'
  }))
  rows.sort((a,b)=>{
   if(a.time!==undefined||b.time!==undefined){

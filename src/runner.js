@@ -16,12 +16,13 @@ function createJockey(T,part,id){
  const V=(...a)=>new T.Vector3(...a)
  function link(c,r){
   const mesh=ball(c,r,1,r),up=V(0,1,0),dir=V()
-  return (a,b)=>{
+  const move=(a,b)=>{
    dir.subVectors(b,a)
    mesh.position.lerpVectors(a,b,.5)
    mesh.scale.y=dir.length()+r*.5
    mesh.quaternion.setFromUnitVectors(up,dir.normalize())
   }
+  move.mesh=mesh;return move
  }
  const torso=link(silk,.322),collar=ball(white,.185,.115,.19)
  const helmet=new T.Group();rider.add(helmet)
@@ -37,18 +38,23 @@ function createJockey(T,part,id){
   const sleeve=link(silk,.122),cuff=link(id%2?white:silk,.099),glove=ball(ink,.103,.09,.084)
   const rein=link(0x43291d,.021),stirrup=link(0xb1a089,.023)
   return (hip,shoulder,mouth,m)=>{
-   const knee=V(.27,-.095,.427*s),heel=V(.074,-.424,.405*s)
+   const f=m.free||0, swing=Math.sin(m.freeCycle+(s===1?Math.PI:0))*m.freeRun
+   const knee=V(.27,-.095,.427*s).lerp(V(.07+.25*swing,-.35+.10*m.freeGround,.14*s),f),heel=V(.074,-.424,.405*s).lerp(V(-.04+.38*swing,-.72+.13*Math.max(0,-swing)+.24*m.freeGround,.14*s),f)
    thigh(V(hip.x,hip.y,hip.z+.112*s),knee);boot(knee,heel)
    toe.position.copy(heel);toe.position.x+=.053
    stirrup(V(.04,0,.36*s),heel)
    const hand=V(Math.min(.84,Math.max(.28,m.grip+.13*(mouth.x-.8))),m.handY+.10*(mouth.y-.2),.18*s+m.sway*.35)
    const elbow=V((shoulder.x+hand.x)*.5-.06,shoulder.y-.215,.218*s+m.sway*.6)
+   hand.lerp(V(.14-.33*swing+.24*m.freeGround,.09+.16*m.freeRun,.24*s),f)
+   elbow.lerp(V(shoulder.x-.1-.19*swing,shoulder.y-.28,.24*s),f)
    sleeve(V(shoulder.x,shoulder.y,shoulder.z+.139*s),elbow);cuff(elbow,hand)
    glove.position.copy(hand);rein(hand,V(mouth.x,mouth.y,mouth.z+s*.124))
+   rein.mesh.visible=stirrup.mesh.visible=f<.35
   }
  })
  function pose(m,mouth){
-  const hip=V(m.hipX,.117+.07*m.run+m.bounce,m.sway*.5)
+  const f=m.free||0, hip=V(m.hipX,.117+.07*m.run+m.bounce,m.sway*.5).lerp(V(0,.035+.04*m.freeRun*Math.sin(m.freeCycle*2),0),f)
+  m.lean=motionMix(m.lean,.10+.29*m.freeRun+.45*m.freeGround,f)
   const shoulder=V(hip.x+.578*Math.sin(m.lean),hip.y+.578*Math.cos(m.lean),m.sway)
   torso(hip,shoulder);collar.position.copy(shoulder)
   helmet.position.copy(shoulder).add(V(.142,.122,0))
@@ -79,7 +85,7 @@ function makeStable(T,scene,part,asset){
   const actions=asset.data.animations.map(clip=>[clip.name.split('|').pop(),mixer.clipAction(clip).play()])
   const back=model.getObjectByName('Torso2'),head=model.getObjectByName('Head')
   const saddle=new T.Group(),jockey=createJockey(T,part,id)
-  root.add(saddle);saddle.add(jockey.rider)
+  root.add(saddle);const riderRoot=new T.Group();scene.add(riderRoot);riderRoot.add(jockey.rider)
   part(saddle,0x32221d,0,.008,0,.7,.134,.628,0,true)
   const shadow=addContactShadow(T,root,3.55,1.37)
   const badge=document.createElement('canvas');badge.width=badge.height=128
@@ -133,7 +139,20 @@ function makeStable(T,scene,part,asset){
    const mouth=head.localToWorld(point.clone())
    leather.position.copy(root.worldToLocal(mouth.clone()))
    saddle.updateWorldMatrix(true,false)
-   jockey.pose(m,saddle.worldToLocal(mouth))
+   const blend=clamp(h.riderBlend||0,0,1),hang=(h.riderHang||0)*(1-blend),side=h.riderSide||1
+   riderRoot.visible=root.visible
+   riderRoot.position.copy(saddle.getWorldPosition(new T.Vector3()))
+   riderRoot.quaternion.copy(saddle.getWorldQuaternion(new T.Quaternion()))
+   riderRoot.position.add(new T.Vector3(-.10*hang,-.08*hang,.25*side*hang).applyQuaternion(riderRoot.quaternion))
+   riderRoot.quaternion.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-.65*side*hang))
+   if(blend>0){
+    const [x,z,yaw]=track(h.riderX,h.riderY)
+    const freeQuat=new T.Quaternion().setFromEuler(new T.Euler(h.riderRoll||0,yaw+(h.riderDir<0?Math.PI:0),h.riderPitch||0,'YXZ'))
+    riderRoot.position.lerp(new T.Vector3(x,h.riderHeight,z),blend)
+    riderRoot.quaternion.slerp(freeQuat,blend)
+   }
+   m.free=blend;m.freeRun=clamp((h.riderSpeed||0)/5.5,0,1);m.freeCycle=h.riderCycle||0;m.freeGround=clamp((.78-(h.riderHeight??.78))/.53,0,1)
+   riderRoot.updateMatrixWorld(true);jockey.pose(m,riderRoot.worldToLocal(mouth))
   }
   return {root,pose,jockey}
  })

@@ -11,7 +11,7 @@ class Material{constructor(options){Object.assign(this,options)}}
 class Texture{constructor(canvas){this.canvas=canvas;this.repeat={set:(x,y)=>{this.x=x;this.y=y}}}}
 const T={Mesh,Points:Mesh,PlaneGeometry:Geo,BufferGeometry:Geo,BufferAttribute:Attr,Float32BufferAttribute:Attr,MeshStandardMaterial:Material,MeshBasicMaterial:Material,ShaderMaterial:Material,CanvasTexture:Texture,RepeatWrapping:'repeat',SRGBColorSpace:'srgb',DoubleSide:2,DynamicDrawUsage:35048}
 const document={createElement:()=>({getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},strokeRect(){},fillRect(){},fillText(){},createRadialGradient:()=>({addColorStop(){}})})})}
-eval(['field','race','venue','dust'].map(read).join('\n')+`
+eval(['field','race','jockey','venue','dust'].map(read).join('\n')+`
 assert.equal(venueHash(1,2,3),venueHash(1,2,3))
 assert(Math.abs(tileNoise(.13,.78,17,3)-tileNoise(1.13,.78,17,3))<1e-8)
 const s=new Obj(),renderer={capabilities:{getMaxAnisotropy:()=>4}}
