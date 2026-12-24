@@ -1,5 +1,6 @@
 function direct(cam,s,T,xs,lead,wide,replay,focusLane){
- let front=Math.min(lead,604),span=Math.min(24,Math.max(0,front-Math.min(...xs)))
+ const lapOffset=Math.min(DISTANCE-LAP,Math.floor(lead/LAP)*LAP)
+ let front=Math.min(lead-lapOffset,LAP+4),span=Math.min(24,Math.max(0,lead-Math.min(...xs)))
  let focus=front-span*.30, distance=Math.max(19,(span+17)/(.61*cam.aspect))
  let [x,z,a]=track(focus),ahead=0,height=.48
  if(front<33){ahead=.62-front*.02;height=.42}
@@ -7,6 +8,7 @@ function direct(cam,s,T,xs,lead,wide,replay,focusLane){
  else if(front<315){ahead=-.22+(front-170)*.003;height=.34}
  else if(front<458){ahead=.66-(front-315)*.006;height=.77;distance*=1.2}
  else if(front<580){ahead=.46-(front-458)*.005;height=.36}
+ else if(lapOffset===0){ahead=.15;height=.45}
  else{
  x=Math.min(55,front-545);z=R;a=0;distance=Math.max(24,32/cam.aspect)
  ahead=(55-x)/distance;height=.51
