@@ -1,0 +1,154 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ITRF • Motion study</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1540px;padding:2vw;background:#0e1c21;color:#e7efea;font:14px system-ui}header,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between;padding:14px 0}b{color:#caf86d;font:italic 900 26px Arial}main{display:grid;grid-template-columns:1fr 275px;gap:16px}aside,section{background:#182a31;border-radius:12px;padding:16px}section{min-width:0;padding:0;overflow:hidden}#stage{height:clamp(360px,60vh,760px)}canvas{display:block}small,a{color:#99c1bc}h3{font-size:11px;letter-spacing:2px;color:#baddd8;margin:12px 0}select,button,.file{background:#29414a;color:white;border:1px solid #48616a;border-radius:7px;padding:9px;cursor:pointer}select,aside input[type=range]{width:100%;margin:5px 0 10px}input{accent-color:#caff70}#play,.file{background:#caf86d;color:#102024;font-weight:bold}.bar{padding:15px}#seek{flex:1;min-width:90px}label{display:block;margin:6px 0}#stat{font:13px monospace;line-height:1.6;white-space:pre-line}summary{cursor:pointer}#status{color:#ccf882} @media(max-width:800px){main{grid-template-columns:1fr}}
+</style>
+<header><div><b>ITRF ///</b>　MOTION STUDY　<small>01 / EQUINE</small></div><label class=file>Open ZIP or GLB<input hidden id=file multiple type=file accept=".zip,.glb"></label></header>
+<main><section><div id=stage></div><div class="row bar"><button id=play>Pause</button><button id=prev>−1</button><input type=range id=seek min=0 max=1000 value=0 aria-label="Cycle"><button id=next>+1</button><output id=clock></output></div><div class=bar id=status>Loading Three.js • Internet and WebGL required</div></section>
+<aside><h3>SUBJECT</h3><select id=model aria-label="Horse"></select><select id=clip aria-label="Action"></select>
+<select id=layout aria-label="Layout"><option>Single horse</option><option>Compare two</option><option>Eight runners</option></select>
+<div hidden id=compare><select id=other aria-label="Second horse"></select><select id=second aria-label="Second action"></select></div>
+<div class=row><label><input type=checkbox id=wire> Wireframe</label><label><input type=checkbox id=bones> Bones</label></div>
+<h3>PLAYBACK　<output id=rate></output></h3><input type=range id=speed min=.05 max=2 step=.05 value=1 aria-label="Speed">
+<div class=row><button id=side>Side</button><button id=front>Front</button><button id=reset>Fit</button></div>
+<h3>RIDER FIT</h3><label><input type=checkbox id=rider> Mint • static reference</label>
+<div hidden id=fit></div><p id=stat></p></aside></main>
+<footer><small>Drag to orbit · Scroll to zoom · Right-drag to pan · Steps at 60 fps</small><small id=fps></small></footer>
+<details><summary>Asset credits and notes</summary><p>Race Horse by <a href="https://vinish.dev/free-3d-models/horses">vinish.dev</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Mesh2Motion contributors and Quaternius horse · CC0. Horse Jockey Character by Mint · static AI-generated reference, publisher CC0. Original GLBs unchanged. Display scale, orientation and placement adjusted in memory. Compare mode synchronizes cycles. The jockey is a positioning guide only. Open the supplied evaluation ZIP or a self-contained GLB to add models.</p></details>
+<script id=pack type=application/octet-stream></script>
+<script type=importmap>{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type=module>
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
+import {unzipSync} from 'three/addons/libs/fflate.module.js'
+const $=id=>document.getElementById(id),stage=$('stage'),scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.01,200)
+const renderer=new T.WebGLRenderer({antialias:true})
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
+stage.append(renderer.domElement)
+const control=new OrbitControls(cam,renderer.domElement)
+scene.background=new T.Color(0x536970)
+scene.add(new T.HemisphereLight(0xfff7e7,0xbbced8,1.8),new T.GridHelper(40,80,0xb9ccbc,0x41565d))
+const sun=new T.DirectionalLight(0xffeedb,2.3)
+sun.position.set(3,6,4);scene.add(sun)
+const group=new T.Group();scene.add(group)
+const models=[],actors=[],helpers=[],loader=new GLTFLoader()
+let mint,playing=true,phase=0,duration=1,span=4,view=0,frames=0,last=performance.now(),report=last
+const sliders={}
+for(const [name,min,max,val] of [['Height',0,3,1.5],['Forward',-2,2,0],['Lean',-90,90,0],['Turn',-180,180,90],['Scale',.3,2,1]]){
+ const label=document.createElement('label'),input=document.createElement('input')
+ Object.assign(input,{type:'range',min,max,step:.01,value:val})
+ label.append(name,input);$('fit').append(label);sliders[name]=input
+}
+function resize(){
+ const w=stage.clientWidth,h=stage.clientHeight
+ renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()
+}
+new ResizeObserver(resize).observe(stage);resize()
+function fit(v=0){
+ view=v
+ const dist=Math.max(5.7,span*1.85/cam.aspect)+(actors.length===8?3:0)
+ cam.position.set(v===1?dist:0,v===2?dist*.45:1.55,v===1?0:dist)
+ control.target.set(0,1.18,0);control.update()
+}
+function clips(model,clip){
+ const data=models[$(model).selectedIndex]
+ if(!data)return
+ $(clip).replaceChildren(...data.animations.map(a=>new Option(a.name.split('|').pop())))
+ if(!data.animations.length)$(clip).add(new Option('Static'))
+ $(clip).selectedIndex=Math.max(0,data.animations.findIndex(a=>/(^|\|)(run|gallop)$/i.test(a.name)))
+}
+function rebuild(){
+ if(!models.length)return
+ for(const a of actors)a.mixer.stopAllAction()
+ group.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()})
+ for(const h of helpers){h.geometry.dispose();h.material.dispose()}
+ group.clear();actors.length=helpers.length=0
+ const layout=$('layout').selectedIndex,n=[1,2,8][layout]
+ $('compare').hidden=n!==2;$('fit').hidden=!$('rider').checked
+ span=n===1?4:n===2?8:16
+ let triangles=0
+ for(let i=0;i<n;i++){
+  const alt=i===1&&n===2, data=models[$(alt?'other':'model').selectedIndex],clip=data.animations[$(alt?'second':'clip').selectedIndex]
+  const obj=clone(data.scene),pivot=new T.Group(),holder=new T.Group()
+  pivot.add(obj);holder.add(pivot);group.add(holder)
+  holder.position.set(n===8?(i%4-1.5)*4:n===2?(i-.5)*4:0,0,n===8?(Math.floor(i/4)-.5)*3:0)
+  pivot.rotation.y=data.turn
+  pivot.updateWorldMatrix(true,true);pivot.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.update()})
+  const box=new T.Box3().setFromObject(pivot,true),center=box.getCenter(new T.Vector3())
+  const scale=2.3/Math.max(.01,box.max.y-box.min.y)
+  pivot.scale.setScalar(scale);pivot.position.set(-center.x,-box.min.y,-center.z).multiplyScalar(scale)
+  const mixer=new T.AnimationMixer(obj)
+  if(clip)mixer.clipAction(clip).play()
+  if(!i)duration=clip?.duration||1
+  if($('bones').checked){
+   const helper=new T.SkeletonHelper(obj);helper.material.depthTest=false;helper.renderOrder=5;helper.material.transparent=true;group.add(helper);helpers.push(helper)
+  }
+  let jockey
+  if(mint&&$('rider').checked){
+   jockey=new T.Group();holder.add(jockey)
+   const rider=clone(mint.scene),bounds=new T.Box3().setFromObject(rider),mid=bounds.getCenter(new T.Vector3())
+   rider.position.sub(new T.Vector3(mid.x,bounds.min.y,mid.z))
+   jockey.add(rider);jockey.userData.unit=1.55/(bounds.max.y-bounds.min.y)
+  }
+  holder.traverse(o=>{if(o.isMesh){
+   o.frustumCulled=false
+   for(const m of [].concat(o.material))m.wireframe=$('wire').checked
+   triangles+=(o.geometry.index||o.geometry.attributes.position).count/3
+  }})
+  actors.push({mixer,clip,jockey})
+ }
+ $('stat').textContent=n+' subjects • '+Math.round(triangles).toLocaleString()+' tris\n'+duration.toFixed(3)+' s / primary cycle'
+ $('status').textContent=n===2?'Left and right • synchronized stride phase':n===8?'Eight independent skeletons • staggered phase':'Drag the model to inspect the silhouette'
+ fit(n===8?2:0)
+}
+async function add(bytes,name){
+ const files=/\.zip$/i.test(name)?unzipSync(bytes,{filter:f=>/\.glb$/i.test(f.name)&&f.originalSize<50000000}):{[name]:bytes}
+ for(const path of Object.keys(files).sort()){
+  if(path.endsWith('/rig-horse.glb'))continue
+  const data=await loader.parseAsync(files[path].slice().buffer,'')
+  if(/mint-jockey/i.test(path)){mint=data;continue}
+  data.turn=Math.PI/2
+  const title=path.split('/').pop().replace('.glb','').replace('race-horse','Vinish • Race Horse').replace('horse-animations','Mesh2Motion')
+  models.push(data)
+  for(const id of ['model','other'])$(id).add(new Option(title))
+ }
+ $('rider').disabled=!mint
+ $('model').selectedIndex=0;$('other').selectedIndex=Math.min(1,models.length-1)
+ clips('model','clip');clips('other','second');rebuild()
+}
+$('rider').disabled=true
+function fail(e){$('status').textContent='Load failed • '+e.message}
+$('file').onchange=async e=>{try{for(const f of e.target.files)await add(new Uint8Array(await f.arrayBuffer()),f.name)}catch(e){fail(e)}}
+for(const id of ['layout','model','other','clip','second','wire','bones','rider'])$(id).onchange=()=>{
+ if(id==='model'||id==='other')clips(id,id==='model'?'clip':'second')
+ rebuild()
+}
+function pause(on){playing=!on;$('play').textContent=playing?'Pause':'Play'}
+$('play').onclick=()=>pause(playing)
+$('seek').oninput=()=>{pause(true);phase=$('seek').value/1000}
+$('prev').onclick=()=>{pause(true);phase=(phase+1-1/(duration*60))%1}
+$('next').onclick=()=>{pause(true);phase=(phase+1/(duration*60))%1}
+$('side').onclick=()=>fit(0);$('front').onclick=()=>fit(1);$('reset').onclick=()=>fit(actors.length===8?2:0)
+function draw(now){
+ const rate=+$('speed').value
+ if(playing)phase=(phase+Math.min(.1,(now-last)/1000)*rate/duration)%1
+ last=now;frames++
+ if(now-report>750){$('fps').textContent=Math.round(frames*1000/(now-report))+' FPS • '+renderer.info.render.calls+' draws';report=now;frames=0}
+ actors.forEach(({mixer,clip,jockey},i)=>{
+  if(clip)mixer.setTime(((phase+(actors.length===8?i*.127:0))%1)*clip.duration)
+  if(jockey){
+   jockey.position.set(+sliders.Forward.value,+sliders.Height.value,0)
+   jockey.scale.setScalar(sliders.Scale.value*jockey.userData.unit)
+   jockey.rotation.set(0,sliders.Turn.value*Math.PI/180,-sliders.Lean.value*Math.PI/180,'ZXY')
+  }
+ })
+ $('clock').textContent=(phase*duration).toFixed(3)+' s';$('rate').textContent=rate.toFixed(2)+'×';$('seek').value=phase*1000
+ renderer.render(scene,cam);requestAnimationFrame(draw)
+}
+fit();requestAnimationFrame(draw)
+const encoded=$('pack').textContent.trim()
+if(encoded){$('status').textContent='Opening evaluation pack…';add(Uint8Array.from(atob(encoded),x=>x.charCodeAt(0)),'pack.zip').catch(fail)}
+else $('status').textContent='Open the ITRF-001 evaluation ZIP or a GLB'
+</script></html>
