@@ -1,4 +1,4 @@
-# HorseRace · ITRF v0.4.1
+# HorseRace · ITRF v0.5
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
@@ -10,13 +10,13 @@ Choose one runner and one market per race. Win pays first, Place pays first or s
 
 ### Animation lab
 
-Open lab.html with internet access and WebGL, then select the ITRF-001 evaluation ZIP or one or more self-contained GLBs. Assets stay local. Compare mode matches cycle phase across clips. Eight runners measures rendering performance on your machine. The Mint jockey is static and has no riding animation. The separate downloadable lab includes the evaluation archive. The game still uses the v0.4 models.
+Open lab.html with internet access and WebGL, then select the ITRF-001 evaluation ZIP or one or more self-contained GLBs. Assets stay local. Compare mode matches cycle phase across clips. Eight runners measures rendering performance on your machine. The Mint jockey is static and has no riding animation. The separate downloadable lab includes the evaluation archive. The game uses the Quaternius horse.
 
 ## Horse models and motion
 
-Before betting, select a runner and click **Stride view** in WebGL mode to inspect its slow gallop. Starting the race restores the race camera. The live race and replay use recorded stride phase.
+Quaternius [Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html), CC0. The four retained clips are idle, walk, gallop and a left hit reaction for a stumble overlay. No Blender install or asset download is needed to play. The compressed GLB ships in src/runner-data.js. To rebuild it from the original evaluation pack, run `node pack-runner.cjs path/to/Quaternius-Horse.glb` at the root.
 
-The exported meshes ship in src/mesh.js. Blender is optional. To regenerate them with Blender 5.3, run `blender --background --factory-startup --python build_horse.py` from the repository root. Edit the cross sections in that script to change proportions. src/horse.js assembles the procedural limbs, silks, rider and tack.
+src/runner.js creates independent skeletons and jockeys. The saddle follows Torso2 and the reins follow the Head bone. The Stride view button previews the selected horse. The original v0.4 assets are retained for reference.
 
 ## Development
 
@@ -31,3 +31,5 @@ Outside paths cover more ground. An arcade speed adjustment offsets 78% of the b
 Clone https://github.com/B-Knapp/HorseRace.git or run `git pull --ff-only` in a clean existing checkout. Commit and push edits before switching machines.
 
 The outputs and work directories preserve the v0.1 and v0.2 prototypes. Their scripts are unnecessary for v0.3.
+
+Run `node test-runner.cjs` to check the v0.5 GLB. The stride tests in test.cjs cover the earlier procedural horse.
