@@ -97,3 +97,9 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 - User-supplied dromedary-camel-rigged.glb was simplified in Blender from 300,000 to 18,000 triangles, retaining 66 joints, skin weights, PBR textures and Idle, Walk and Gallop clips. The runtime GLB has a model-specific saddle, animated skin-surface attachment, jaw reins, procedural fall/rear and ground correction. Original high-poly model is not included; source and license were not supplied for the camel.
 - Intake check: reindeer, polar bear, buffalo, red deer stag, grizzly bear and donkey are static meshes of roughly 800,000 triangles each with no skin or animation. They are not yet in the game.
 - Run node test-roster.cjs to check the camel runtime rig and 80 varied fields. All three animal categories won races in the seeded sample.
+
+## 0.9.2 - Donkey
+
+- Added Sir Brayington, a donkey selected in either rotating exotic slot. Append `?animal=donkey` to a game URL (or `&animal=donkey` if it already has a query) to guarantee a donkey in each field for testing. Ratings, odds, and other race rules are unchanged.
+- The user-supplied static donkey mesh was reduced from approximately 800,000 triangles to 26,400, with 1K PBR textures, a fitted equine skeleton, and retargeted Idle, Walk and Gallop clips from the Quaternius CC0 horse. This is an initial rig and not motion capture. The saddle and reins use the animated back and mouth bones. Source and license for the original donkey model were not supplied; only the converted integrated runtime asset is present.
+- Run `node test-roster.cjs` for model and roster checks and 120 seeded mixed-field simulations.
