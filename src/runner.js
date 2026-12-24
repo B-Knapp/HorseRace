@@ -1,0 +1,116 @@
+// Quaternius • Ultimate Animated Animal Pack, CC0. Coordinates are metres, +X forward.
+async function loadRunner(){
+ const [T,{GLTFLoader},{clone}]=await Promise.all([
+  import('three'),import('three/addons/loaders/GLTFLoader.js'),import('three/addons/utils/SkeletonUtils.js')
+ ])
+ const bytes=Uint8Array.from(atob(runnerData),c=>c.charCodeAt(0))
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+ const data=await new GLTFLoader().parseAsync(await new Response(stream).arrayBuffer(),'')
+ return {T,data,clone}
+}
+
+function createJockey(T,part,id){
+ const rider=new T.Group(),ink=0x201e25,white=0xfffaf1,silk=colors[id]
+ const skin=[0xcb8660,0x915634,0xe2aa81,0xb57550][id%4]
+ const ball=(c,w,h,d)=>part(rider,c,0,0,0,w,h,d,0,true)
+ const V=(...a)=>new T.Vector3(...a)
+ function link(c,r){
+  const mesh=ball(c,r,1,r),up=V(0,1,0),dir=V()
+  return (a,b)=>{
+   dir.subVectors(b,a)
+   mesh.position.lerpVectors(a,b,.5)
+   mesh.scale.y=dir.length()+r*.5
+   mesh.quaternion.setFromUnitVectors(up,dir.normalize())
+  }
+ }
+ const torso=link(silk,.322),collar=ball(white,.185,.115,.19)
+ const helmet=new T.Group();rider.add(helmet)
+ const cap=(c,x,y,z,w,h,d)=>part(helmet,c,x,y,z,w,h,d,0,true)
+ cap(skin,0,0,0,.219,.274,.221)
+ cap(silk,0,.086,0,.286,.185,.28)
+ cap(white,0,.174,0,.065,.039,.063)
+ cap(ink,.096,.05,0,.224,.025,.25)
+ cap(ink,.036,.015,0,.215,.086,.262)
+ for(const z of [-.052,.052])cap(0x6e9eab,.131,.018,z,.039,.052,.081)
+ const limbs=[-1,1].map(s=>{
+  const thigh=link(white,.157),boot=link(ink,.124),toe=ball(ink,.208,.097,.119)
+  const sleeve=link(silk,.122),cuff=link(id%2?white:silk,.099),glove=ball(ink,.103,.09,.084)
+  const rein=link(0x43291d,.021),stirrup=link(0xb1a089,.023)
+  return (hip,shoulder,mouth)=>{
+   const knee=V(.27,-.095,.427*s),heel=V(.074,-.424,.405*s)
+   thigh(V(hip.x,hip.y,.112*s),knee);boot(knee,heel)
+   toe.position.copy(heel);toe.position.x+=.053
+   stirrup(V(.04,0,.36*s),heel)
+   const hand=V(.712,.17,.18*s),elbow=V(.39,shoulder.y-.215,.218*s)
+   sleeve(V(shoulder.x,shoulder.y,.139*s),elbow);cuff(elbow,hand)
+   glove.position.copy(hand);rein(hand,V(mouth.x,mouth.y,mouth.z+s*.124))
+  }
+ })
+ function pose(a,run,mouth,sprint){
+  const hip=V(-.119,.117+run*(.07+.046*Math.sin(a)),0)
+  const lean=.27+run*(.68+.092*Math.cos(a)+(sprint?.115:0))
+  const shoulder=V(hip.x+.578*Math.sin(lean),hip.y+.578*Math.cos(lean),0)
+  torso(hip,shoulder);collar.position.copy(shoulder)
+  helmet.position.copy(shoulder).add(V(.142,.122,0))
+  helmet.rotation.z=-.075*run*Math.sin(a)
+  limbs.forEach(move=>move(hip,shoulder,mouth))
+ }
+ return {rider,pose}
+}
+
+function makeStable(T,scene,part,asset){
+ const coats=[0x914427,0x372626,0xc0733b,0xd8d6ca,0x63331e,0x292932,0xbd9261,0x785544]
+ return names.map((_,id)=>{
+  const root=new T.Group(),model=asset.clone(asset.data.scene)
+  scene.add(root);root.add(model)
+  model.rotation.y=Math.PI/2;model.scale.setScalar(.48);model.position.y=.039
+  const accent=[0xffefd2,0xffffff,0xb06837,0x99928b,0xead7b7,0xe1dfd4,0xcfa571,0xfff6eb]
+  model.traverse(o=>{
+   if(!o.isMesh)return
+   o.frustumCulled=false
+   const m=o.material=o.material.clone()
+   if(m.name==='Main')m.color.setHex(coats[id])
+   if(m.name==='Main_Light')m.color.setHex(accent[id])
+   if(m.name==='Hair')m.color.setHex([0x32201c,0x19171b,0x884327,0xf2eddf,0x24181a,0x181821,0x493427,0x291c1c][id])
+   if(m.name==='Hooves'&&id%3===1)m.color.setHex(0x635844)
+  })
+  const mixer=new T.AnimationMixer(model)
+  const actions=asset.data.animations.map(clip=>[clip.name.split('|').pop(),mixer.clipAction(clip).play()])
+  const back=model.getObjectByName('Torso2'),head=model.getObjectByName('Head')
+  const saddle=new T.Group(),jockey=createJockey(T,part,id)
+  root.add(saddle);saddle.add(jockey.rider)
+  part(saddle,0x32221d,0,.008,0,.7,.134,.628,0,true)
+  part(root,0x426632,0,.027,0,2.87,.023,.927,0,true)
+  const badge=document.createElement('canvas');badge.width=badge.height=128
+  const c=badge.getContext('2d');c.fillStyle=colors[id];c.fillRect(0,0,128,128)
+  c.font='bold 102px Arial';c.textAlign='center';c.fillStyle='white';c.fillText(id+1,64,101)
+  const tex=new T.CanvasTexture(badge);tex.colorSpace=T.SRGBColorSpace
+  const leather=new T.Group();root.add(leather)
+  for(const s of [-1,1]){
+   const panel=new T.Mesh(new T.PlaneGeometry(.49,.405),new T.MeshBasicMaterial({map:tex}))
+   panel.position.set(-.226,-.205,.392*s);panel.rotation.y=s<0?Math.PI:0;saddle.add(panel)
+   part(leather,0x37201b,-.224,.118,.145*s,.548,.032,.024,-.55)
+  }
+  part(leather,0x36211a,0,.023,0,.056,.287,.306,.6,true)
+  const local=bone=>root.worldToLocal(bone.getWorldPosition(new T.Vector3()))
+  model.updateMatrixWorld(true)
+  const point=head.worldToLocal(root.localToWorld(new T.Vector3(1.607,1.696,0)))
+  function pose(h,stride,idleTime=0){
+   const a=h.cycle+id,run=Math.min(1,h.speed/11),walk=Math.min(1,h.speed/3)*(1-run)
+   const react=h.state==='Stumbling'?.32:0
+   const weights={Idle:1-run-walk,Walk:walk,Gallop:run,Idle_HitReact_Left:react}
+   for(const [name,action] of actions){
+    const d=action.getClip().duration
+    const fraction=name==='Idle'?(idleTime/d+id*.173)%1:(a/(2*Math.PI))%1
+    action.time=d*fraction
+    action.setEffectiveWeight(weights[name]*(name==='Idle_HitReact_Left'?1:1-react))
+   }
+   mixer.update(0)
+   root.updateMatrixWorld(true)
+   saddle.position.copy(local(back)).add(new T.Vector3(-.131,.35,0))
+   leather.position.copy(root.worldToLocal(head.localToWorld(point.clone())))
+   jockey.pose(a,run,leather.position.clone().sub(saddle.position),h.state==='Sprinting')
+  }
+  return {root,pose,jockey}
+ })
+}
