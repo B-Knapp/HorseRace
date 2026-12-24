@@ -5,7 +5,7 @@
 <header><div><strong>ITRF ///</strong>　<small>INTERNATIONAL THOROUGHBRED RACING FEDERATION</small></div><div id=bank></div></header>
 <main><button hidden id="angle" style="position:absolute;right:10px;top:56px;z-index:2;background:#071d20dc">Oval view</button><canvas id=view></canvas><div id=tag></div><div id=order></div></main><small id=telemetry></small>
 <section><b id=heading></b><small id=mode>WIN MARKET • DECIMAL ODDS</small></section>
-<article id=card></article>
+<div style="margin:14px 0;display:flex;gap:6px;flex-wrap:wrap" role="group" aria-label="Bet type"><button id=m0>Win · 1st</button><button id=m1>Place · Top 2</button><button id=m2>Show · Top 3</button></div><article id=card></article>
 <footer><label>Stake　<input id=stake type=number min=1 value=100></label><span id=ticket></span><button hidden id=replay>Finish replay</button><button id=go></button></footer><div id=result></div>
 <script src="src/field.js"></script>
 <script src="src/race.js"></script>
