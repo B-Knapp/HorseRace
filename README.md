@@ -1,8 +1,16 @@
-# HorseRace · ITRF v0.4
+# HorseRace · ITRF v0.4.1
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
 Choose a runner, enter a stake in fictional credits and select **Bet & race**. G1 is closest to the rail. Each market uses 300 fresh simulations with the displayed gate draw. The live race uses a separate random sequence. Finish replay shows the last 1.25 seconds at quarter speed. Balances reset on reload.
+
+### Betting
+
+Choose one runner and one market per race. Win pays first, Place pays first or second, and Show pays any top-three finish. The decimal return includes your stake. Switching markets updates all prices using the same 300 trials. Controls lock at the start.
+
+### Animation lab
+
+Open lab.html with internet access and WebGL, then select the ITRF-001 evaluation ZIP or one or more self-contained GLBs. Assets stay local. Compare mode matches cycle phase across clips. Eight runners measures rendering performance on your machine. The Mint jockey is static and has no riding animation. The separate downloadable lab includes the evaluation archive. The game still uses the v0.4 models.
 
 ## Horse models and motion
 
