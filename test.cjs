@@ -55,7 +55,13 @@ eval(['field','race','market','game'].map(read).join('\n')+`
  assert.equal(position,0)
  tick(start+1200)
  assert(position>0)
- for(let j=0;j<40000;j+=40)tick(start+j)
+ const first=race.rank[0].time,last=race.rank[race.rank.length-1].time
+ assert(last>first)
+ tick(start+(first+last)/2/.0015)
+ assert.equal(phase,1)
+ assert.equal(cash,10000)
+ assert.equal($('go').disabled,true)
+ tick(start+last/.0015+1)
  assert.equal(phase,2)
  assert.equal(cash,settle(10000,100,field[3].odds[2],pays(race.rank,3,2)))
  const balance=cash
