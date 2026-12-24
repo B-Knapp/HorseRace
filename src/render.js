@@ -24,24 +24,15 @@ function flat(xs,lead,t,frame){
 function init3(asset){
  const T=asset.T,s=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,650),r=new T.WebGLRenderer({antialias:true})
  r.setPixelRatio(Math.min(devicePixelRatio,2));s.background=new T.Color(0x9ed6ee);s.fog=new T.Fog(0xcce5e3,90,390)
- s.add(new T.HemisphereLight(0xfff7e0,0x899570,1.8))
- let sun=new T.DirectionalLight(0xffefce,2);sun.position.set(6,9,4);s.add(sun)
+ s.add(new T.HemisphereLight(0xfff6e1,0x869470,1.65))
+ let sun=new T.DirectionalLight(0xffefce,1.85);sun.position.set(6,9,4);s.add(sun)
  const cube=new T.BoxGeometry(),oval=new T.SphereGeometry(.5,10,7),mats={}
  function part(g,color,x,y,z,a,b,d,rot=0,round=false){
  let o=new T.Mesh(round?oval:cube,mats[color]??=new T.MeshStandardMaterial({color,flatShading:true}))
  o.position.set(x,y,z);o.scale.set(a,b,d);o.rotation.z=rot;g.add(o);return o
  }
 
- part(s,0x548b4d,0,-.2,0,900,.4,900)
- let vertices=[]
- for(let m=0;m<600;m+=2){
- for(let [d,u] of [[m,-8],[m,8],[m+2,8],[m,-8],[m+2,8],[m+2,-8]]){
- let [x,z]=track(d,u);vertices.push(x,.01,z)
- }}
- let geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
- geo.computeVertexNormals()
- s.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:0x86b44d,side:T.DoubleSide})))
+ addVenueGround(T,s,r)
  for(let side of [-7,7]){
  for(let m=0;m<600;m+=4){
  // Leave a service opening on the inside rail so the towable gate can clear the oval.
@@ -50,24 +41,15 @@ function init3(asset){
  part(s,0xf9f6df,x,.51,z,.095,1.02,.095)
  for(let y of [.53,1])part(s,0xfff9ec,(x+X)/2,y,(z+Z)/2,Math.hypot(X-x,Z-z)+.03,.1,.1).rotation.y=Math.atan2(z-Z,X-x)
  }}
- part(s,0xffffff,55,.025,R,.22,.02,14)
+ // Painted checkerboard at the finish line.
+ for(let i=0;i<14;i++)for(let j=0;j<2;j++){
+  part(s,(i+j)%2?0x454945:0xf3eedb,54.88+j*.24,.023,R-6.5+i,.24,.013,.99)
+ }
  for(let z of [R-7,R+7]){
  part(s,0xfffdf2,55,2,z,.24,4,.24)
  for(let y of [1.6,2.4,3.2,4])part(s,0xd02d36,55,y,z,.27,.4,.27)
  }
- for(let i=0;i<16;i++){
- let x=i*10-75
- part(s,0x213e49,x,3,R+42,10,6,11)
- part(s,0xf3eedb,x,9,R+42,10,.35,14)
- part(s,0xeae6cc,x,7,R+39,.25,4,.25)
- for(let j=0;j<5;j++)part(s,colors[(i+j)%8],x+j*2-4,6.3,R+37,1.7,.65,.8)
- part(s,colors[i%8],x,1,R+23,9.65,1.8,.28)
- }
- for(let i=0;i<90;i++){
- let [x,z]=track(i*600/90,55+10*Math.sin(i*7))
- part(s,0x654932,x,2,z,.8,4,.8)
- part(s,i%2?0x286645:0x387c49,x,6,z,6,9+3*Math.sin(i),6,0,true)
- }
+ addVenueDetails(T,s,part)
  for(let shape of [cube,oval])for(let mat of Object.values(mats)){
  let batch=s.children.filter(o=>o.geometry===shape&&o.material===mat)
  if(batch.length<2)continue
@@ -77,6 +59,7 @@ function init3(asset){
  }
  const gate=makeStartingGate(T,s,part)
  const horses=makeStable(T,s,part,asset)
+ const dust=makeHoofDust(T,s)
  let inspect=false,previewStart=performance.now()
  const inspectButton=document.createElement('button')
  inspectButton.style.cssText='position:absolute;right:10px;top:104px;z-index:2;background:#071d20dc'
@@ -119,6 +102,7 @@ function init3(asset){
  if(preview){
   cam.position.set(.7,2.25,Math.max(6,8/cam.aspect));cam.lookAt(0,1.35,0)
  }
+ dust.draw(race?.frames,t,cam,canvas.height,(phase===1||phase===3)&&!preview)
  r.render(s,cam)
  }
 }

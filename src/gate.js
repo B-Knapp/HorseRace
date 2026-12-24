@@ -2,6 +2,7 @@
 function makeStartingGate(T,scene,part){
  const root=new T.Group(),steel=0x42665d,dark=0x293e38,cream=0xe7e9d9
  const [x,z]=track(0);scene.add(root)
+ const shadow=addContactShadow(T,root,5.7,13.5);shadow.position.x=-1.8;shadow.material=shadow.material.clone();shadow.material.opacity=.39
  const box=(group,c,x,y,z,a,b,d)=>part(group,c,x,y,z,a,b,d)
  const width=8*STALL_WIDTH,half=width/2,front=.31,back=-4.25
  // The static structure is deliberately open-sided so the racers remain visible.

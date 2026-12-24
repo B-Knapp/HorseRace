@@ -81,7 +81,7 @@ function makeStable(T,scene,part,asset){
   const saddle=new T.Group(),jockey=createJockey(T,part,id)
   root.add(saddle);saddle.add(jockey.rider)
   part(saddle,0x32221d,0,.008,0,.7,.134,.628,0,true)
-  part(root,0x426632,0,.027,0,2.87,.023,.927,0,true)
+  const shadow=addContactShadow(T,root,3.55,1.37)
   const badge=document.createElement('canvas');badge.width=badge.height=128
   const c=badge.getContext('2d');c.fillStyle=colors[id];c.fillRect(0,0,128,128)
   c.font='bold 102px Arial';c.textAlign='center';c.fillStyle='white';c.fillText(id+1,64,101)
@@ -99,6 +99,7 @@ function makeStable(T,scene,part,asset){
   const point=head.worldToLocal(root.localToWorld(new T.Vector3(1.607,1.696,0)))
   function pose(h,stride,time=0){
    const m=runnerMotion(h,id,time)
+   shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall
    for(const [name,action] of actions){
     const d=action.getClip().duration
     const fraction=name==='Idle'?time/d+id*.173:m.phase/(2*Math.PI)

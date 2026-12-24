@@ -1,4 +1,4 @@
-# HorseRace · ITRF v0.7.2-dev
+# HorseRace · ITRF v0.7.3-dev
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
@@ -7,6 +7,10 @@ Choose a runner, enter a stake in fictional credits and select **Bet & race**. G
 ### Betting
 
 Choose one runner and one market per race. Win pays first, Place pays first or second, and Show pays any top-three finish. The decimal return includes your stake. Switching markets updates all prices using the same 300 trials. Controls lock at the start. The odds panel changes to a live standings table, displaying position, status, distance behind the leader (or distance to the finish after the winner crosses), speed and stamina. It displays official finish times and DNFs after the race. The next race restores the odds panel.
+
+### Venue visuals
+
+Bellweather Park uses seamless seeded grass and worn-turf textures, painted finish marks, tiered stands, trees, signs and soft contact shadows. Dust and turf flecks are sampled from the recorded gallop phases and fall impacts; one bounded point buffer is reconstructed for live racing and replay. This visual layer does not change race results or betting odds.
 
 ### Start and gate
 
@@ -39,3 +43,5 @@ Clone https://github.com/B-Knapp/HorseRace.git or run `git pull --ff-only` in a 
 The outputs and work directories preserve the v0.1 and v0.2 prototypes. Their scripts are unnecessary for v0.3.
 
 Run `node test-runner.cjs` to check the GLB and animation pose weights, transitions, previews and deterministic replay. The stride tests in test.cjs cover the earlier procedural horse.
+
+Run `node test-visuals.cjs` for the surface geometry, venue, contact-shadow, dust-buffer and replay checks. This is a headless check; inspect the final appearance in WebGL.
