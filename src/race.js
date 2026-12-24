@@ -6,9 +6,10 @@ function track(m,lane=0){
  if(d<450){let a=(d-150)/R;return [-75+r*Math.sin(a),r*Math.cos(a),a]}
  return [d-525,r,0]
 }
+const LAP=600, DISTANCE=1200, TIME_LIMIT=180
 const Hz=15, dt=1/Hz
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
-function curve(x){return (x>=20&&x<170)||(x>=320&&x<470)}
+function curve(x){x=((x%LAP)+LAP)%LAP;return (x>=20&&x<170)||(x>=320&&x<470)}
 function initial(field){
  return field.map(h=>({name:h.name,id:h.id,gate:h.gate,stride:h.stride,rating:h.rating,corner:h.corner,form:0,delay:0,kick:0,stumble:0,recover:0,noise:0,speed:0,x:0,y:(h.gate-3.5)*1.6,v:0,energy:100,
   aim:(h.gate-3.5)*1.6,cycle:0,state:'Ready',time:0,travel:0}))
@@ -47,11 +48,11 @@ function simulate(field,random=Math.random,record=true){
  for(const h of runners){
   h.form=random()*1.65-.825
   h.delay=random()*.47
-  h.kick=430+random()*95
-  h.stumble=random()<.08?70+random()*400:Infinity
+  h.kick=DISTANCE-170+random()*95
+  h.stumble=random()<.08?70+random()*(DISTANCE-200):Infinity
   h.recover=0
  }
- for(let k=0;k<Hz*90;k++){
+ for(let k=0;k<Hz*TIME_LIMIT;k++){
   const t=k*dt
   pack.sort((a,b)=>b.x-a.x)
   const lead=pack[0].x
@@ -59,19 +60,19 @@ function simulate(field,random=Math.random,record=true){
    if(k%Hz===0)h.noise=random()*1.2-.6
    if(h.time||h.dnf)continue
    if(t<h.delay)continue
-   if(k%Hz===0&&h.x>20&&h.x<570&&t> (h.incidentUntil||0)){
+   if(k%Hz===0&&h.x>20&&h.x<DISTANCE-30&&t> (h.incidentUntil||0)){
     const roll=random()
     let kind='',duration=0
-    if(roll<.003&&runners.filter(o=>!o.dnf).length>3){kind='Retired';h.dnf=true;h.speed=h.v=0;h.state=kind}
-    else if(roll<.018){kind='Temper tantrum';duration=1.4}
-    else if(roll<.037){kind='Panic sprint';duration=2.5}
-    else if(roll<.055){kind='Second wind';duration=2;h.energy=Math.min(100,h.energy+24)}
-    else if(roll<.075){kind='Stumbling';duration=.8}
+    if(roll<.0015&&runners.filter(o=>!o.dnf).length>3){kind='Retired';h.dnf=true;h.speed=h.v=0;h.state=kind}
+    else if(roll<.009){kind='Temper tantrum';duration=1.4}
+    else if(roll<.0185){kind='Panic sprint';duration=2.5}
+    else if(roll<.0275){kind='Second wind';duration=2;h.energy=Math.min(100,h.energy+24)}
+    else if(roll<.0375){kind='Stumbling';duration=.8}
     if(kind){h.incident=kind;h.incidentUntil=t+duration;events.push({time:t,id:h.id,kind});if(h.dnf)continue}
    }
    if(h.x>6&&(k+h.id)%9===0)steer(h,pack,random)
-   const pace=h.id===0?(h.x<270?1.1:-.7):
-    h.id===2?(h.x<350?-.85:1.45):
+   const pace=h.id===0?(h.x<540?1.1:-.7):
+    h.id===2?(h.x<700?-.85:1.45):
     h.id===1?clamp((lead-h.x-5)*.18,-.55,.7):0
    const sprint=h.x>h.kick&&h.energy>6
    const bend=curve(h.x)
@@ -111,15 +112,15 @@ function simulate(field,random=Math.random,record=true){
    h.v=moved*Hz/assist
    h.x+=dx;h.y=y;h.travel+=moved
    h.cycle+=moved*2*Math.PI/h.stride
-   const cost=2.15*(h.v/16)**3*(draft?.72:1)+(sprint?.95:0)
+   const cost=1.075*(h.v/16)**3*(draft?.72:1)+(sprint?.95:0)
    h.energy=clamp(h.energy+dt*(h.v<13?1.8:-cost),0,100)
    h.state=t<h.recover?'Stumbling':blocked?'Boxed in':dy>.001?'Moving out':dy<-.001?'Moving in':sprint?'Sprinting':draft?'Drafting':'Cruising'
    if(t<h.incidentUntil)h.state=h.incident
-   if(!h.time&&h.x>=600){h.time=t+dt*(1-(h.x-600)/dx);h.state='Finished';h.speed=h.v=0}
+   if(!h.time&&h.x>=DISTANCE){h.time=t+dt*(1-(h.x-DISTANCE)/dx);h.state='Finished';h.speed=h.v=0}
   }
   if(record)save()
   if(pack.every(h=>h.time||h.dnf))break
  }
- for(const h of pack)if(!h.time&&!h.dnf){h.dnf=true;h.state='Retired';events.push({time:90,id:h.id,kind:'Retired'})}
+ for(const h of pack)if(!h.time&&!h.dnf){h.dnf=true;h.state='Retired';events.push({time:TIME_LIMIT,id:h.id,kind:'Retired'})}
  return {rank:pack.filter(h=>!h.dnf).sort((a,b)=>a.time-b.time),retired:pack.filter(h=>h.dnf),events,frames,endTime:Math.max(...pack.map(h=>h.time||0),...events.map(e=>e.time),0)}
 }
