@@ -46,11 +46,20 @@ eval(['field','race','market','game'].map(read).join('\n')+`
  }
  for(const h of field)assert(h.odds[0]>=h.odds[1]&&h.odds[1]>=h.odds[2])
  select(3);$('go').onclick()
+ let position=-1
+ draw3=(xs,lead,t,frame)=>{
+  assert(frame.every(h=>Number.isFinite(h.speed)))
+  position=lead
+ }
+ tick(start-8)
+ assert.equal(position,0)
+ tick(start+1200)
+ assert(position>0)
  for(let j=0;j<40000;j+=40)tick(start+j)
  assert.equal(phase,2)
  assert.equal(cash,settle(10000,100,field[3].odds[2],pays(race.rank,3,2)))
  const balance=cash
- $('replay').onclick();tick(start+300);tick(start+5100)
+ $('replay').onclick();tick(start-8);tick(start+300);tick(start+5100)
  assert.equal(cash,balance);assert.equal(phase,2)
  console.log('Bet and replay passed')
 })()
