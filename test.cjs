@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
-for(const name of ['camera','render','game'])new Function(read(name))
+for(const name of ['camera','render','game','runner-motion','runner'])new Function(read(name))
 eval(['field','race','market'].map(read).join('\n')+`
 let seed=1223
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -29,13 +29,14 @@ for(let n=0;n<300;n++){
 }
 console.log({gates,byStyle,states,min,changes})
 assert(min>=1.1)
+assert(byStyle.every(n=>n>0))
 assert.equal(settle(100,20,3,true),140)
 assert.equal(settle(100,20,3,false),80)
 `)
 
 const elements={}, document={getElementById:id=>elements[id]??={getContext:()=>({})}}
 const requestAnimationFrame=()=>{}
-eval(['field','race','market','camera','game'].map(read).join('\n')+`
+eval(['field','race','market','camera','runner-motion','game'].map(read).join('\n')+`
 ;(async()=>{
  while($('go').disabled)await new Promise(r=>setTimeout(r,20))
  draw3=(xs,lead,t,frame)=>assert(frame.every(h=>Number.isFinite(h.speed)))

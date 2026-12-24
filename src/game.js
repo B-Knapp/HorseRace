@@ -65,6 +65,7 @@ function tick(now){
   frame=race.frames[k].map((h,i)=>{
    const next=race.frames[k+1]?.[i]||h,out={...h}
    for(const key of ['x','y','v','speed','cycle','energy'])out[key]+=(next[key]-h[key])*(f-k)
+   out.motion=motionAt(race.frames,f,i)
    return out
   })
  }

@@ -36,24 +36,24 @@ function createJockey(T,part,id){
   const thigh=link(white,.157),boot=link(ink,.124),toe=ball(ink,.208,.097,.119)
   const sleeve=link(silk,.122),cuff=link(id%2?white:silk,.099),glove=ball(ink,.103,.09,.084)
   const rein=link(0x43291d,.021),stirrup=link(0xb1a089,.023)
-  return (hip,shoulder,mouth)=>{
+  return (hip,shoulder,mouth,m)=>{
    const knee=V(.27,-.095,.427*s),heel=V(.074,-.424,.405*s)
-   thigh(V(hip.x,hip.y,.112*s),knee);boot(knee,heel)
+   thigh(V(hip.x,hip.y,hip.z+.112*s),knee);boot(knee,heel)
    toe.position.copy(heel);toe.position.x+=.053
    stirrup(V(.04,0,.36*s),heel)
-   const hand=V(.712,.17,.18*s),elbow=V(.39,shoulder.y-.215,.218*s)
-   sleeve(V(shoulder.x,shoulder.y,.139*s),elbow);cuff(elbow,hand)
+   const hand=V(Math.min(.84,Math.max(.28,m.grip+.13*(mouth.x-.8))),m.handY+.10*(mouth.y-.2),.18*s+m.sway*.35)
+   const elbow=V((shoulder.x+hand.x)*.5-.06,shoulder.y-.215,.218*s+m.sway*.6)
+   sleeve(V(shoulder.x,shoulder.y,shoulder.z+.139*s),elbow);cuff(elbow,hand)
    glove.position.copy(hand);rein(hand,V(mouth.x,mouth.y,mouth.z+s*.124))
   }
  })
- function pose(a,run,mouth,sprint){
-  const hip=V(-.119,.117+run*(.07+.046*Math.sin(a)),0)
-  const lean=.27+run*(.68+.092*Math.cos(a)+(sprint?.115:0))
-  const shoulder=V(hip.x+.578*Math.sin(lean),hip.y+.578*Math.cos(lean),0)
+ function pose(m,mouth){
+  const hip=V(m.hipX,.117+.07*m.run+m.bounce,m.sway*.5)
+  const shoulder=V(hip.x+.578*Math.sin(m.lean),hip.y+.578*Math.cos(m.lean),m.sway)
   torso(hip,shoulder);collar.position.copy(shoulder)
   helmet.position.copy(shoulder).add(V(.142,.122,0))
-  helmet.rotation.z=-.075*run*Math.sin(a)
-  limbs.forEach(move=>move(hip,shoulder,mouth))
+  helmet.rotation.set(-m.sway*.8,m.headYaw,m.headPitch)
+  limbs.forEach(move=>move(hip,shoulder,mouth,m))
  }
  return {rider,pose}
 }
@@ -62,7 +62,8 @@ function makeStable(T,scene,part,asset){
  const coats=[0x914427,0x372626,0xc0733b,0xd8d6ca,0x63331e,0x292932,0xbd9261,0x785544]
  return names.map((_,id)=>{
   const root=new T.Group(),model=asset.clone(asset.data.scene)
-  scene.add(root);root.add(model)
+  const horseRig=new T.Group()
+  scene.add(root);root.add(horseRig);horseRig.add(model)
   model.rotation.y=Math.PI/2;model.scale.setScalar(.48);model.position.y=.039
   const accent=[0xffefd2,0xffffff,0xb06837,0x99928b,0xead7b7,0xe1dfd4,0xcfa571,0xfff6eb]
   model.traverse(o=>{
@@ -93,23 +94,23 @@ function makeStable(T,scene,part,asset){
   }
   part(leather,0x36211a,0,.023,0,.056,.287,.306,.6,true)
   const local=bone=>root.worldToLocal(bone.getWorldPosition(new T.Vector3()))
-  model.updateMatrixWorld(true)
+  root.updateMatrixWorld(true)
   const point=head.worldToLocal(root.localToWorld(new T.Vector3(1.607,1.696,0)))
-  function pose(h,stride,idleTime=0){
-   const a=h.cycle+id,run=Math.min(1,h.speed/11),walk=Math.min(1,h.speed/3)*(1-run)
-   const react=h.state==='Stumbling'?.32:0
-   const weights={Idle:1-run-walk,Walk:walk,Gallop:run,Idle_HitReact_Left:react}
+  function pose(h,stride,time=0){
+   const m=runnerMotion(h,id,time)
    for(const [name,action] of actions){
     const d=action.getClip().duration
-    const fraction=name==='Idle'?(idleTime/d+id*.173)%1:(a/(2*Math.PI))%1
-    action.time=d*fraction
-    action.setEffectiveWeight(weights[name]*(name==='Idle_HitReact_Left'?1:1-react))
+    const fraction=name==='Idle'?time/d+id*.173:m.phase/(2*Math.PI)
+    action.time=d*((fraction%1+1)%1)
+    action.setEffectiveWeight(m.weights[name]||0)
    }
+   horseRig.rotation.set(m.roll,0,m.pitch)
+   horseRig.position.y=Math.abs(m.pitch)*.6
    mixer.update(0)
    root.updateMatrixWorld(true)
    saddle.position.copy(local(back)).add(new T.Vector3(-.131,.35,0))
    leather.position.copy(root.worldToLocal(head.localToWorld(point.clone())))
-   jockey.pose(a,run,leather.position.clone().sub(saddle.position),h.state==='Sprinting')
+   jockey.pose(m,leather.position.clone().sub(saddle.position))
   }
   return {root,pose,jockey}
  })

@@ -75,7 +75,12 @@ function init3(asset){
  const inspectButton=document.createElement('button')
  inspectButton.style.cssText='position:absolute;right:10px;top:104px;z-index:2;background:#071d20dc'
  inspectButton.textContent='Stride view'
- $('angle').after(inspectButton)
+ const previewSelect=document.createElement('select')
+ previewSelect.style.cssText='position:absolute;right:10px;top:150px;z-index:2;background:#071d20dc;color:inherit;padding:7px;border:1px solid #305053;border-radius:6px'
+ previewSelect.setAttribute('aria-label','Animation preview')
+ motionPreviews.forEach(([label],i)=>{const option=document.createElement('option');option.value=i;option.textContent=label;previewSelect.append(option)})
+ previewSelect.value='2';previewSelect.hidden=true
+ $('angle').after(inspectButton,previewSelect)
  inspectButton.onclick=()=>{inspect=!inspect;inspectButton.textContent=inspect?'Exit stride view':'Stride view'}
  let canvas=r.domElement;view.replaceWith(canvas)
  let wide=false
@@ -87,17 +92,19 @@ function init3(asset){
  cam.aspect=w/h;cam.updateProjectionMatrix()
  const preview=inspect&&phase===0
  inspectButton.hidden=phase!==0
+ previewSelect.hidden=!preview
  if(phase!==0)inspect=false
  if(!inspect)inspectButton.textContent='Stride view'
  horses.forEach(({root,pose},i)=>{
   root.visible=preview?choice===i:frame[i].state!=='Retired'
   if(preview){
    root.position.set(0,0,0);root.rotation.y=0
-   pose({cycle:performance.now()*.0037,speed:16,state:'Cruising'},field[i].stride)
+   const demoTime=performance.now()/1000
+   pose(motionPreview(+previewSelect.value,demoTime,field[i].stride),field[i].stride,demoTime)
   }else{
    const [x,z,yaw]=track(xs[i]-1.85,frame[i].y)
    root.position.set(x,0,z);root.rotation.y=yaw
-   pose(frame[i],field[i].stride,phase===0?performance.now()/1000:0)
+   pose(frame[i],field[i].stride,phase===0?performance.now()/1000:t)
   }
  })
  editorialCamera(cam,s,T,frame,lead,wide,phase===3||phase===2,currentShot)

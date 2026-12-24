@@ -17,3 +17,29 @@ for(const name of ['Idle','Gallop','Walk','Idle_HitReact_Left']){
 assert.equal(g.meshes[0].primitives.length,8)
 new Function(fs.readFileSync('src/runner.js','utf8'))
 console.log('Runner mesh, attachment bones and four clip references passed')
+
+eval(fs.readFileSync('src/runner-motion.js','utf8')+`
+const base={cycle:12,speed:16,energy:80,state:'Cruising'}
+const normal=runnerMotion(base,0,3)
+for(const [label,state,speed,energy] of motionPreviews){
+ for(let i=0;i<8;i++)for(let time=0;time<8;time+=.1){
+  const pose=runnerMotion(motionPreview(motionPreviews.findIndex(p=>p[0]===label),time,7),i,time)
+  assert(Object.values(pose.weights).every(w=>Number.isFinite(w)&&w>=0&&w<=1))
+  assert(Math.abs(Object.values(pose.weights).reduce((a,b)=>a+b,0)-1)<1e-9)
+  assert(Object.entries(pose).filter(([k])=>k!=='weights').every(([,v])=>Number.isFinite(v)))
+ }
+}
+assert(runnerMotion({...base,state:'Sprinting'},0,3).lean>normal.lean)
+assert(runnerMotion({...base,state:'Finished'},0,3).lean<normal.lean)
+assert(runnerMotion({...base,state:'Stumbling'},0,3).weights.Idle_HitReact_Left>0)
+assert.notEqual(runnerMotion(base,0,3).bounce,runnerMotion(base,1,3).bounce)
+const frames=Array.from({length:20},(_,i)=>[{...base,state:i>=10?'Stumbling':'Cruising'}])
+assert.equal(motionAt(frames,9,0).brace,0)
+assert(motionAt(frames,10,0).brace>0&&motionAt(frames,10,0).brace<1)
+assert.equal(motionAt(frames,16,0).brace,1)
+assert.deepEqual(motionAt(frames,11.3,0),motionAt(frames,11.3,0))
+const replay=runnerMotion({...base,motion:motionAt(frames,12.5,0)},0,12.5/15)
+runnerMotion(base,0,999)
+assert.deepEqual(runnerMotion({...base,motion:motionAt(frames,12.5,0)},0,12.5/15),replay)
+console.log('Independent pose weights, previews, transition and replay checks passed')
+`)

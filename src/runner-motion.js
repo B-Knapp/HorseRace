@@ -1,0 +1,73 @@
+// Visual-only animation controls. All values are derived from recorded race frames.
+// No random numbers, race-physics changes, or render-frame-dependent state.
+const motionClamp=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x))
+const motionEase=(a,b,x)=>{const t=motionClamp((x-a)/(b-a));return t*t*(3-2*t)}
+const motionMix=(a,b,t)=>a+(b-a)*t
+function motionIntent(h){
+ const state=h.state,energy=h.energy??100
+ return {
+  drive:state==='Sprinting'||state==='Panic sprint'?1:state==='Second wind'?.7:0,
+  brace:state==='Stumbling'?1:0,
+  pull:state==='Temper tantrum'?1:state==='Finished'?.75:state==='Boxed in'?.55:0,
+  side:state==='Moving out'?1:state==='Moving in'?-1:0,
+  fatigue:1-motionEase(5,48,energy),
+  finish:state==='Finished'?1:0,
+  panic:state==='Panic sprint'?1:0
+ }
+}
+function motionAt(frames,frameIndex,id){
+ const sample=f=>{
+  f=motionClamp(f,0,frames.length-1)
+  const i=Math.floor(f),a=motionIntent(frames[i][id]),b=motionIntent((frames[i+1]||frames[i])[id])
+  for(const key in a)a[key]=motionMix(a[key],b[key],f-i)
+  return a
+ }
+ // Trailing 0.4 seconds, smooth posture transitions without introducing future knowledge.
+ const result=sample(frameIndex)
+ const keys=Object.keys(result)
+ for(const key of keys)result[key]=0
+ let total=0
+ for(let offset=0;offset<=6;offset++){
+  const a=sample(frameIndex-offset),w=7-offset
+  for(const key of keys)result[key]+=a[key]*w
+  total+=w
+ }
+ for(const key of keys)result[key]/=total
+ return result
+}
+function runnerMotion(h,id,time){
+ const m=h.motion||motionIntent(h),speed=Math.max(0,h.speed)
+ const gallop=motionEase(4,11,speed)
+ const walk=motionEase(.15,3,speed)*(1-gallop)
+ const run=gallop,react=.38*m.brace
+ const weights={Idle:(1-run-walk)*(1-react),Walk:walk*(1-react),Gallop:run*(1-react),Idle_HitReact_Left:react}
+ const phase=h.cycle+id*.73,independent=time*(2.55+(id%3)*.23)+id*1.71
+ const idle=1-motionEase(.4,4,speed)
+ return {
+  weights,phase,run,walk,idle,react,
+  // Small body accents, while the leg animation remains driven by actual distance.
+  pitch:-.065*m.brace+.024*m.pull-.018*m.drive+.012*m.fatigue*run,
+  roll:.032*m.side+.027*m.brace*Math.sin(independent*2),
+  lean:motionClamp(.27+.68*run+.15*m.drive-.37*m.pull-.28*m.brace-.13*m.fatigue*run,.12,1.22),
+  bounce:run*(.039+.022*m.fatigue+.016*m.drive)*Math.sin(phase-.55)+idle*.013*Math.sin(independent),
+  sway:.035*m.side+.025*m.brace*Math.sin(independent*2)+.013*run*Math.sin(phase*.5+id),
+  hipX:-.119-.075*m.pull-.055*m.brace+.05*m.drive,
+  grip:motionClamp(.56+.17*m.drive-.2*m.pull-.13*m.brace+.035*Math.sin(independent),.28,.81),
+  handY:.19+.13*m.pull+.1*m.brace-.06*m.drive+.024*Math.sin(phase+.4)*run,
+  headYaw:.14*m.side+.12*idle*Math.sin(independent*.65)+.07*m.brace*Math.sin(independent*2),
+  headPitch:-.065*run*Math.sin(phase-.25)+.055*m.pull-.05*m.drive,
+  focus:m.finish,panic:m.panic
+ }
+}
+const motionPreviews=[
+ ['Ready','Ready',0,100],['Walking','Cruising',3,100],
+ ['Galloping','Cruising',16,100],['Final sprint','Sprinting',19,55],
+ ['Tired','Cruising',14,8],['Boxed in','Boxed in',14,70],
+ ['Moving out','Moving out',16,80],['Stumble','Stumbling',9,65],
+ ['Temper tantrum','Temper tantrum',2,85],['Panic sprint','Panic sprint',20,80],
+ ['Second wind','Second wind',18,80],['After finish','Finished',6,15]
+]
+function motionPreview(index,time,stride){
+ const [,state,speed,energy]=motionPreviews[index]||motionPreviews[2]
+ return {state,speed,energy,cycle:time*speed*2*Math.PI/stride}
+}
