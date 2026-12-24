@@ -48,3 +48,16 @@ eval(['field','race','market','game'].map(read).join('\n')+`
  console.log('Bet and replay passed')
 })()
 `)
+
+eval(read('mesh')+'\n'+read('horse')+`
+for(const data of Object.values(horseMesh)){
+ assert(data.position.every(Number.isFinite))
+ assert(data.index.length>100&&data.index.every(i=>i>=0&&i<data.position.length/3))
+}
+for(let j=0;j<4;j++)for(let n=0;n<1000;n++){
+ const a=n*Math.PI/500
+ const q=hoofPose(j,a,7.4,1,.023-.066*Math.cos(a-2.1))
+ assert(q.y>=.09&&Number.isFinite(q.kx+q.ky))
+}
+console.log('Mesh and stride checks passed')
+`)
