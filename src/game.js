@@ -1,0 +1,67 @@
+let cutUntil=0,lastLeader=-1
+let cash=10000,num=0,field,choice,phase,start,race,bet,draw3
+const view=$('view'),ctx=view.getContext('2d')
+async function openRace(){
+ num++;phase=0;choice=0;field=createField();$('stake').disabled=true
+ $('go').disabled=true;$('replay').hidden=true
+ $('card').innerHTML='';$('result').textContent=''
+ $('go').textContent='Pricing…'
+ await price(field)
+ $('mode').textContent='WIN MARKET • DECIMAL ODDS'
+ $('heading').textContent='RACE '+num+'　/　BELLWEATHER PARK　 •　600 M TURF'
+ $('result').textContent='';$('stake').disabled=false;$('go').disabled=false;$('go').textContent='Bet & race →'
+ $('stake').value=Math.min(cash,100);select(0)
+}
+function select(id){
+ choice=id;$('card').innerHTML=field.map(h=>'<button '+(phase?'disabled':'')+' class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+' <small>'+('G'+(h.gate+1)+' · '+h.style)+'</small><em>'+h.odds.toFixed(2)+'</em></button>').join('')
+ $('bank').textContent=cash.toLocaleString()+' credits'
+ $('ticket').textContent=names[id]+' • Return '+Math.round(+$('stake').value*field[id].odds)+' cr'
+}
+$('stake').oninput=()=>select(choice)
+$('go').onclick=()=>{
+ if(phase===2){if(!cash)cash=10000;return openRace()}
+ if(phase)return
+ bet=+$('stake').value
+ if(!Number.isInteger(bet)||bet<1||bet>cash){$('result').textContent='Enter a whole number from 1 to '+cash;return}
+ $('result').textContent='';phase=1;$('stake').disabled=$('go').disabled=true;$('go').textContent='Racing…'
+ cutUntil=0;lastLeader=-1;race=simulate(field);start=performance.now();select(choice);$('bank').textContent=(cash-bet).toLocaleString()+' credits'
+}
+function finish(){
+ phase=2;$('replay').hidden=false;let won=race.rank[0].id===choice,old=cash
+ cash=settle(cash,bet,field[choice].odds,won);select(choice)
+ $('go').disabled=false;$('go').textContent=cash?'Next race →':'Restart with 10,000'
+ $('result').textContent=(won?'Won +':'Lost ')+(cash-old)+' credits　|　'+race.rank.map((h,i)=>(i+1)+'. '+h.name+' '+h.time.toFixed(2)+'s').join('　 ')
+}
+$('replay').onclick=()=>{
+ if(phase!==2)return
+ phase=3;start=performance.now();$('go').disabled=true;$('replay').hidden=true
+}
+function tick(now){
+ let frame=initial(field),t=0
+ if(phase){
+  const end=race.rank[0].time
+  if(phase===1){
+   t=Math.min(end,(now-start)*.0015)
+   if(t>=end)finish()
+  }else if(phase===3){
+   t=Math.min(end,end-1.25+(now-start)*.00025)
+   if(t>=end){phase=2;$('go').disabled=false;$('replay').hidden=false}
+  }else t=end
+  const f=t*Hz,k=Math.floor(f)
+  frame=race.frames[k].map((h,i)=>{
+   const next=race.frames[k+1]?.[i]||h,out={...h}
+   for(const key of ['x','y','v','speed','cycle','energy'])out[key]+=(next[key]-h[key])*(f-k)
+   return out
+  })
+ }
+ let xs=frame.map(h=>h.x),lead=Math.max(...xs),leader=xs.indexOf(lead)
+ if(phase===1&&lastLeader!==leader&&lead>70&&lead<420&&t>cutUntil+2)cutUntil=t+1.9
+ lastLeader=leader
+ $('tag').textContent=phase===3?'REPLAY • ¼ SPEED':phase===2?'OFFICIAL • '+race.rank[0].name+' +'+(race.rank[1].time-race.rank[0].time).toFixed(3)+' s':phase?'LIVE • '+Math.ceil(600-lead)+' m left':'BELLWEATHER PARK • 600 M'
+ $('order').textContent=phase?'Leader • '+names[leader]:'Pick a winner below'
+ const h=frame[choice]
+ $('telemetry').textContent=phase?names[choice]+'  /  '+h.state+'  /  '+Math.round(h.speed*3.6)+' km/h  /  '+Math.round(h.energy)+'% stamina':'G1 is the inside gate • Draw changes each race'
+ ;(draw3||flat)(xs,lead,t,frame)
+ requestAnimationFrame(tick)
+}
+openRace();requestAnimationFrame(tick)
