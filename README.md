@@ -103,3 +103,9 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 - Added Sir Brayington, a donkey selected in either rotating exotic slot. Append `?animal=donkey` to a game URL (or `&animal=donkey` if it already has a query) to guarantee a donkey in each field for testing. Ratings, odds, and other race rules are unchanged.
 - The user-supplied static donkey mesh was reduced from approximately 800,000 triangles to 26,400, with 1K PBR textures, a fitted equine skeleton, and retargeted Idle, Walk and Gallop clips from the Quaternius CC0 horse. This is an initial rig and not motion capture. The saddle and reins use the animated back and mouth bones. Source and license for the original donkey model were not supplied; only the converted integrated runtime asset is present.
 - Run `node test-roster.cjs` for model and roster checks and 120 seeded mixed-field simulations.
+
+## 0.9.3 - Reindeer
+
+- Added Dasher? (Reindeer) to the rotating exotic slots. Use `?animal=reindeer` for guaranteed reindeer appearances. Unchanged race rules and hot-seat session.
+- User-supplied static reindeer mesh reduced to 26,400 triangles and 1K PBR textures. Custom fitted skeleton, mapped Quaternius CC0 horse base Idle/Walk/Gallop gait clips, rigid head-attached antlers, separate hoof, ear, neck and tail weights. Seat position fitted slightly farther back so the jockey avoids the antlers; rider reins and fall/remount use existing runner system. This is a first-pass retargeted rig rather than species-specific motion capture. The original asset source/license was not supplied; only converted in-game runtime GLB included.
+- Run `node test-roster.cjs` for model checks and 160 mixed-field simulations.
