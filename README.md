@@ -1,4 +1,4 @@
-# HorseRace · ITRF v0.8.1-dev
+# HorseRace · ITRF v0.8.2-dev
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
@@ -70,3 +70,9 @@ Run `node test-runner.cjs` to check the GLB and animation pose weights, transiti
 - Remounting has saddle-relative hand grips and a stirrup anchor: the jockey approaches the saddle, raises a foot, pushes up, swings the other leg across and settles back into the normal mounted pose. The horse waits for the climb to complete.
 - Normal riding and grounded running cycles retain the 0.8.0 motion. Incident timing now allows 1.02 seconds to fall, 1.55 seconds to rise and 2.60 seconds to remount; this also affects the simulation and therefore odds.
 - The in-game Animation lab has 1x, 0.5x and 0.25x preview speeds. Incident animation timing is shared with recorded races and replay.
+
+## 0.8.2 - Natural racecourse scenery
+
+- Replaced polygon tree crowns with seeded branching trees and alpha-tested individual-leaf textures, batched into instanced foliage, trunks and soft ground shadows. Added layered woodland, hazy rolling hills and a procedural cloud/sky panorama.
+- Higher-resolution turf textures, subtle mowing on the actual track and infield, natural wear, revised lighting and fog, sturdier white rails, a gravel maintenance path, infield board and planting beds, and more detailed grandstand facades. The optional oval overview includes more of the venue.
+- All scenery is generated locally; no new network assets, full-scene shadow maps, or changes to horses, jockeys, simulation, odds or broadcast shot selection.

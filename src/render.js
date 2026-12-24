@@ -24,23 +24,24 @@ function flat(xs,lead,t,frame){
 }
 function init3(asset){
  const T=asset.T,s=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,650),r=new T.WebGLRenderer({antialias:true})
- r.setPixelRatio(Math.min(devicePixelRatio,2));s.background=new T.Color(0x9ed6ee);s.fog=new T.Fog(0xcce5e3,90,390)
- s.add(new T.HemisphereLight(0xfff6e1,0x869470,1.65))
- let sun=new T.DirectionalLight(0xffefce,1.85);sun.position.set(6,9,4);s.add(sun)
+ r.setPixelRatio(Math.min(devicePixelRatio,2));s.background=new T.Color(0xb6d6e6);s.fog=new T.Fog(0xc1d8de,100,410)
+ s.add(new T.HemisphereLight(0xe6f1ff,0x85966e,1.45))
+ let sun=new T.DirectionalLight(0xfff0d7,1.95);sun.position.set(-8,13,6);s.add(sun)
  const cube=new T.BoxGeometry(),oval=new T.SphereGeometry(.5,10,7),mats={}
  function part(g,color,x,y,z,a,b,d,rot=0,round=false){
  let o=new T.Mesh(round?oval:cube,mats[color]??=new T.MeshStandardMaterial({color,flatShading:true}))
  o.position.set(x,y,z);o.scale.set(a,b,d);o.rotation.z=rot;g.add(o);return o
  }
 
- addVenueGround(T,s,r)
+ const grass=addVenueGround(T,s,r)
+ addScenery(T,s)
  for(let side of [-7,7]){
  for(let m=0;m<600;m+=4){
  // Leave a service opening on the inside rail so the towable gate can clear the oval.
  if(side===-7&&(m<8||m>=592))continue
  let [x,z]=track(m,side),[X,Z]=track(m+4,side)
- part(s,0xf9f6df,x,.51,z,.095,1.02,.095)
- for(let y of [.53,1])part(s,0xfff9ec,(x+X)/2,y,(z+Z)/2,Math.hypot(X-x,Z-z)+.03,.1,.1).rotation.y=Math.atan2(z-Z,X-x)
+ part(s,0xf5f3ea,x,.53,z,.15,1.06,.15)
+ for(let y of [.53,1])part(s,0xf8f7ef,(x+X)/2,y,(z+Z)/2,Math.hypot(X-x,Z-z)+.05,.125,.11).rotation.y=Math.atan2(z-Z,X-x)
  }}
  // Painted checkerboard at the finish line.
  for(let i=0;i<14;i++)for(let j=0;j<2;j++){
@@ -51,6 +52,7 @@ function init3(asset){
  for(let y of [1.6,2.4,3.2,4])part(s,0xd02d36,55,y,z,.27,.4,.27)
  }
  addVenueDetails(T,s,part)
+ addCourseLandscaping(T,s,part,grass)
  for(let shape of [cube,oval])for(let mat of Object.values(mats)){
  let batch=s.children.filter(o=>o.geometry===shape&&o.material===mat)
  if(batch.length<2)continue

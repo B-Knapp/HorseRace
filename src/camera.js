@@ -22,10 +22,10 @@ function direct(cam,s,T,xs,lead,wide,replay,focusLane){
  cam.position.set(x+distance*(ahead*Math.cos(a)+Math.sin(a)),distance*height,z+distance*(Math.cos(a)-ahead*Math.sin(a)))
  cam.lookAt(x,1.15,z);
  if(wide){
- let radius=Math.max(125,215/cam.aspect)
- cam.position.set(0,radius*1.38,radius*.75);cam.lookAt(0,0,0)
+ let radius=Math.max(145,252/cam.aspect)
+ cam.position.set(0,radius*1.38,radius*.86);cam.lookAt(0,0,11)
  s.fog=null;cam.far=Math.max(650,radius*3);cam.updateProjectionMatrix()
- }else if(!s.fog)s.fog=new T.Fog(0xcce5e3,90,390)
+ }else if(!s.fog)s.fog=new T.Fog(0xc1d8de,100,410)
  if(replay&&!wide){
   cam.position.set(55,8,R+Math.max(28,27/cam.aspect))
   cam.lookAt(55,1,R)
@@ -72,7 +72,7 @@ function broadcastShot(plan,t,lead){
 function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  const xs=frame.map(h=>h.x);
  if(wide||replay||shot.kind==='Finish'){cam.fov=38;cam.updateProjectionMatrix();direct(cam,s,T,xs,lead,wide,replay||shot.kind==='Finish',null);return;}
- if(!s.fog)s.fog=new T.Fog(0xcce5e3,90,390);
+ if(!s.fog)s.fog=new T.Fog(0xc1d8de,100,410);
  const h=frame[shot.id]||frame[xs.indexOf(lead)];
  const focusRider=shot.kind==='Incident'&&shot.label?.startsWith('Jockey')&&h.riderBlend>.35;
  const [x,z]=focusRider?track(h.riderX,h.riderY):shot.kind==='Start'&&lead<24?track(lead-1,0):track(h.x-1.85,h.y);
