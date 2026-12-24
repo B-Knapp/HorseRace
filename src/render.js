@@ -12,7 +12,7 @@ function flat(xs,lead,t,frame){
  c.textAlign='center';c.font='italic bold 12px Arial';c.fillText('BELLWEATHER',0,0)
  c.font='bold 5px Arial';c.fillText('1200 M   /   TWO LAPS',0,10)
  xs.forEach((m,i)=>{
- if(frame[i].state==='Finished'||frame[i].state==='Retired')return
+ if(frame[i].state==='Retired')return
  let [x,z]=track(m,frame[i].y*1.8)
  c.beginPath();c.arc(x,z,1.35,0,7);c.fillStyle=colors[i];c.fill()
  c.lineWidth=i===choice?.75:.24;c.strokeStyle=i===choice?'#fff':'#132e26';c.stroke()
@@ -90,7 +90,7 @@ function init3(asset){
  if(phase!==0)inspect=false
  if(!inspect)inspectButton.textContent='Stride view'
  horses.forEach(({root,pose},i)=>{
-  root.visible=preview?choice===i:frame[i].state!=='Finished'&&frame[i].state!=='Retired'
+  root.visible=preview?choice===i:frame[i].state!=='Retired'
   if(preview){
    root.position.set(0,0,0);root.rotation.y=0
    pose({cycle:performance.now()*.0037,speed:16,state:'Cruising'},field[i].stride)
