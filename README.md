@@ -109,3 +109,9 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 - Added Dasher? (Reindeer) to the rotating exotic slots. Use `?animal=reindeer` for guaranteed reindeer appearances. Unchanged race rules and hot-seat session.
 - User-supplied static reindeer mesh reduced to 26,400 triangles and 1K PBR textures. Custom fitted skeleton, mapped Quaternius CC0 horse base Idle/Walk/Gallop gait clips, rigid head-attached antlers, separate hoof, ear, neck and tail weights. Seat position fitted slightly farther back so the jockey avoids the antlers; rider reins and fall/remount use existing runner system. This is a first-pass retargeted rig rather than species-specific motion capture. The original asset source/license was not supplied; only converted in-game runtime GLB included.
 - Run `node test-roster.cjs` for model checks and 160 mixed-field simulations.
+
+## 0.9.4 - Red deer stag
+
+- Added Antler Management (Stag) to the rotating exotic roster slots. Use `?animal=stag` to guarantee a stag appears, with unchanged races, odds and hot-seat sessions.
+- The user-supplied static red-deer-stag mesh is reduced to 26,400 triangles and 1K PBR textures with a fitted equine-style 32-bone skeleton. Idle, Walk and Gallop clips adapted from Quaternius CC0 horse; rigid head-attached antlers and separate limb/tail deformation, ground correction, mouth attachment and antler-aware rearward saddle and upright jockey pose. Initial rig uses retargeted gaits rather than captured stag motion. The original asset source/license was not supplied; only the converted game asset is included.
+- Run `node test-roster.cjs` for mesh and 200 mixed-field simulation checks.

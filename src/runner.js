@@ -5,8 +5,8 @@ async function loadRunner(){
  ])
  const unpack=async encoded=>{const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));return new GLTFLoader().parseAsync(await new Response(stream).arrayBuffer(),'')}
  const [data,jockey]=await Promise.all([unpack(runnerData),unpack(jockeyData)])
- const [cow,camel,donkey,reindeer]=await Promise.all([typeof cowAssetPath==='string'?new GLTFLoader().loadAsync(cowAssetPath):null,typeof camelAssetPath==='string'?new GLTFLoader().loadAsync(camelAssetPath):null,typeof donkeyAssetPath==='string'?new GLTFLoader().loadAsync(donkeyAssetPath):null,typeof reindeerAssetPath==='string'?new GLTFLoader().loadAsync(reindeerAssetPath):null])
- return {T,data,jockey,cow,camel,donkey,reindeer,clone}
+ const [cow,camel,donkey,reindeer,stag]=await Promise.all([typeof cowAssetPath==='string'?new GLTFLoader().loadAsync(cowAssetPath):null,typeof camelAssetPath==='string'?new GLTFLoader().loadAsync(camelAssetPath):null,typeof donkeyAssetPath==='string'?new GLTFLoader().loadAsync(donkeyAssetPath):null,typeof reindeerAssetPath==='string'?new GLTFLoader().loadAsync(reindeerAssetPath):null,typeof stagAssetPath==='string'?new GLTFLoader().loadAsync(stagAssetPath):null])
+ return {T,data,jockey,cow,camel,donkey,reindeer,stag,clone}
 }
 
 function createJockey(T,part,id){
@@ -67,11 +67,11 @@ function createJockey(T,part,id){
 function makeStable(T,scene,part,asset){
  const coats=[0x914427,0x372626,0xc0733b,0xd8d6ca,0x63331e,0x292932,0xbd9261,0x785544]
  const create=(id,species)=>{
-  const isCow=species==='cow',isCamel=species==='camel',isDonkey=species==='donkey',isReindeer=species==='reindeer',alternate=isCow||isCamel||isDonkey||isReindeer,runnerAsset=isCow?asset.cow:isCamel?asset.camel:isDonkey?asset.donkey:isReindeer?asset.reindeer:asset.data
+  const isCow=species==='cow',isCamel=species==='camel',isDonkey=species==='donkey',isReindeer=species==='reindeer',isStag=species==='stag',isDeer=isReindeer||isStag,alternate=isCow||isCamel||isDonkey||isDeer,runnerAsset=isCow?asset.cow:isCamel?asset.camel:isDonkey?asset.donkey:isReindeer?asset.reindeer:isStag?asset.stag:asset.data
   const root=new T.Group(),model=asset.clone(runnerAsset.scene)
   const horseRig=new T.Group()
   scene.add(root);root.add(horseRig);horseRig.add(model)
-  model.rotation.y=Math.PI/2;model.scale.setScalar(isCow?1.7:isCamel?1:isDonkey?1.10:isReindeer?1.50:.48);model.position.y=.039
+  model.rotation.y=Math.PI/2;model.scale.setScalar(isCow?1.7:isCamel?1:isDonkey?1.10:isReindeer?1.50:isStag?1.10:.48);model.position.y=.039
   const accent=[0xffefd2,0xffffff,0xb06837,0x99928b,0xead7b7,0xe1dfd4,0xcfa571,0xfff6eb]
   model.traverse(o=>{
    if(!o.isMesh)return
@@ -86,7 +86,7 @@ function makeStable(T,scene,part,asset){
   const mixer=new T.AnimationMixer(model)
   const actions=runnerAsset.animations.map(clip=>[clip.name.split('|').pop(),mixer.clipAction(clip).play()])
   const boneByName=name=>model.getObjectByName(name)||(alternate?model.getObjectByName(T.PropertyBinding.sanitizeNodeName(name)):null)
-  const back=boneByName(isCow?'DEF-spine.007':isCamel?'spine2':'Torso2'),head=boneByName(isCow?'DEF-jaw.002':isCamel?'jaw':isDonkey||isReindeer?'Mouth':'Head')
+  const back=boneByName(isCow?'DEF-spine.007':isCamel?'spine2':'Torso2'),head=boneByName(isCow?'DEF-jaw.002':isCamel?'jaw':isDonkey||isDeer?'Mouth':'Head')
   if(!back||!head)throw Error('Missing runner saddle or mouth attachment')
   const saddle=new T.Group(),jockey=asset.jockey?createRiggedJockey(T,part,id,asset):createJockey(T,part,id)
   root.add(saddle);const riderRoot=new T.Group();scene.add(riderRoot);riderRoot.add(jockey.rider)
@@ -109,13 +109,13 @@ function makeStable(T,scene,part,asset){
   const local=bone=>root.worldToLocal(bone.getWorldPosition(new T.Vector3()))
   root.updateMatrixWorld(true)
   const restBack=back.getWorldQuaternion(new T.Quaternion()).invert()
-  const point=isDonkey||isReindeer?new T.Vector3():head.worldToLocal(root.localToWorld(new T.Vector3(...(isCow?[1.45,1.08,0]:isCamel?[1.40,1.81,0]:[1.607,1.696,0]))))
-  const floorSkin=[];if(alternate)model.traverse(o=>{if(o.isSkinnedMesh)floorSkin.push({mesh:o,step:isCamel||isDonkey||isReindeer?Math.max(1,Math.floor(o.geometry.attributes.position.count/1400)):1})})
+  const point=isDonkey||isDeer?new T.Vector3():head.worldToLocal(root.localToWorld(new T.Vector3(...(isCow?[1.45,1.08,0]:isCamel?[1.40,1.81,0]:[1.607,1.696,0]))))
+  const floorSkin=[];if(alternate)model.traverse(o=>{if(o.isSkinnedMesh)floorSkin.push({mesh:o,step:isCamel||isDonkey||isDeer?Math.max(1,Math.floor(o.geometry.attributes.position.count/1400)):1})})
   function pose(h,stride,time=0){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
    const m=runnerMotion(h,id,time)
    // Reindeer antlers sweep backwards: stay more upright and keep the hands lower.
-   if(isReindeer){m.lean=Math.min(m.lean,.65);m.grip=Math.min(m.grip,.51);m.handY=Math.min(m.handY,.20)}
+   if(isDeer){m.lean=Math.min(m.lean,isStag?.48:.65);m.grip=Math.min(m.grip,isStag?.48:.51);m.handY=Math.min(m.handY,.20)}
    shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall
    for(const [name,action] of actions){
     const d=action.getClip().duration
@@ -154,12 +154,12 @@ function makeStable(T,scene,part,asset){
     const inverseSaddle=root.getWorldQuaternion(new T.Quaternion()).multiply(saddle.quaternion).invert()
     for(const {mesh,step} of floorSkin)for(let i=0;i<mesh.geometry.attributes.position.count;i+=step){
      mesh.getVertexPosition(i,v);v.applyMatrix4(mesh.matrixWorld);floor=Math.min(floor,v.y)
-     if(isCamel||isDonkey||isReindeer){offset.copy(v).sub(anchor).applyQuaternion(inverseSaddle);if(Math.abs(offset.x+(isReindeer?.28:isDonkey?.08:.035))<.25&&Math.abs(offset.z)<.31)hump=Math.max(hump,offset.y)}
+     if(isCamel||isDonkey||isDeer){offset.copy(v).sub(anchor).applyQuaternion(inverseSaddle);if(Math.abs(offset.x+(isStag?.40:isReindeer?.28:isDonkey?.08:.035))<.25&&Math.abs(offset.z)<.31)hump=Math.max(hump,offset.y)}
     }
     if(Number.isFinite(floor)&&floor<.022){horseRig.position.y+=.022-floor;root.updateMatrixWorld(true)}
    }
-   const camelSeat=Number.isFinite(hump)?clamp(hump+.045,.02,.51):.13
-   saddle.position.copy(local(back)).add(new T.Vector3(...(isCow?[-.13,.41,0]:isCamel?[-.035,camelSeat,0]:isDonkey?[-.08,camelSeat,0]:isReindeer?[-.28,camelSeat,0]:[-.131,.35,0])).applyQuaternion(saddle.quaternion))
+   const camelSeat=Number.isFinite(hump)?clamp(hump+(isStag?.018:.045),.02,.51):.13
+   saddle.position.copy(local(back)).add(new T.Vector3(...(isCow?[-.13,.41,0]:isCamel?[-.035,camelSeat,0]:isDonkey?[-.08,camelSeat,0]:isReindeer?[-.28,camelSeat,0]:isStag?[-.40,camelSeat,0]:[-.131,.35,0])).applyQuaternion(saddle.quaternion))
    const mouth=head.localToWorld(point.clone())
    leather.position.copy(root.worldToLocal(mouth.clone()))
    saddle.updateWorldMatrix(true,false)
@@ -206,10 +206,11 @@ function makeStable(T,scene,part,asset){
  }
  return names.map((_,id)=>{
   const variants={horse:create(id,'horse')}
-  if(asset.cow&&(id===7||(asset.camel||asset.donkey||asset.reindeer)&&id===6))variants.cow=create(id,'cow')
+  if(asset.cow&&(id===7||(asset.camel||asset.donkey||asset.reindeer||asset.stag)&&id===6))variants.cow=create(id,'cow')
   if(asset.camel&&id>=6)variants.camel=create(id,'camel')
   if(asset.donkey&&id>=6)variants.donkey=create(id,'donkey')
   if(asset.reindeer&&id>=6)variants.reindeer=create(id,'reindeer')
+  if(asset.stag&&id>=6)variants.stag=create(id,'stag')
   for(const variant of Object.values(variants))variant.hide()
   return variants
  })
