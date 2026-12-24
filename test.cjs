@@ -1,0 +1,50 @@
+const fs=require('node:fs'),assert=require('node:assert/strict')
+const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
+for(const name of ['camera','render','game'])new Function(read(name))
+eval(['field','race','market'].map(read).join('\n')+`
+let seed=1223
+const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+let gates=Array(8).fill(0),byStyle=Array(8).fill(0),states=new Set(),min=99,changes=0
+for(let n=0;n<300;n++){
+ const field=createField(random),before=seed
+ const {rank,frames}=simulate(field,random)
+ seed=before
+ assert.deepEqual(simulate(field,random,false).rank,rank)
+ gates[rank[0].gate]++;byStyle[rank[0].id]++
+ assert(rank.every((h,i)=>h.time>0&&(!i||h.time>=rank[i-1].time)))
+ let prev=-1
+ for(const frame of frames){
+  let first=0
+  frame.forEach((h,i)=>{
+   if(h.x>frame[first].x)first=i
+   states.add(h.state)
+   assert(Math.abs(h.y)<=5.86&&h.energy>=0&&h.energy<=100)
+   for(let j=0;j<i;j++){
+    const a=frame[j]
+    if(Math.abs(h.x-a.x)<3.55)min=Math.min(min,Math.abs(h.y-a.y))
+   }
+  })
+  if(frame[first].x>50&&frame[first].x<600){if(prev!==-1&&prev!==first)changes++;prev=first}
+ }
+}
+console.log({gates,byStyle,states,min,changes})
+assert(min>=1.1)
+assert.equal(settle(100,20,3,true),140)
+assert.equal(settle(100,20,3,false),80)
+`)
+
+const elements={}, document={getElementById:id=>elements[id]??={getContext:()=>({})}}
+const requestAnimationFrame=()=>{}
+eval(['field','race','market','game'].map(read).join('\n')+`
+;(async()=>{
+ while($('go').disabled)await new Promise(r=>setTimeout(r,20))
+ draw3=(xs,lead,t,frame)=>assert(frame.every(h=>Number.isFinite(h.speed)))
+ select(3);$('go').onclick()
+ for(let j=0;j<40000;j+=40)tick(start+j)
+ assert.equal(phase,2)
+ const balance=cash
+ $('replay').onclick();tick(start+300);tick(start+5100)
+ assert.equal(cash,balance);assert.equal(phase,2)
+ console.log('Bet and replay passed')
+})()
+`)
