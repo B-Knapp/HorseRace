@@ -21,7 +21,7 @@ function steer(h,pack,random){
   const y=clamp(h.y+change,-5.85,5.85)
   let room=15,occupied=false,pressure=0
   for(const o of pack){
-   if(o===h)continue
+   if(o===h||o.dnf||o.time)continue
    const gap=o.x-h.x
    if(Math.abs(y-o.y)<1.18){
     if(Math.abs(gap)<4.2)occupied=true
@@ -41,7 +41,7 @@ function steer(h,pack,random){
  }
 }
 function simulate(field,random=Math.random,record=true){
- const runners=initial(field),pack=runners.slice(),frames=[]
+ const runners=initial(field),pack=runners.slice(),frames=[],events=[]
  const save=()=>frames.push(runners.map(({x,y,v,speed,cycle,energy,state})=>({x,y,v,speed,cycle,energy,state})))
  if(record)save()
  for(const h of runners){
@@ -57,7 +57,18 @@ function simulate(field,random=Math.random,record=true){
   const lead=pack[0].x
   for(const h of pack){
    if(k%Hz===0)h.noise=random()*1.2-.6
+   if(h.time||h.dnf)continue
    if(t<h.delay)continue
+   if(k%Hz===0&&h.x>20&&h.x<570&&t> (h.incidentUntil||0)){
+    const roll=random()
+    let kind='',duration=0
+    if(roll<.003&&runners.filter(o=>!o.dnf).length>3){kind='Retired';h.dnf=true;h.speed=h.v=0;h.state=kind}
+    else if(roll<.018){kind='Temper tantrum';duration=1.4}
+    else if(roll<.037){kind='Panic sprint';duration=2.5}
+    else if(roll<.055){kind='Second wind';duration=2;h.energy=Math.min(100,h.energy+24)}
+    else if(roll<.075){kind='Stumbling';duration=.8}
+    if(kind){h.incident=kind;h.incidentUntil=t+duration;events.push({time:t,id:h.id,kind});if(h.dnf)continue}
+   }
    if(h.x>6&&(k+h.id)%9===0)steer(h,pack,random)
    const pace=h.id===0?(h.x<270?1.1:-.7):
     h.id===2?(h.x<350?-.85:1.45):
@@ -66,10 +77,11 @@ function simulate(field,random=Math.random,record=true){
    const bend=curve(h.x)
    let target=16+h.form+h.rating+h.noise+pace+(sprint?2.1:0)
     -(bend?1.15*(1-h.corner):0)-Math.max(0,27-h.energy)*.15
+   if(t<h.incidentUntil){if(h.incident==='Temper tantrum')target=0;else if(h.incident==='Panic sprint')target+=5;else if(h.incident==='Second wind')target+=2;else if(h.incident==='Stumbling')target*=.52}
    let draft=false,blocked=false
    let y=h.y+clamp(h.aim-h.y,-dt*1.65,dt*1.65)
    for(const o of pack){
-    if(o===h)continue
+    if(o===h||o.dnf||o.time)continue
     const gap=o.x-h.x
     if(Math.abs(gap)<4.6&&Math.abs(o.y-y)<1.15){
      if(h.id===4&&k%12===0&&random()<.08)o.recover=t+.38
@@ -92,7 +104,7 @@ function simulate(field,random=Math.random,record=true){
    // Front runners move first. Reserve one body length for each follower.
    for(const o of pack){
     if(o===h)break
-    if(Math.abs(o.y-y)<1.12)dx=Math.min(dx,Math.max(0,o.x-h.x-3.65))
+    if(!o.dnf&&!o.time&&Math.abs(o.y-y)<1.12)dx=Math.min(dx,Math.max(0,o.x-h.x-3.65))
    }
    const moved=Math.hypot(dx*factor,dy)
    h.speed=moved*Hz
@@ -102,11 +114,12 @@ function simulate(field,random=Math.random,record=true){
    const cost=2.15*(h.v/16)**3*(draft?.72:1)+(sprint?.95:0)
    h.energy=clamp(h.energy+dt*(h.v<13?1.8:-cost),0,100)
    h.state=t<h.recover?'Stumbling':blocked?'Boxed in':dy>.001?'Moving out':dy<-.001?'Moving in':sprint?'Sprinting':draft?'Drafting':'Cruising'
-   if(!h.time&&h.x>=600)h.time=t+dt*(1-(h.x-600)/dx)
+   if(t<h.incidentUntil)h.state=h.incident
+   if(!h.time&&h.x>=600){h.time=t+dt*(1-(h.x-600)/dx);h.state='Finished';h.speed=h.v=0}
   }
   if(record)save()
-  if(pack.every(h=>h.time))break
+  if(pack.every(h=>h.time||h.dnf))break
  }
- if(pack.some(h=>!h.time))throw Error('Race timed out')
- return {rank:pack.sort((a,b)=>a.time-b.time),frames}
+ for(const h of pack)if(!h.time&&!h.dnf){h.dnf=true;h.state='Retired';events.push({time:90,id:h.id,kind:'Retired'})}
+ return {rank:pack.filter(h=>!h.dnf).sort((a,b)=>a.time-b.time),retired:pack.filter(h=>h.dnf),events,frames,endTime:Math.max(...pack.map(h=>h.time||0),...events.map(e=>e.time),0)}
 }
