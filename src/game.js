@@ -9,7 +9,7 @@ function marketUI(locked){
  })
  $('mode').textContent=markets[market].toUpperCase()+' MARKET • DECIMAL ODDS'
 }
-let cutUntil=0,lastLeader=-1
+let shotPlan=[],currentShot={kind:'Tracking'}
 let cash=10000,num=0,field,choice,phase,start,race,bet,draw3
 const view=$('view'),ctx=view.getContext('2d')
 async function openRace(){
@@ -35,7 +35,7 @@ $('go').onclick=()=>{
  bet=+$('stake').value
  if(!Number.isInteger(bet)||bet<1||bet>cash){$('result').textContent='Enter a whole number from 1 to '+cash;return}
  $('result').textContent='';phase=1;$('stake').disabled=$('go').disabled=true;$('go').textContent='Racing…'
- cutUntil=0;lastLeader=-1;race=simulate(field);start=performance.now();select(choice);$('bank').textContent=(cash-bet).toLocaleString()+' credits'
+ race=simulate(field);shotPlan=broadcastPlan(race);start=performance.now();select(choice);$('bank').textContent=(cash-bet).toLocaleString()+' credits'
 }
 function finish(){
  phase=2;$('replay').hidden=false;let won=pays(race.rank,choice,market),old=cash
@@ -69,12 +69,12 @@ function tick(now){
   })
  }
  let xs=frame.map(h=>h.x),lead=Math.max(...xs),leader=xs.indexOf(lead)
- if(phase===1&&lastLeader!==leader&&lead>70&&lead<DISTANCE-180&&t>cutUntil+2)cutUntil=t+1.9
- lastLeader=leader
+ currentShot=phase===1?broadcastShot(shotPlan,t,lead):{kind:phase===0?'Start':'Finish'}
  $('tag').textContent=phase===3?'REPLAY • ¼ SPEED':phase===2?'OFFICIAL • '+race.rank[0].name+' +'+(race.rank[1].time-race.rank[0].time).toFixed(3)+' s':phase===1&&t>=race.rank[0].time?'WINNER • '+race.rank[0].name+' • '+race.rank.filter(h=>h.time<=t).length+'/'+field.length+' finished • '+race.events.filter(e=>e.kind==='Retired'&&e.time<=t).length+' DNF':phase?'LIVE • LAP '+Math.min(2,Math.floor(lead/LAP)+1)+'/2 • '+Math.max(0,Math.ceil(DISTANCE-lead))+' m left':'BELLWEATHER PARK • 1200 M'
  $('order').textContent=phase===1&&t>=race.rank[0].time?'Waiting for remaining runners':phase?'Leader • '+names[leader]:'Pick a winner below'
  const recent=phase===1?race.events.filter(e=>e.time<=t&&e.time>t-2).at(-1):null
  if(recent)$('order').textContent=names[recent.id]+' • '+recent.kind
+ if(phase===1)$('order').textContent+=' | '+currentShot.kind+' CAM'
  const h=frame[choice]
  $('telemetry').textContent=phase?names[choice]+'  /  '+h.state+'  /  '+Math.round(h.speed*3.6)+' km/h  /  '+Math.round(h.energy)+'% stamina':'G1 is the inside gate • Draw changes each race'
  ;(draw3||flat)(xs,lead,t,frame)
