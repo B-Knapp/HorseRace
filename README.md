@@ -1,4 +1,4 @@
-# HorseRace · ITRF v0.5
+# HorseRace · ITRF v0.5.1
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
