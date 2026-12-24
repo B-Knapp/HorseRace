@@ -41,7 +41,7 @@ function finish(){
  phase=2;$('replay').hidden=false;let won=pays(race.rank,choice,market),old=cash
  cash=settle(cash,bet,field[choice].odds[market],won);select(choice)
  $('go').disabled=false;$('go').textContent=cash?'Next race →':'Restart with 10,000'
- $('result').textContent=markets[market]+' • '+names[choice]+' • '+(won?'Won +':'Lost ')+(cash-old)+' credits　|　'+race.rank.map((h,i)=>(i+1)+'. '+h.name+' '+h.time.toFixed(2)+'s').join('　 ')
+ $('result').textContent=markets[market]+' • '+names[choice]+' • '+(won?'Won +':'Lost ')+(cash-old)+' credits　|　'+race.rank.map((h,i)=>(i+1)+'. '+h.name+' '+h.time.toFixed(2)+'s').join('　 ')+(race.retired.length?' | DNF: '+race.retired.map(h=>h.name).join(', '):'')
 }
 $('replay').onclick=()=>{
  if(phase!==2)return
@@ -53,7 +53,7 @@ function tick(now){
   // A queued animation frame may predate the click that started playback.
   const elapsed=Math.max(0,now-start)
   const winnerTime=race.rank[0].time
-  const end=phase===3?winnerTime:race.rank[race.rank.length-1].time
+  const end=phase===3?winnerTime:race.endTime
   if(phase===1){
    t=Math.min(end,elapsed*.0015)
    if(t>=end)finish()
@@ -71,8 +71,10 @@ function tick(now){
  let xs=frame.map(h=>h.x),lead=Math.max(...xs),leader=xs.indexOf(lead)
  if(phase===1&&lastLeader!==leader&&lead>70&&lead<420&&t>cutUntil+2)cutUntil=t+1.9
  lastLeader=leader
- $('tag').textContent=phase===3?'REPLAY • ¼ SPEED':phase===2?'OFFICIAL • '+race.rank[0].name+' +'+(race.rank[1].time-race.rank[0].time).toFixed(3)+' s':phase===1&&t>=race.rank[0].time?'WINNER • '+race.rank[0].name+' • '+race.rank.filter(h=>h.time<=t).length+'/'+race.rank.length+' finished':phase?'LIVE • '+Math.max(0,Math.ceil(600-lead))+' m left':'BELLWEATHER PARK • 600 M'
+ $('tag').textContent=phase===3?'REPLAY • ¼ SPEED':phase===2?'OFFICIAL • '+race.rank[0].name+' +'+(race.rank[1].time-race.rank[0].time).toFixed(3)+' s':phase===1&&t>=race.rank[0].time?'WINNER • '+race.rank[0].name+' • '+race.rank.filter(h=>h.time<=t).length+'/'+field.length+' finished • '+race.events.filter(e=>e.kind==='Retired'&&e.time<=t).length+' DNF':phase?'LIVE • '+Math.max(0,Math.ceil(600-lead))+' m left':'BELLWEATHER PARK • 600 M'
  $('order').textContent=phase===1&&t>=race.rank[0].time?'Waiting for remaining runners':phase?'Leader • '+names[leader]:'Pick a winner below'
+ const recent=phase===1?race.events.filter(e=>e.time<=t&&e.time>t-2).at(-1):null
+ if(recent)$('order').textContent=names[recent.id]+' • '+recent.kind
  const h=frame[choice]
  $('telemetry').textContent=phase?names[choice]+'  /  '+h.state+'  /  '+Math.round(h.speed*3.6)+' km/h  /  '+Math.round(h.energy)+'% stamina':'G1 is the inside gate • Draw changes each race'
  ;(draw3||flat)(xs,lead,t,frame)
