@@ -1,0 +1,164 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>ITRF • Bellweather Park</title>
+<style>
+*{box-sizing:border-box}body{background:#081d21;color:#f3f3df;margin:0 auto;max-width:1220px;padding:2vw;font:15px Arial}header,footer,section{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}strong{font:italic 900 30px Arial;letter-spacing:-2px;color:#dcff68}small,b{letter-spacing:1.5px;font-size:11px}small{color:#abcbc6}main{position:relative;margin:16px 0}canvas{width:100%;height:clamp(260px,33vw,445px);display:block;border-radius:12px}#tag,#order{position:absolute;background:#05191deb;padding:10px 16px;border-radius:6px;left:12px;top:12px;font-weight:bold}#order{top:auto;bottom:12px;max-width:94%}article{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}button,input{font:inherit;background:#163438;color:inherit;border:1px solid #305053;border-radius:7px;padding:10px;cursor:pointer}article button{display:flex;align-items:center;gap:12px;text-align:left}button:hover,.pick{border-color:#dcff68;background:#254744}i{padding:6px 10px;border-radius:4px;font-weight:bold;color:white;text-shadow:0 1px 3px black}em{margin-left:auto;font:bold 17px monospace;color:#dcff68}#go{background:#dcff68;color:#092125;font-weight:bold;padding:14px 28px}input{width:92px}footer{padding:14px 0}#result{line-height:1.7;color:#dcff68}button:disabled{cursor:default} @media(max-width:740px){article{grid-template-columns:1fr}header small{display:none}}
+</style>
+<header><div><strong>ITRF ///</strong>　<small>INTERNATIONAL THOROUGHBRED RACING FEDERATION</small></div><div id=bank></div></header>
+<main><canvas id=view></canvas><div id=tag></div><div id=order></div></main>
+<section><b id=heading></b><small id=mode>WIN MARKET • DECIMAL ODDS</small></section>
+<article id=card></article>
+<footer><label>Stake　<input id=stake type=number min=1 value=100></label><span id=ticket></span><button id=go></button></footer><div id=result></div>
+<script>
+const $=id=>document.getElementById(id),names=['Sir Reginald','Long Geoffrey','Damp Biscuit','Colin','Minor Inconvenience','Office Hours','Velvet Hammer','The Incident'],colors=['#dc3349','#206bea','#edac0c','#1da276','#984cdc','#e65e20','#178ba3','#be478b']
+function simulate(field,random=Math.random){
+ let runners=field.map(h=>({...h,x:0,v:0,form:random()*1.6-.8,burst:60+random()*430,delay:random()*.5})),frames=[]
+ for(let k=0;k<1200;k++){
+ let t=k/20
+ for(let h of runners){
+ if(t<h.delay)continue
+ if(k%20===0)h.noise=random()*1.8-.9
+ let target=16+h.form+h.rating+(h.x<250?h.style:-h.style*.8)+(h.x>h.burst&&h.x<h.burst+72?2:0)+(h.noise||0)
+ h.v+=Math.min(.26,(target-h.v)*.09)
+ h.x+=h.v/20
+ if(!h.time&&h.x>=600)h.time=t+.05-(h.x-600)/h.v
+ }
+ frames.push(runners.map(h=>h.x))
+ if(runners.every(h=>h.time))break
+ }
+ return {frames,rank:runners.sort((a,b)=>a.time-b.time)}
+}
+function settle(cash,bet,odds,won){return cash-bet+(won?Math.round(bet*odds):0)}
+let cash=10000,num=0,field,choice,phase,start,race,bet,draw3
+const view=$('view'),ctx=view.getContext('2d')
+function openRace(){
+ num++;phase=0;choice=0;field=names.map((name,id)=>({name,id,rating:Math.random()*.75,style:Math.random()*2-1,wins:1}))
+ for(let i=0;i<300;i++)field[simulate(field).rank[0].id].wins++
+ field.forEach(h=>h.odds=+(308/h.wins).toFixed(2))
+ $('heading').textContent='RACE '+num+'　/　BELLWEATHER PARK　 •　600 M TURF'
+ $('result').textContent='';$('stake').disabled=false;$('go').disabled=false;$('go').textContent='Bet & race →'
+ $('stake').value=Math.min(cash,100);select(0)
+}
+function select(id){
+ choice=id;$('card').innerHTML=field.map(h=>'<button '+(phase?'disabled':'')+' class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+' <small>'+(h.style>.35?'EARLY PACE':h.style<-.35?'CLOSER':'STEADY')+'</small><em>'+h.odds.toFixed(2)+'</em></button>').join('')
+ $('bank').textContent=cash.toLocaleString()+' credits'
+ $('ticket').textContent=names[id]+' • Return '+Math.round(+$('stake').value*field[id].odds)+' cr'
+}
+$('stake').oninput=()=>select(choice)
+$('go').onclick=()=>{
+ if(phase===2){if(!cash)cash=10000;return openRace()}
+ if(phase)return
+ bet=+$('stake').value
+ if(!Number.isInteger(bet)||bet<1||bet>cash){$('result').textContent='Enter a whole number from 1 to '+cash;return}
+ $('result').textContent='';phase=1;$('stake').disabled=$('go').disabled=true;$('go').textContent='Racing…'
+ race=simulate(field);start=performance.now();select(choice);$('bank').textContent=(cash-bet).toLocaleString()+' credits'
+}
+function finish(){
+ phase=2;let won=race.rank[0].id===choice,old=cash
+ cash=settle(cash,bet,field[choice].odds,won);select(choice)
+ $('go').disabled=false;$('go').textContent=cash?'Next race →':'Restart with 10,000'
+ $('result').textContent=(won?'Won +':'Lost ')+(cash-old)+' credits　|　'+race.rank.map((h,i)=>(i+1)+'. '+h.name+' '+h.time.toFixed(2)+'s').join('　 ')
+}
+function flat(xs,lead,t){
+ let c=ctx,w=view.width=view.clientWidth*1.5,H=view.height=view.clientHeight*1.5
+ c.fillStyle='#77a750';c.fillRect(0,0,w,H)
+ let scale=w/Math.max(45,lead-Math.min(...xs)+14)
+ for(let i=0;i<8;i++){
+ let y=H*(.12+i*.11),x=w*.78+(xs[i]-lead)*scale
+ c.fillStyle='#ffffff22';c.fillRect(0,y+H*.05,w,2)
+ c.save();c.translate(x,y);c.scale(H/520,H/520)
+ c.fillStyle='#45291e';c.beginPath();c.ellipse(0,0,26,10,0,0,7);c.fill();c.fillRect(16,-22,13,25);c.fillRect(21,-22,17,9)
+ for(let j=0;j<4;j++){c.save();c.translate(j<2?-18:17,4);c.rotate(.7*Math.sin(t*12+j*2));c.fillRect(-2,0,4,20);c.restore()}
+ c.fillStyle=colors[i];c.fillRect(-10,-24,21,24);c.fillStyle='white';c.font='bold 17px Arial';c.fillText(i+1,-5,-6);c.restore()
+ }
+ c.fillStyle='white';c.fillRect(w*.78+(600-lead)*scale,0,4,H)
+}
+function tick(now){
+ let f=phase?Math.min((now-start)*.04,race.frames.length-1):0
+ if(phase===1&&f===race.frames.length-1)finish()
+ let xs=phase?race.frames[Math.floor(f)].map((x,i)=>x+((race.frames[Math.ceil(f)][i]-x)*(f%1))):field.map(()=>0)
+ let lead=Math.max(...xs),leader=xs.indexOf(lead)
+ $('tag').textContent=phase===2?'OFFICIAL • '+race.rank[0].name:phase?'● LIVE　'+Math.max(0,Math.ceil(600-lead))+' m to go':'BELLWEATHER PARK　 /　 PARADE'
+ $('order').textContent=phase===2?'Podium　'+race.rank.slice(0,3).map(h=>h.name).join('  /  '):phase?'Leader　'+names[leader]:'Pick a winner below'
+ ;(draw3||flat)(xs,lead,phase?f/20:0)
+ requestAnimationFrame(tick)
+}
+openRace();requestAnimationFrame(tick)
+</script>
+<script>
+function init3(){
+ const T=THREE,s=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,250),r=new T.WebGLRenderer({antialias:true})
+ r.setPixelRatio(Math.min(devicePixelRatio,2));s.background=new T.Color(0x9ed6ee);s.fog=new T.Fog(0xcce5e3,45,160)
+ s.add(new T.HemisphereLight(0xfff7e0,0x899570,1.8))
+ let sun=new T.DirectionalLight(0xffefce,2);sun.position.set(6,9,4);s.add(sun)
+ const cube=new T.BoxGeometry(),oval=new T.SphereGeometry(.5,10,7),mats={}
+ function part(g,color,x,y,z,a,b,d,rot=0,round=false){
+ let o=new T.Mesh(round?oval:cube,mats[color]??=new T.MeshStandardMaterial({color,flatShading:true}))
+ o.position.set(x,y,z);o.scale.set(a,b,d);o.rotation.z=rot;g.add(o);return o
+ }
+ part(s,0x649841,320,-.15,0,850,.3,200)
+ for(let i=-4;i<72;i++)part(s,i%2?0x84b653:0x90be59,i*10,.005,0,10,.01,14)
+ for(let z of [-7,7]){
+ for(let y of [.55,1])part(s,0xfff9e9,320,y,z,800,.08,.09)
+ for(let i=-10;i<140;i++)part(s,0xfff9e9,i*5,.55,z,.11,1.1,.11)
+ part(s,0xd63139,600,2,z,.28,4,.28)
+ }
+ part(s,0xffffff,600,.023,0,.16,.02,14)
+ for(let i=-5;i<72;i++){
+ let x=i*10
+ part(s,0x254350,x,2,-20,10,4,8)
+ part(s,0xe9e5cf,x,6,-20,10,.25,10,-.015)
+ part(s,0xe9e5cf,x,4,-18,.24,4,.24)
+ part(s,colors[(i+8)%8],x,1,-12,9.6,1.6,.2)
+ for(let j=0;j<4;j++)part(s,colors[(i+j+8)%8],x+j*2-3,4.3,-16,1.7,.55,.8)
+ }
+ let horses=field.map(({id})=>{
+ let g=new T.Group(),body=new T.Group();s.add(g);g.add(body)
+ let coat=[0x823e20,0x382727,0xb66435,0xded4bd,0x512d23,0x252127,0x904829,0x603520][id],dark=0x211a20,col=colors[id]
+ function p(...args){return part(body,...args)}
+ p(coat,0,1.22,0,1.95,.84,.74,0,true)
+ p(coat,.72,1.62,0,.55,1.22,.49,-.5,true)
+ p(dark,.53,1.8,0,.16,.93,.46,-.53)
+ p(coat,1.17,2,0,.86,.43,.43,-.49,true)
+ p(dark,1.49,1.84,0,.24,.28,.34,-.49,true)
+ p(dark,-1.09,1,0,.22,1,.23,-.54,true)
+ for(let z of [-.16,.16]){
+ p(coat,.97,2.25,z,.1,.26,.09,-.18)
+ p(dark,1.16,2.08,z*1.3,.08,.08,.05,0,true)
+ p(col,-.12,1.36,z*2.2,.77,.49,.06)
+ p(0xffffff,.04,1.51,z*2.6,.17,.65,.14,-.68)
+ p(dark,.09,1.22,z*2.6,.14,.44,.15,.79)
+ p(col,.56,1.89,z*1.15,.64,.13,.13,-.66)
+ }
+ p(col,.15,1.94,0,.84,.43,.46,.72,true)
+ p(0xdd9e73,.57,2.22,0,.35,.38,.34,0,true)
+ p(col,.56,2.36,0,.45,.26,.42,0,true)
+ p(dark,.73,2.33,0,.34,.045,.35)
+ let legs=[]
+ for(let j=0;j<4;j++){
+ let l=new T.Group();body.add(l);l.position.set(j<2?-.63:.63,1.2,j%2?.22:-.22)
+ part(l,coat,0,-.29,0,.29,.8,.24,0,true)
+ let shin=new T.Group();l.add(shin);shin.position.y=-.59
+ part(shin,coat,0,-.25,0,.125,.54,.14)
+ part(shin,dark,.025,-.53,0,.2,.13,.17);legs.push([l,shin])
+ }
+ part(g,0x476e32,0,.026,0,2.6,.024,.94,0,true)
+ g.position.z=(id-3.5)*1.6
+ return {g,body,legs}
+ })
+ let canvas=r.domElement;view.replaceWith(canvas)
+ draw3=(xs,lead,t)=>{
+ let w=canvas.clientWidth,h=canvas.clientHeight
+ if(canvas.width!==Math.floor(w*r.getPixelRatio())||canvas.height!==Math.floor(h*r.getPixelRatio()))r.setSize(w,h,false)
+ cam.aspect=w/h;cam.updateProjectionMatrix()
+ horses.forEach(({g,body,legs},i)=>{
+ g.position.x=xs[i];let a=t*13+i
+ body.position.y=t?.085*(1+Math.sin(a*2)):0
+ legs.forEach(([l,k],j)=>{let b=a+(j<2?0:3)+j%2*.85;l.rotation.z=t?.72*Math.sin(b):0;k.rotation.z=t?-.8*Math.max(0,Math.cos(b)):0})
+ })
+ let span=Math.min(23,lead-Math.min(...xs)),focus=lead-span*.36
+ let dist=Math.max(15,(span+19)/(cam.aspect*.65))
+ cam.position.set(focus+dist*(t?.23:.55),dist*.52,dist*.88);cam.lookAt(focus,1,0);r.render(s,cam)
+ }
+}
+let lib=document.createElement('script');lib.src='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js'
+lib.onload=init3;document.head.append(lib)
+</script>
