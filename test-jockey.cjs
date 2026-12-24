@@ -60,6 +60,15 @@ for(const p of [0,.1,.2,.32,.4,.53,.67,.74,.83,.93,1]){
 assert(jockeyMountProfile(.74,1,1.55).target(-1).ankle[1]>.20)
 assert(jockeyMountProfile(.83,1,1.55).target(-1).ankle[2]<0)
 assert.deepEqual(jockeyMountProfile(1,1,1.55).root,[0,0,0])
+const wideMotion={...runnerMotion({state:'Cruising',speed:16,energy:70,cycle:1},0,1),mountWidth:.52}
+const wideFoot=jockeyTargets(wideMotion,1,{x:1.1,y:-.5,z:0})
+assert.equal(wideFoot.ankle[2],.52)
+assert(wideFoot.kneePole[2]>.50)
+assert.deepEqual(jockeyTargets({...wideMotion,free:1},1,{x:1.1,y:-.5,z:0}).ankle,jockeyTargets({...wideMotion,mountWidth:.365,free:1},1,{x:1.1,y:-.5,z:0}).ankle)
+assert(Math.abs(jockeyMountProfile(.32,1,1.55,.52).target(1).ankle[2]-.52)<1e-7)
+assert(Math.abs(jockeyMountProfile(.32,-1,1.55,.52).target(-1).ankle[2]+.52)<1e-7)
+console.log('Wide-body mounted stance, mirrored remount and unchanged detached gait passed')
+
 assert.deepEqual(riderIncidentProfile('Falling off',1,1),{...riderIncidentProfile('On ground',0,1),riderAnim:1})
 assert.equal(riderIncidentProfile('Getting up',1,1).riderHeight,.78)
 console.log('Authored incident endpoints, mirrored mounts, planted stirrup and lifted leg checks passed')

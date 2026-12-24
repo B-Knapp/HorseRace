@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id),names=['Sir Reginald','Long Geoffrey','Damp Biscuit','Colin','Minor Inconvenience','Office Hours','Velvet Hammer','The Incident'],colors=['#dc3349','#206bea','#edac0c','#1da276','#984cdc','#e65e20','#178ba3','#be478b']
 const styles=['Front runner','Stalker','Closer','Rail hugger','Bully','Nervous','Opportunist','Wildcard']
-const exoticNames={cow:'The Incident (Cow)',camel:'Humphrey (Camel)',donkey:'Sir Brayington (Donkey)',reindeer:'Dasher? (Reindeer)',stag:'Antler Management (Stag)'}
+const exoticNames={cow:'The Incident (Cow)',camel:'Humphrey (Camel)',donkey:'Sir Brayington (Donkey)',reindeer:'Dasher? (Reindeer)',stag:'Antler Management (Stag)',rhino:'Point of Order (Rhino)'}
 // Keep eight lanes and all existing ratings. Species is a visual roster assignment,
 // chosen once before pricing and never changed during a race or its replay.
 function chooseRoster(random=Math.random,available=[
@@ -8,7 +8,8 @@ function chooseRoster(random=Math.random,available=[
  ...(typeof camelAssetPath==='string'?['camel']:[]),
  ...(typeof donkeyAssetPath==='string'?['donkey']:[]),
  ...(typeof reindeerAssetPath==='string'?['reindeer']:[]),
- ...(typeof stagAssetPath==='string'?['stag']:[])
+ ...(typeof stagAssetPath==='string'?['stag']:[]),
+ ...(typeof rhinoAssetPath==='string'?['rhino']:[])
 ],preferred=typeof location!=='undefined'?new URLSearchParams(location.search).get('animal'):null){
  const roster=names.map(name=>({name,species:'horse'}))
  if(available.length===1){const species=available[0];roster[7]={name:exoticNames[species],species}}

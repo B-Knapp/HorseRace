@@ -38,13 +38,13 @@ function jockeyGroundContact(state,p){
 }
 // Mounting is authored in saddle space, with the planted foot and hands held against the actual saddle.
 // The second leg moves behind the saddle, up over the horse, then down to the opposite stirrup.
-function jockeyMountProfile(p,side,height){
+function jockeyMountProfile(p,side,height,width=.365){
  const g=-height,H=g+.08
  const root=riderKeys([[0,-.38,g+.78,.89,.48,0,.09],[.16,-.23,g+.70,.81,.80,-.07,.34],[.32,-.18,g+.78,.73,.78,-.14,.52],[.53,-.17,-.15,.62,.49,-.28,.79],[.67,-.20,.18,.35,.20,-.24,.95],[.81,-.14,.22,.14,.03,-.10,.79],[.93,-.02,.045,.015,0,0,.32],[1,0,0,0,0,0,.09]],p)
  const nearFoot=riderKeys([[0,-.14,H,.90],[.14,-.12,H,.90],[.32,.09,-.40,.365],[.93,.09,-.40,.365],[1,.09,-.40,.365]],p)
  const farFoot=riderKeys([[0,-.34,H,1.01],[.32,-.34,H,1.01],[.49,-.37,-.46,.96],[.62,-.58,.04,.66],[.74,-.57,.26,.22],[.83,-.47,.24,-.25],[.93,.09,-.40,-.365],[1,.09,-.40,-.365]],p)
  const farKnee=riderKeys([[0,.42,g+.40,1.04],[.32,.37,g+.49,.88],[.54,-.14,.31,.84],[.71,-.40,.48,.22],[.84,-.10,.34,-.55],[1,.43,.11,-.36]],p)
- const reflect=v=>[v[0],v[1],v[2]*side]
+ const reflect=v=>[v[0],v[1],v[2]*side*(width/.365)]
  return {root:reflect(root.slice(0,3)),yaw:root[3]*side,roll:root[4]*side,lean:root[5],weight:motionEase(0,.20,p)*(1-motionEase(.84,1,p)),
   target:s=>s===side?
    {ankle:reflect(nearFoot),wrist:reflect([-.12,.105,.24]),kneePole:reflect([.44,.03,.60]),elbowPole:reflect([-.34,-.09,.70]),roll:.08,rein:false,stirrup:false}:

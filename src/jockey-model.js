@@ -24,14 +24,15 @@ function jockeyTargets(m,side,mouth){
  const step=jockeyGroundStep(m.freeCycle||0,run,side)
  const mix=(a,b)=>a.map((v,i)=>motionMix(v,b[i],f))
  const released=hang>.35&&side===(m.hangSide||1)
- const footMounted=[.09-.10*(m.pull||0),-.40+.035*m.run,.365*side]
+ const stance=m.mountWidth||.365
+ const footMounted=[.09-.10*(m.pull||0),-.40+.035*m.run+(stance-.365)*.48,stance*side]
  if(released){footMounted[0]-=.13*hang;footMounted[1]+=.20*hang;footMounted[2]+=.20*side*hang}
  const footGround=[step.x*run+.16*ground,-.692+step.lift*run+.33*ground,.123*side+.10*ground*side]
  const handMounted=[Math.min(.63,Math.max(.30,m.grip+.10*(mouth.x-.85))),m.handY+.08*(mouth.y-.2),.164*side+.022*m.sway]
  if(released){handMounted[0]-=.17*hang;handMounted[1]+=.25*hang;handMounted[2]+=.30*side*hang}
  const handGround=[-.36*step.x*run+.21*ground,.12+.04*run-.34*ground,.23*side+.09*ground*side]
  return {ankle:mix(footMounted,footGround),wrist:mix(handMounted,handGround),
-  kneePole:[.45,.11,.36*side],elbowPole:[-.19,-.12,.35*side],roll:motionMix(.08,step.roll*run+.24*ground,f),
+  kneePole:[.45,.11,(.36+(stance-.365)*1.5)*side],elbowPole:[-.19,-.12,.35*side],roll:motionMix(.08,step.roll*run+.24*ground,f),
   rein:f<.35&&!released,stirrup:f<.25&&!released}
 }
 function createRiggedJockey(T,part,id,asset){
@@ -77,7 +78,7 @@ function createRiggedJockey(T,part,id,asset){
   const mesh=part(rider,color,0,0,0,r,1,r,0,true)
   return {draw(a,b,visible){mesh.visible=visible;if(!visible)return;const d=b.clone().sub(a);mesh.position.lerpVectors(a,b,.5);mesh.scale.y=Math.max(.001,d.length());mesh.quaternion.setFromUnitVectors(up,d.normalize())}}
  }
- const accessories=['L','R'].map(()=>({rein:link(0x4a3024,.019),stirrup:link(0xb4a28c,.028),strap:link(0x4f382c,.035)}))
+ const accessories=['L','R'].map(()=>({rein:link(0x4a3024,.019),reinEnd:link(0x4a3024,.019),stirrup:link(0xb4a28c,.028),strap:link(0x4f382c,.035)}))
  function pose(m,mouth){
   const f=clamp(m.free||0,0,1),run=m.freeRun||0,ground=m.freeGround||0
   const hip=V(m.hipX,.145+.038*m.run+.64*m.bounce,m.sway*.5)
@@ -103,10 +104,15 @@ function createRiggedJockey(T,part,id,asset){
    const ref=V(.035,-.087,0).normalize()
    rotate('Hand_'+s,Q().setFromUnitVectors(ref,direction))
    const grip=wrist.clone().addScaledVector(direction,.038),bit=V(mouth.x,mouth.y,mouth.z+side*.115)
-   accessories[i].rein.draw(grip,bit,target.rein)
+   const wide=(m.mountWidth||.365)>.40
+   const guide=grip.clone().lerp(bit,.48)
+   // Route rhino reins along the outside of the high shoulder instead of straight through it.
+   if(wide){guide.z=side*(m.mountWidth+.035);guide.y=Math.max(guide.y,-.06)}
+   accessories[i].rein.draw(grip,wide?guide:bit,target.rein)
+   accessories[i].reinEnd.draw(guide,bit,target.rein&&wide)
    const stirrup=ankle.clone().add(V(.075,-.055,0))
    accessories[i].stirrup.draw(stirrup.clone().add(V(0,0,-.057)),stirrup.clone().add(V(0,0,.057)),target.stirrup)
-   accessories[i].strap.draw(V(.025,-.015,.35*side),stirrup,target.stirrup)
+   accessories[i].strap.draw(V(.025,-.015,(.35+((m.mountWidth||.365)-.365)*.8)*side),stirrup,target.stirrup)
   }
   rider.updateMatrixWorld(true)
  }

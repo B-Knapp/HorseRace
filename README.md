@@ -115,3 +115,9 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 - Added Antler Management (Stag) to the rotating exotic roster slots. Use `?animal=stag` to guarantee a stag appears, with unchanged races, odds and hot-seat sessions.
 - The user-supplied static red-deer-stag mesh is reduced to 26,400 triangles and 1K PBR textures with a fitted equine-style 32-bone skeleton. Idle, Walk and Gallop clips adapted from Quaternius CC0 horse; rigid head-attached antlers and separate limb/tail deformation, ground correction, mouth attachment and antler-aware rearward saddle and upright jockey pose. Initial rig uses retargeted gaits rather than captured stag motion. The original asset source/license was not supplied; only the converted game asset is included.
 - Run `node test-roster.cjs` for mesh and 200 mixed-field simulation checks.
+
+## 0.9.5 - Rhino
+
+- Point of Order (Rhino) joins the rotating exotics; `?animal=rhino` guarantees inclusion. Race ratings, odds, and hot-seat behavior unchanged.
+- The user-supplied static rhino had 689,376 triangles, reduced in Blender to 27,574 with 1K PBR textures. Custom 32-joint skeleton, head/mouth attachment, independently skinned legs and retargeted Quaternius CC0 Idle, Walk and Gallop with reduced bounce and flex to suit a heavier build. Wider saddle, badge, rider leg stance and remount clearance adjusted to the rhino; visual-only fit, not a new collision model. Source/license for the original mesh was not supplied; only the converted runtime asset is included.
+- Run `node test-roster.cjs` for validation and 240 mixed-field simulations.
