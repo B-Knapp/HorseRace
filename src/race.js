@@ -1,0 +1,112 @@
+const R=150/Math.PI
+function track(m,lane=0){
+ const d=((m-20)%600+600)%600,r=R+lane
+ if(d<150){let a=d/R;return [75+r*Math.sin(a),r*Math.cos(a),a]}
+ if(d<300)return [225-d,-r,Math.PI]
+ if(d<450){let a=(d-150)/R;return [-75+r*Math.sin(a),r*Math.cos(a),a]}
+ return [d-525,r,0]
+}
+const Hz=15, dt=1/Hz
+const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
+function curve(x){return (x>=20&&x<170)||(x>=320&&x<470)}
+function initial(field){
+ return field.map(h=>({name:h.name,id:h.id,gate:h.gate,stride:h.stride,rating:h.rating,corner:h.corner,form:0,delay:0,kick:0,stumble:0,recover:0,noise:0,speed:0,x:0,y:(h.gate-3.5)*1.6,v:0,energy:100,
+  aim:(h.gate-3.5)*1.6,cycle:0,state:'Ready',time:0,travel:0}))
+}
+// Evaluate a corridor on either side before committing to a pass.
+function steer(h,pack,random){
+ let best=-Infinity
+ const step=h.id===5?1.8:1.38
+ for(const change of [0,-step,step]){
+  const y=clamp(h.y+change,-5.85,5.85)
+  let room=15,occupied=false,pressure=0
+  for(const o of pack){
+   if(o===h)continue
+   const gap=o.x-h.x
+   if(Math.abs(y-o.y)<1.18){
+    if(Math.abs(gap)<4.2)occupied=true
+    if(gap>0)room=Math.min(room,gap)
+   }
+   if(Math.abs(gap)<6&&Math.abs(y-o.y)<2.1)pressure++
+  }
+  if(change&&occupied)continue
+  const inward=(h.y-y)*(h.id===3?1.7:curve(h.x+12)?.85:.22)
+  let score=inward-Math.abs(change)*.15
+  if(room<11)score-=(11-room)*(h.id===6?1.7:.65)
+  if(h.id===5)score-=pressure*2
+  if(h.id===1&&room>5&&room<11)score+=4
+  if(h.id===4&&change===0&&room>8)score+=.8
+  if(h.id===7)score+=random()*3
+  if(score>best){h.aim=y;best=score}
+ }
+}
+function simulate(field,random=Math.random,record=true){
+ const runners=initial(field),pack=runners.slice(),frames=[]
+ const save=()=>frames.push(runners.map(({x,y,v,speed,cycle,energy,state})=>({x,y,v,speed,cycle,energy,state})))
+ if(record)save()
+ for(const h of runners){
+  h.form=random()*1.65-.825
+  h.delay=random()*.47
+  h.kick=430+random()*95
+  h.stumble=random()<.08?70+random()*400:Infinity
+  h.recover=0
+ }
+ for(let k=0;k<Hz*90;k++){
+  const t=k*dt
+  pack.sort((a,b)=>b.x-a.x)
+  const lead=pack[0].x
+  for(const h of pack){
+   if(k%Hz===0)h.noise=random()*1.2-.6
+   if(t<h.delay)continue
+   if(h.x>6&&(k+h.id)%9===0)steer(h,pack,random)
+   const pace=h.id===0?(h.x<270?1.1:-.7):
+    h.id===2?(h.x<350?-.85:1.45):
+    h.id===1?clamp((lead-h.x-5)*.18,-.55,.7):0
+   const sprint=h.x>h.kick&&h.energy>6
+   const bend=curve(h.x)
+   let target=16+h.form+h.rating+h.noise+pace+(sprint?2.1:0)
+    -(bend?1.15*(1-h.corner):0)-Math.max(0,27-h.energy)*.15
+   let draft=false,blocked=false
+   let y=h.y+clamp(h.aim-h.y,-dt*1.65,dt*1.65)
+   for(const o of pack){
+    if(o===h)continue
+    const gap=o.x-h.x
+    if(Math.abs(gap)<4.6&&Math.abs(o.y-y)<1.15){
+     if(h.id===4&&k%12===0&&random()<.08)o.recover=t+.38
+     y=h.y
+    }
+    if(Math.abs(o.y-y)<1.12&&gap>0){
+     if(gap<10)draft=true
+     if(gap<5.6&&target>o.v){blocked=true;target=Math.min(target,o.v+Math.max(0,gap-4))}
+    }
+   }
+   if(h.x>=h.stumble){h.recover=t+.72;h.stumble=Infinity}
+   if(t<h.recover)target*=.52
+   const acceleration=clamp((target-h.v)*1.9,-7,5.2)
+   h.v=Math.max(0,h.v+acceleration*dt)
+   const dy=y-h.y
+   // Arcade banking assist offsets most of the extra distance on outer lines.
+   const factor=bend?1+y/R:1
+   const assist=bend?1+.78*y/R:1
+   let dx=Math.sqrt(Math.max(0,(h.v*dt*assist)**2-dy**2))/factor
+   // Front runners move first. Reserve one body length for each follower.
+   for(const o of pack){
+    if(o===h)break
+    if(Math.abs(o.y-y)<1.12)dx=Math.min(dx,Math.max(0,o.x-h.x-3.65))
+   }
+   const moved=Math.hypot(dx*factor,dy)
+   h.speed=moved*Hz
+   h.v=moved*Hz/assist
+   h.x+=dx;h.y=y;h.travel+=moved
+   h.cycle+=moved*2*Math.PI/h.stride
+   const cost=2.15*(h.v/16)**3*(draft?.72:1)+(sprint?.95:0)
+   h.energy=clamp(h.energy+dt*(h.v<13?1.8:-cost),0,100)
+   h.state=t<h.recover?'Stumbling':blocked?'Boxed in':dy>.001?'Moving out':dy<-.001?'Moving in':sprint?'Sprinting':draft?'Drafting':'Cruising'
+   if(!h.time&&h.x>=600)h.time=t+dt*(1-(h.x-600)/dx)
+  }
+  if(record)save()
+  if(pack.every(h=>h.time))break
+ }
+ if(pack.some(h=>!h.time))throw Error('Race timed out')
+ return {rank:pack.sort((a,b)=>a.time-b.time),frames}
+}
