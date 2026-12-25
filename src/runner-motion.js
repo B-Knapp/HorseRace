@@ -58,7 +58,7 @@ function runnerMotion(h,id,time){
   handY:.19+.13*m.pull+.1*m.brace-.06*m.drive+.024*Math.sin(phase+.4)*run+.09*rear,
   headYaw:.14*m.side+.12*idle*Math.sin(independent*.65)+.07*m.brace*Math.sin(independent*2),
   headPitch:-.065*run*Math.sin(phase-.25)+.055*m.pull-.05*m.drive,
-  focus:m.finish,panic:m.panic,pull:m.pull
+  focus:m.finish,panic:m.panic,pull:m.pull,celebrate:motionClamp(h.celebrate||0)
  }
 }
 const motionPreviews=[

@@ -1,6 +1,6 @@
 // Focused, deterministic broadcast tests: the editorial layer must not disclose a result early.
 const fs=require('node:fs'),assert=require('node:assert/strict'),read=n=>fs.readFileSync('src/'+n+'.js','utf8')
-eval(['field','race','jockey','standings','camera','broadcast'].map(read).join('\n')+`
+eval(['field','race','jockey','standings','camera','broadcast','runner-motion','presentation','photo-finish','jockey-model','venue'].map(read).join('\n')+`
 const field=createField(()=>.4),frame=initial(field)
 assert.equal(raceClock(69.81),'1:09.8');assert.equal(raceClock(-1),'0:00.0')
 assert.equal(firstCrossing([[{x:0}],[{x:10}],[{x:20}]],15),1.5/Hz)
@@ -22,5 +22,28 @@ x=broadcastInfo({...input,phase:3,t:72.2,clip});assert.equal(x.rows.length,2);as
 x=broadcastInfo({...input,phase:2,t:80,remaining:0});assert.equal(x.status,'RESULT');assert.equal(x.rows.length,3);assert.equal(x.rows[1].value,'+0.105 s')
 const incident=incidentReplayClip(race);assert.equal(incident.kind,'Incident');assert.equal(incident.id,3);assert(incident.from<22&&incident.to>22)
 x=broadcastInfo({...input,phase:3,t:incident.from,clip:incident});assert(!x.detail.includes('Falling'))
+// Every runner is featured in gate order; the physical walk camera remains continuous.
+const ordered=field.slice().sort((a,b)=>a.gate-b.gate)
+for(let i=0;i<8;i++){
+ const p=paradeAt(field,(i+.5)*PARADE_SLOT_MS)
+ assert.equal(p.id,ordered[i].id);assert(p.positions.every(h=>h.speed>0&&Number.isFinite(h.x+h.z+h.cycle)))
+ const before=paradeAt(field,(i+1)*PARADE_SLOT_MS-1),after=paradeAt(field,(i+1)*PARADE_SLOT_MS)
+ assert(Math.abs(before.x-after.x)<.1)
+ x=broadcastInfo({...input,parade:p,remaining:PARADE_MS});assert.equal(x.status,'PARADE');assert(x.headline.includes(field[p.id].name))
+}
+const spec=photoWindow(race);assert(spec.from<72&&spec.to>72.105);assert.equal(spec.marks.length,2);assert(spec.width>=148&&spec.width<=300)
+assert(photoSampleTime(spec,0)>spec.from&&photoSampleTime(spec,spec.width-1)<spec.to)
+const pixels=Uint8Array.from([20,40,60,255,40,60,80,255,100,120,140,255,120,140,160,255]),image=new Uint8ClampedArray(8)
+copySlitColumn(image,pixels,0,1,2);assert.deepEqual(Array.from(image),[110,130,150,255,30,50,70,255])
+assert.equal(photoWindow({...race,rank:[]}),null)
+const away=photoWindow({...race,rank:[race.rank[0],{id:1,time:75}]});assert.equal(away.marks.length,1)
+const winners={...race,frames:[frame]};const w=enclosureAt(winners,field,1.5);assert.equal(w.id,0);assert(w.celebrate>.8)
+const riderless={...winners,frames:[frame.map((h,i)=>i? h:{...h,riderBlend:1,riderState:'Left behind'})]};assert(!enclosureAt(riderless,field,1.5).mounted)
+const layout=crowdLayout();assert(layout.length>=70);assert(layout.every(p=>p.z>R+12||p.z<R-12))
+assert.deepEqual(layout,crowdLayout())
+const m={...runnerMotion(frame[0],0,0),celebrate:1}
+const up=jockeyTargets(m,1,{x:.8,y:.2,z:0}),down=jockeyTargets(m,-1,{x:.8,y:.2,z:0})
+assert(up.wrist[1]>.9&&!up.rein&&down.rein)
+console.log('All eight parade positions, camera tracking, winner celebration and riderless handling, crowd placement, and fixed-time photo slit sampling passed')
 console.log('Gate introductions, live clock, split time, no future-event spoilers, close finishes, replay margins and incident selection passed')
 `)

@@ -28,19 +28,23 @@ function incidentReplayClip(race){
  if(!event)return null
  return {kind:'Incident',id:event.id,eventTime:event.time,label:event.kind,from:Math.max(0,event.time-1.1),to:Math.min(race.endTime,event.time+2.25)}
 }
-function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,split}){
+function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,split,parade,enclosure=false}){
  const stats=raceStandings(field,frame,race?.rank||[],t),leader=stats.rows.find(h=>!h.out)
  const finishers=stats.rows.filter(h=>h.time!==undefined),winner=finishers[0]
  const distance=Math.max(0,Math.ceil(DISTANCE-Math.max(0,...frame.map(h=>h.x))))
  const base={race:'RACE '+(number||1),clock:raceClock(t),clockLabel:'RACE TIME',status:'LIVE',section:'',headline:'',detail:'',rows:[],variant:'',camera:''}
  if(phase===0){return {...base,status:'PRE-RACE',clockLabel:'DISTANCE',clock:DISTANCE+' m',section:'BELLWEATHER PARK',headline:'1200 m · Turf',detail:'8 runners · Win / Place / Show',variant:'pre'} }
+ if(phase===1&&parade){
+  const h=field[parade.id]
+  return {...base,status:'PARADE',clockLabel:'RUNNER',clock:String(parade.slot+1)+' / 8',section:'PARADE OF RUNNERS',headline:'#'+(h.id+1)+' '+h.name,detail:'Gate '+(h.gate+1)+' · '+h.style,rows:[{id:h.id,name:h.species==='horse'?'Horse':h.species[0].toUpperCase()+h.species.slice(1),caption:'Gate '+(h.gate+1),value:h.odds?'Win '+h.odds[0].toFixed(2):''}],variant:'intro',camera:'Parade ring'}
+ }
  if(phase===1&&remaining>0){
   const ordered=field.slice().sort((a,b)=>a.gate-b.gate),page=remaining>GATE_PRESENTATION_MS/2?0:1
   return {...base,status:'AT THE GATE',clockLabel:'RACE TIME',clock:'0:00.0',section:'STARTING GATE',headline:'Bellweather Park · Race '+number,detail:'1200 m · Turf',rows:ordered.slice(page*4,page*4+4).map(h=>({id:h.id,name:h.name,caption:'Gate '+(h.gate+1)})),variant:'intro'}
  }
  if(phase===2){
   const first=race.rank[0],second=race.rank[1]
-  return {...base,status:'RESULT',clockLabel:'WINNING TIME',clock:first?raceClock(first.time):'—',section:'OFFICIAL RESULT',headline:first?'Winner · '+first.name:'No finishers',detail:second?'Winning margin +'+(second.time-first.time).toFixed(3)+' s':stats.outs+' DNF',rows:finishers.slice(0,3).map((h,i)=>({id:h.id,name:h.name,caption:(i+1)+(i===0?'st':i===1?'nd':'rd'),value:i===0?raceClock(h.time):'+'+(h.time-first.time).toFixed(3)+' s'})),variant:'result',camera:'Trackside'}
+  return {...base,status:'RESULT',clockLabel:'WINNING TIME',clock:first?raceClock(first.time):'—',section:'OFFICIAL RESULT',headline:first?'Winner · '+first.name:'No finishers',detail:second?'Winning margin +'+(second.time-first.time).toFixed(3)+' s':stats.outs+' DNF',rows:finishers.slice(0,3).map((h,i)=>({id:h.id,name:h.name,caption:(i+1)+(i===0?'st':i===1?'nd':'rd'),value:i===0?raceClock(h.time):'+'+(h.time-first.time).toFixed(3)+' s'})),variant:'result',camera:enclosure?"Winner's enclosure":'Trackside'}
  }
  const replay=phase===3
  if(replay){

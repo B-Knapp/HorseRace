@@ -16,3 +16,29 @@ main{margin:16px 0 8px}
 .tv-runners{display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:1px;background:#62718862;min-width:0;flex:1.8;border-left:1px solid #8493a7}.tv-runner{display:flex;align-items:center;gap:6px;min-width:0;padding:6px 7px;background:#162437e9;font-size:12px;line-height:1.1}.tv-position{font-size:10px;color:#e9ddb2;white-space:nowrap;min-width:10px;text-align:center}.tv-silk{min-width:19px;padding:3px 4px;text-align:center;font-weight:900;border:1px solid #ffffff8c;color:white}.tv-name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:700}.tv-value{margin-left:auto;color:#e9ddb2;font-size:10px;white-space:nowrap}.tv-lower.result .tv-runners,.tv-lower.replay .tv-runners{grid-template-columns:1fr;flex:1.05}.tv-lower.result{border-top-color:#f0d28a}
 #viewControls{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding-top:6px}#viewControls button,#viewControls select{font:12px Arial;padding:6px 9px;color:#d8e6e0;background:#102c30;border:1px solid #305053;border-radius:4px}#viewControls button:hover{border-color:#dcff68}.broadcast-screen.lab #tvOverlay{display:none}
 @media(max-width:740px){.broadcast-screen canvas{height:clamp(300px,56vw,390px)}#tvOverlay{padding:7px}.tv-network{padding:6px 7px;gap:6px}.tv-brand{font-size:17px}.tv-race{font-size:10px;padding-left:5px}.tv-clock{min-width:69px;padding:4px 7px}.tv-clock b{font-size:17px}.tv-status{font-size:9px;padding:0 6px}.tv-lower{flex-direction:column;width:100%}.tv-lower.pre{width:auto;max-width:100%}.tv-caption{padding:5px 8px}.tv-headline{font-size:15px}.tv-detail{font-size:11px}.tv-section{font-size:9px;margin-bottom:1px}.tv-runners{border-left:0;border-top:1px solid #8695aa}.tv-runner{padding:3px 5px;gap:4px;font-size:11px}.tv-value{font-size:9px}.tv-lower.result .tv-runners,.tv-lower.replay .tv-runners{grid-template-columns:1fr 1fr}.tv-camera{font-size:9px}.tv-clock span{font-size:8px}}
+
+/* Theater viewing is contained in the existing stage; the game state is not reset. */
+#broadcastStage:fullscreen,#broadcastStage.theater-fallback{width:100%;height:100%;margin:0;padding:0;background:#070b10;display:flex;flex-direction:column;justify-content:center;align-items:stretch}
+#broadcastStage.theater-fallback{position:fixed;inset:0;z-index:9;height:100dvh}
+#broadcastStage:fullscreen .broadcast-screen,#broadcastStage.theater-fallback .broadcast-screen{flex:1;min-height:0;display:flex;border:0;border-radius:0}
+#broadcastStage:fullscreen #view,#broadcastStage.theater-fallback #view{width:100%;height:100%;max-height:100%;flex:1;min-height:0}
+#broadcastStage:fullscreen #viewControls,#broadcastStage.theater-fallback #viewControls{padding:7px 12px;justify-content:flex-end;background:#102229;flex-shrink:0}
+#broadcastStage:fullscreen #tvOverlay,#broadcastStage.theater-fallback #tvOverlay{padding:clamp(12px,2vw,28px)}
+#broadcastStage:fullscreen .tv-lower,#broadcastStage.theater-fallback .tv-lower{width:min(100%,950px)}
+#broadcastStage:fullscreen .tv-lower.pre,#broadcastStage.theater-fallback .tv-lower.pre{width:auto}
+#viewControls .volume-control{display:flex;align-items:center;gap:5px;font:12px Arial;color:#abcbc6}
+#soundVolume{width:76px;padding:0;accent-color:#d5c17c;cursor:pointer}
+#photoPanel{position:absolute;inset:0;z-index:4;background:#07111ce8;display:grid;place-items:center;padding:12px;overflow:auto}
+.photo-card{width:min(760px,100%);padding:12px 14px;background:#142335;border:1px solid #8b98a9;border-top:3px solid #d5c17c;color:#e9edf1;box-shadow:0 4px 18px #000a;max-height:100%;overflow:auto}
+.photo-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px}.photo-header b{display:block;color:#ebdbad;letter-spacing:1px;font-size:13px}.photo-header small{display:block;letter-spacing:0;margin-top:3px;color:#cfd9e4;font-size:11px}.photo-header button{font-size:12px;padding:6px 10px;background:#273c50;border-color:#73849a;border-radius:3px}
+.photo-strip{position:relative;background:#1c3426;border:1px solid #b7c3bc;padding-top:16px;overflow:hidden}
+#photoImage{width:100%;height:auto;max-height:min(38vh,250px);display:block;border-radius:0;image-rendering:auto;object-fit:fill}
+#photoMarkers{position:absolute;inset:0;pointer-events:none}
+.photo-marker{position:absolute;top:0;bottom:0;width:1px;background:var(--silk);color:white;font:bold 10px Arial;text-shadow:0 1px 2px #000;white-space:nowrap;text-indent:3px}
+#photoTimes{margin:9px 0;font:700 12px monospace;color:#e9ddb2}
+.photo-note{display:block;font-size:10px;line-height:1.4;letter-spacing:0;color:#a5b6c7}
+@media(max-width:740px){#viewControls{justify-content:flex-start}#viewControls .volume-control{font-size:11px}#photoPanel{padding:5px}.photo-card{padding:8px}#photoImage{max-height:25vh}.photo-note{font-size:10px}}
+/* Keep the strip at its native aspect ratio; time is already sampled along X. */
+.photo-strip{width:fit-content;max-width:100%;margin:0 auto}
+#photoImage{display:block;width:auto;height:clamp(160px,31vh,285px);max-width:100%;max-height:none;object-fit:contain}
+@media(max-width:740px){#photoImage{height:min(26vh,210px)}}

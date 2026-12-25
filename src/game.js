@@ -28,7 +28,8 @@ function renderStandings(frame,t,force=false){
   return '<tr class="'+c+'"><td>'+pos+'</td><td class="runner-name"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+'</td><td class="'+stateClass(h)+'">'+status(h)+'</td><td class="numeric">'+gap+'</td><td class="numeric">'+(h.out||h.time!==undefined?'—':Math.round(h.speed*3.6))+'</td><td class="numeric stamina-col">'+(h.out||h.time!==undefined?'—':energy+'% <span class="energy '+(energy<25?'energy-low':'')+'"><span style="width:'+energy+'%"></span></span>')+'</td></tr>'
  }).join('')
 }
-let shotPlan=[],currentShot={kind:'Start'},gateShot={kind:'Start'},winnerShot={kind:'Finish'},replayClip=null,replayShot=null,halfwaySplit=null,overview=false
+let theaterState=-1
+let shotPlan=[],currentShot={kind:'Start'},gateShot={kind:'Start'},winnerShot={kind:'Finish'},replayClip=null,replayShot=null,halfwaySplit=null,overview=false,broadcastPresentation=null,resultStart=0,photoController=null
 let session=null,activePlayer=-1,tickets=[],outcomes=[],num=0,field=createField(),choice=0,phase=0,start,race,draw3,ready=false,pricing=false
 const view=$('view'),ctx=view.getContext('2d')
 let storage;try{storage=window.localStorage}catch{}
@@ -85,7 +86,7 @@ function turn(){
 }
 async function openRace(){
  num=session.raceNumber+1;phase=0;choice=0;market=0;field=createField();race=null;ready=false;pricing=true
- gateShot={kind:'Start'};winnerShot={kind:'Finish'};replayClip=replayShot=null;halfwaySplit=null
+ gateShot={kind:'Start'};winnerShot={kind:'Finish'};replayClip=replayShot=null;halfwaySplit=null;broadcastPresentation=null;photoController?.reset();$('photoPanel').hidden=true;$('photoButton').hidden=true;$('skipParade').hidden=true
  tickets=session.players.map(p=>p.balance>0?undefined:null);outcomes=[];activePlayer=nextPlayer(session,tickets)
  $('stake').disabled=true;showStandings(false);$('skipBet').hidden=true
  $('go').disabled=true;$('replay').hidden=$('incidentReplay').hidden=$('skipReplay').hidden=true;$('newGame').disabled=true
@@ -105,6 +106,7 @@ function select(id){
 $('stake').oninput=()=>select(choice)
 function lockBet(skip=false){
  if(phase||!ready||activePlayer<0)return
+ if(typeof raceAudio!=='undefined')void raceAudio?.unlock()
  const p=currentPlayer(),stake=+$('stake').value
  if(!skip&&(!Number.isInteger(stake)||stake<1||stake>p.balance)){$('result').textContent='Enter a whole number from 1 to '+fmt(p.balance);return}
  tickets[activePlayer]=skip?null:{runner:choice,market,stake,odds:field[choice].odds[market]};turn()
@@ -119,12 +121,17 @@ $('go').onclick=()=>{
 }
 function beginRace(){
  activePlayer=-1;phase=1;ready=false
- $('result').textContent='';$('stake').disabled=$('go').disabled=$('newGame').disabled=true;$('skipBet').hidden=true;$('go').textContent='At the gate…'
+ $('result').textContent='';$('stake').disabled=$('go').disabled=$('newGame').disabled=true;$('skipBet').hidden=true;$('go').textContent='Parade of runners…'
  $('ticket').textContent=tickets.filter(Boolean).length+' / '+session.players.length+' tickets locked'
  showStandings(true);renderPlayers();race=simulate(field);shotPlan=broadcastPlan(race);halfwaySplit=firstCrossing(race.frames,LAP);start=performance.now();renderStandings(initial(field),0,true)
  if(shotPlan[0]?.kind==='Start')shotPlan[0].mount=gateShot.mount
  if(race.rank.length)winnerShot={kind:'Winner',id:race.rank[0].id}
 }
+$('skipParade').onclick=()=>{
+ if(phase===1&&performance.now()-start<PARADE_MS)start=performance.now()-PARADE_MS
+}
+$('photoClose').onclick=()=>{$('photoPanel').hidden=true}
+$('photoButton').onclick=()=>{if(phase===2&&photoController?.ready)$('photoPanel').hidden=!$('photoPanel').hidden}
 function resultControls(){
  $('replay').hidden=!race.rank.length;$('incidentReplay').hidden=!incidentReplayClip(race);$('skipReplay').hidden=true
  $('go').disabled=$('newGame').disabled=false
@@ -132,16 +139,16 @@ function resultControls(){
 }
 function startReplay(clip,now=performance.now()){
  if(phase!==2||!clip)return
- phase=3;start=now;replayClip=clip;replayShot={kind:clip.kind,id:clip.id,label:clip.label}
+ phase=3;start=now;$('photoPanel').hidden=true;replayClip=clip;replayShot={kind:clip.kind,id:clip.id,label:clip.label}
  $('go').disabled=$('newGame').disabled=true;$('replay').hidden=$('incidentReplay').hidden=true;$('skipReplay').hidden=false
 }
 function endReplay(){
  if(phase!==3)return
- phase=2;resultControls()
+ phase=2;resultStart=performance.now();resultControls()
 }
 function finish(now){
  if(phase!==1)return
- phase=2;outcomes=settleSession(session,tickets,race.rank);saveSession(storage,session)
+ phase=2;resultStart=now;outcomes=settleSession(session,tickets,race.rank);saveSession(storage,session)
  resultControls()
  $('result').textContent=race.rank.length?'Official result: '+race.rank.slice(0,3).map((h,i)=>(i+1)+'. '+h.name).join(' · '):'Official result: no finishers'
  renderPlayers()
@@ -152,38 +159,53 @@ function finish(now){
 $('replay').onclick=()=>startReplay(race&&finishReplayClip(race))
 $('incidentReplay').onclick=()=>startReplay(race&&incidentReplayClip(race))
 $('skipReplay').onclick=endReplay
+// The same interpolation is used in live playback, replays and the slit camera.
+function recordedFrame(race,t){
+ const f=clamp(t*Hz,0,race.frames.length-1),k=Math.floor(f)
+ return race.frames[k].map((h,i)=>{
+  const next=race.frames[k+1]?.[i]||h,out={...h}
+  for(const key of ['x','y','v','speed','cycle','energy','fallPose','rearPose','lateralSpeed','riderBlend','riderHang','riderX','riderY','riderHeight','riderRoll','riderPitch','riderSpeed','riderCycle'])out[key]+=(next[key]-h[key])*(f-k)
+  out.riderAnim=clamp(h.riderAnim+(h.riderState===next.riderState?next.riderAnim-h.riderAnim:1-h.riderAnim)*(f-k),0,1)
+  out.motion=motionAt(race.frames,f,i)
+  return out
+ })
+}
 function tick(now){
- let frame=initial(field),t=0,remaining=0
+ let frame=initial(field),t=0,remaining=0,parade=null
+ broadcastPresentation=null
  if(phase){
-  // A queued animation frame may predate the click that started playback.
   const elapsed=Math.max(0,now-start)
   if(phase===1){
-   remaining=Math.max(0,GATE_PRESENTATION_MS-elapsed)
-   t=Math.min(race.endTime,Math.max(0,elapsed-GATE_PRESENTATION_MS)*LIVE_RATE)
+   if(elapsed<PARADE_MS){parade=paradeAt(field,elapsed);broadcastPresentation={kind:'parade',...parade}}
+   remaining=Math.max(0,PARADE_MS+GATE_PRESENTATION_MS-elapsed)
+   t=Math.min(race.endTime,Math.max(0,elapsed-PARADE_MS-GATE_PRESENTATION_MS)*LIVE_RATE)
    if(t>=race.endTime){finish(now);if(phase===3)t=replayClip.from}
   }else if(phase===3){
    t=Math.min(replayClip.to,replayClip.from+elapsed*REPLAY_RATE)
    if(t>=replayClip.to){endReplay();t=race.endTime}
   }else t=race.endTime
-  const f=clamp(t*Hz,0,race.frames.length-1),k=Math.floor(f)
-  frame=race.frames[k].map((h,i)=>{
-   const next=race.frames[k+1]?.[i]||h,out={...h}
-   for(const key of ['x','y','v','speed','cycle','energy','fallPose','rearPose','lateralSpeed','riderBlend','riderHang','riderX','riderY','riderHeight','riderRoll','riderPitch','riderSpeed','riderCycle'])out[key]+=(next[key]-h[key])*(f-k)
-   out.riderAnim=clamp(h.riderAnim+(h.riderState===next.riderState?next.riderAnim-h.riderAnim:1-h.riderAnim)*(f-k),0,1)
-   out.motion=motionAt(race.frames,f,i)
-   return out
-  })
+  frame=recordedFrame(race,t)
+ }
+ if(phase===2&&race.rank.length){const winner=enclosureAt(race,field,(now-resultStart)/1000);if(winner)broadcastPresentation={kind:'enclosure',...winner}}
+ $('skipParade').hidden=!parade
+ $('photoButton').hidden=phase!==2||!race?.rank?.length||!photoController
+ if(phase===2&&photoController&&race.rank.length){
+  const valid=photoController.current===race
+  $('photoButton').disabled=!valid||!photoController.ready
+  $('photoButton').textContent=valid&&photoController.failed?'Photo unavailable':valid&&photoController.ready?'Photo finish':'Developing photo…'
  }
  let xs=frame.map(h=>h.x),lead=Math.max(...xs)
- if(phase===1&&!remaining&&$('go').textContent!=='Racing…')$('go').textContent='Racing…'
+ if(phase===1){const label=parade?'Parade of runners…':remaining?'At the gate…':'Racing…';if($('go').textContent!==label)$('go').textContent=label}
  currentShot=phase===3?replayShot:phase===2?winnerShot:phase===1&&!remaining?broadcastShot(shotPlan,t,lead):gateShot
- const graphics=broadcastInfo({phase,t,race,field,frame,number:num,remaining,clip:replayClip,shot:currentShot,split:halfwaySplit})
- if(overview&&phase!==3)graphics.camera='Course overview'
+ const graphics=broadcastInfo({phase,t,race,field,frame,number:num,remaining,clip:replayClip,shot:currentShot,split:halfwaySplit,parade,enclosure:broadcastPresentation?.kind==='enclosure'})
+ if(overview&&phase!==3&&!broadcastPresentation)graphics.camera='Course overview'
  renderBroadcast(graphics)
  if(phase)renderStandings(frame,t)
  const h=frame[choice]
  $('telemetry').textContent=phase?field[choice].name+'  /  '+h.state+'  /  '+Math.round(h.speed*3.6)+' km/h  /  '+Math.round(h.energy)+'% stamina':'G1 is the inside gate • Draw changes each race'
- ;(draw3||flat)(xs,lead,t,frame)
+ ;(draw3||flat)(xs,lead,t,frame,remaining)
+ if(typeof theaterControls==='function'&&theaterState!==phase){theaterState=phase;theaterControls()}
+ if(typeof raceAudio!=='undefined'&&!draw3)raceAudio?.tick({phase,t,remaining,race,presentation:broadcastPresentation,cam:null})
  requestAnimationFrame(tick)
 }
 session=readSession(storage);if(session)openRace();else{$('go').textContent='New game';$('go').disabled=true;$('stake').disabled=true;$('heading').textContent='BELLWEATHER PARK';showSetup()}

@@ -25,15 +25,17 @@ function flat(xs,lead,t,frame){
 function init3(asset){
  const T=asset.T,s=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,650),r=new T.WebGLRenderer({antialias:true})
  r.setPixelRatio(Math.min(devicePixelRatio,2));s.background=new T.Color(0xb6d6e6);s.fog=new T.Fog(0xc1d8de,100,410)
- s.add(new T.HemisphereLight(0xe6f1ff,0x85966e,1.45))
- let sun=new T.DirectionalLight(0xfff0d7,1.95);sun.position.set(-8,13,6);s.add(sun)
+ const hemi=new T.HemisphereLight(0xe6f1ff,0x85966e,1.45);hemi.layers.enable(1);s.add(hemi)
+ let sun=new T.DirectionalLight(0xfff0d7,1.95);sun.position.set(-8,13,6);sun.layers.enable(1);s.add(sun)
  const cube=new T.BoxGeometry(),oval=new T.SphereGeometry(.5,10,7),mats={}
  function part(g,color,x,y,z,a,b,d,rot=0,round=false){
  let o=new T.Mesh(round?oval:cube,mats[color]??=new T.MeshStandardMaterial({color,flatShading:true}))
  o.position.set(x,y,z);o.scale.set(a,b,d);o.rotation.z=rot;g.add(o);return o
  }
 
- const grass=addVenueGround(T,s,r)
+ const groundStart=s.children.length,grass=addVenueGround(T,s,r)
+ // The slit camera sees actual turf, lights and animated racers, not obstructing rails.
+ s.children.slice(groundStart).forEach(obj=>obj.layers.enable(1))
  addScenery(T,s)
  for(let side of [-7,7]){
  for(let m=0;m<600;m+=4){
@@ -53,6 +55,7 @@ function init3(asset){
  }
  addVenueDetails(T,s,part)
  addCourseLandscaping(T,s,part,grass)
+ addPresentationVenue(T,s,part)
  for(let shape of [cube,oval])for(let mat of Object.values(mats)){
  let batch=s.children.filter(o=>o.geometry===shape&&o.material===mat)
  if(batch.length<2)continue
@@ -62,7 +65,22 @@ function init3(asset){
  }
  const gate=makeStartingGate(T,s,part)
  const horses=makeStable(T,s,part,asset)
- const dust=makeHoofDust(T,s)
+ const dust=makeHoofDust(T,s),crowd=makeTracksideCrowd(T,s)
+ for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
+ function placeRecorded(active,h,i,time){
+  const [x,z,yaw]=track(h.x-1.85,h.y)
+  active.root.position.set(x,0,z);active.root.rotation.y=yaw-clamp(Math.atan2(h.lateralSpeed||0,Math.max(4,h.v)), -.43,.43)
+  active.pose(h,field[i].stride,time)
+ }
+ photoController=makePhotoFinish(T,r,s,(recording,time)=>{
+  const frame=recordedFrame(recording,time)
+  horses.forEach((variants,i)=>{
+   for(const variant of Object.values(variants))variant.hide()
+   const h=frame[i];if(Math.abs(h.x-DISTANCE)>7.5)return
+   const active=variants[field[i].species]||variants.horse;active.root.visible=true
+   placeRecorded(active,h,i,time)
+  })
+ })
  let inspect=false,previewStart=performance.now()
  const inspectButton=document.createElement('button')
 
@@ -82,13 +100,13 @@ function init3(asset){
  let canvas=r.domElement;canvas.id='view';view.replaceWith(canvas)
  $('angle').hidden=false
  $('angle').onclick=()=>{overview=!overview;$('angle').textContent=overview?'Broadcast':'Oval view'}
- draw3=(xs,lead,t,frame)=>{
+ draw3=(xs,lead,t,frame,remaining)=>{
  let w=canvas.clientWidth,h=canvas.clientHeight
  if(canvas.width!==Math.floor(w*r.getPixelRatio())||canvas.height!==Math.floor(h*r.getPixelRatio()))r.setSize(w,h,false)
  cam.aspect=w/h;cam.updateProjectionMatrix()
- const preview=inspect&&phase===0
+ const preview=inspect&&phase===0,presentation=broadcastPresentation
  $('broadcastScreen').classList.toggle('lab',preview)
- gate.pose(t,preview)
+ gate.pose(t,preview||presentation?.kind==='parade')
  inspectButton.hidden=phase!==0
  previewSelect.hidden=rateButton.hidden=!preview
  if(phase!==0)inspect=false
@@ -97,26 +115,35 @@ function init3(asset){
   const active=variants[field[i].species]||variants.horse
   for(const variant of Object.values(variants))if(variant!==active)variant.hide()
   const {root,pose}=active
-  root.visible=preview?choice===i:true
+  root.visible=preview?choice===i:presentation?.kind==='enclosure'?presentation.id===i:true
+  if(!root.visible){active.hide();return}
   if(preview){
    root.position.set(0,0,0);root.rotation.y=0
    const demoTime=(performance.now()-previewStart)/1000*previewRate
    pose(motionPreview(+previewSelect.value,demoTime,field[i].stride),field[i].stride,demoTime)
-  }else{
-   const [x,z,yaw]=track(xs[i]-1.85,frame[i].y)
-   root.position.set(x,0,z);root.rotation.y=yaw-clamp(Math.atan2(frame[i].lateralSpeed||0,Math.max(4,frame[i].v)), -.43,.43)
-   pose(frame[i],field[i].stride,phase===0?performance.now()/1000:t)
-  }
+  }else if(presentation?.kind==='parade'){
+   const p=presentation.positions[i];root.position.set(p.x,0,p.z);root.rotation.y=p.yaw
+   pose({...motionPreview(1,presentation.seconds,field[i].stride),speed:p.speed,cycle:p.cycle},field[i].stride,presentation.seconds)
+  }else if(presentation?.kind==='enclosure'){
+   root.position.set(presentation.x,0,presentation.z);root.rotation.y=presentation.yaw
+   pose({...motionPreview(0,presentation.seconds,field[i].stride),celebrate:presentation.celebrate},field[i].stride,presentation.seconds)
+   if(!presentation.mounted)active.hideRider()
+  }else placeRecorded(active,frame[i],i,phase===0?performance.now()/1000:t)
  })
- $('angle').disabled=phase===3
- editorialCamera(cam,s,T,frame,lead,overview&&phase!==3,false,currentShot)
+ $('angle').disabled=phase===3||presentation?.kind==='parade'||presentation?.kind==='enclosure'
+ if(presentation&&!preview)presentationCamera(cam,s,T,presentation)
+ else editorialCamera(cam,s,T,frame,lead,overview&&phase!==3,false,currentShot)
  if(preview){
   const incident=+previewSelect.value>=16
   cam.fov=incident?33:32;cam.updateProjectionMatrix()
   cam.position.set(incident?-.1:.7,2.25,Math.max(incident?6.3:5.6,(incident?8.8:7.6)/cam.aspect));cam.lookAt(incident?-.48:0,incident?1.13:['camel','reindeer','stag'].includes(field[choice].species)?1.65:1.35,incident?.45:0)
  }
- dust.draw(race?.frames,t,cam,canvas.height,(phase===1||phase===3)&&!preview)
+ const excitement=phase===2?.95:phase===1&&!remaining&&DISTANCE-lead<100?.88:phase===1?.32:.12
+ crowd.draw(performance.now()/1000,excitement)
+ dust.draw(race?.frames,t,cam,canvas.height,(phase===1||phase===3)&&!remaining&&!preview)
  r.render(s,cam)
+ raceAudio?.tick({phase,t,remaining,race,presentation,cam})
+ if(phase===2&&race?.rank.length)photoController.step(race)
  }
 }
 window.addEventListener('DOMContentLoaded',()=>{

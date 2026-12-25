@@ -30,10 +30,12 @@ function jockeyTargets(m,side,mouth){
  const footGround=[step.x*run+.16*ground,-.692+step.lift*run+.33*ground,.123*side+.10*ground*side]
  const handMounted=[Math.min(.63,Math.max(.30,m.grip+.10*(mouth.x-.85))),m.handY+.08*(mouth.y-.2),.164*side+.022*m.sway]
  if(released){handMounted[0]-=.17*hang;handMounted[1]+=.25*hang;handMounted[2]+=.30*side*hang}
+ const celebration=side===1&&f<.05?clamp(m.celebrate||0,0,1):0
+ if(celebration){const raised=[-.055,1.03,.36];for(let i=0;i<3;i++)handMounted[i]=motionMix(handMounted[i],raised[i],celebration)}
  const handGround=[-.36*step.x*run+.21*ground,.12+.04*run-.34*ground,.23*side+.09*ground*side]
  return {ankle:mix(footMounted,footGround),wrist:mix(handMounted,handGround),
   kneePole:[.45,.11,(.36+(stance-.365)*1.5)*side],elbowPole:[-.19,-.12,.35*side],roll:motionMix(.08,step.roll*run+.24*ground,f),
-  rein:f<.35&&!released,stirrup:f<.25&&!released}
+  rein:f<.35&&!released&&celebration<.32,stirrup:f<.25&&!released}
 }
 function createRiggedJockey(T,part,id,asset){
  const rider=new T.Group(),model=asset.clone(asset.jockey.scene);rider.add(model)
