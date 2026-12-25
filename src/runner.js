@@ -91,7 +91,7 @@ function makeStable(T,scene,part,asset){
   if(!back||!head)throw Error('Missing runner saddle or mouth attachment')
   const saddle=new T.Group(),jockey=asset.jockey?createRiggedJockey(T,part,id,asset):createJockey(T,part,id)
   root.add(saddle);const riderRoot=new T.Group();scene.add(riderRoot);riderRoot.add(jockey.rider)
-  part(saddle,0x32221d,0,.008,0,.7,.134,isCostume?.93:isHeavy?(isBuffalo?.98:.90):.628,0,true)
+  part(saddle,0x32221d,0,.008,0,.7,.134,isCostume?.81:isHeavy?(isBuffalo?.98:.90):.628,0,true)
   const parkedTack=new T.Group();saddle.add(parkedTack);parkedTack.visible=false
   for(const s of [-1,1]){part(parkedTack,0x4f382c,.066,-.20,.35*s,.045,.40,.028);part(parkedTack,0xb4a28c,.09,-.407,.365*s,.075,.036,.15);part(parkedTack,0xb4a28c,.09,-.365,.43*s,.033,.085,.025)}
   const shadow=addContactShadow(T,root,isHeavy?(isBuffalo?3.75:4.05):3.55,isHeavy?(isBuffalo?1.72:1.65):1.37)
@@ -103,7 +103,7 @@ function makeStable(T,scene,part,asset){
   const leather=new T.Group();root.add(leather)
   for(const s of [-1,1]){
    const panel=new T.Mesh(new T.PlaneGeometry(.49,.405),new T.MeshBasicMaterial({map:tex}))
-   panel.position.set(-.226,isHeavy||isCostume?-.23:-.205,(isCostume?.49:isHeavy?(isBuffalo?.58:.535):.392)*s);panel.rotation.y=s<0?Math.PI:0;saddle.add(panel)
+   panel.position.set(-.226,isCostume?-.18:isHeavy?-.23:-.205,(isCostume?.55:isHeavy?(isBuffalo?.58:.535):.392)*s);panel.rotation.y=s<0?Math.PI:0;saddle.add(panel)
    part(leather,0x37201b,-.224,.118,.145*s,.548,.032,.024,-.55)
   }
   part(leather,0x36211a,0,.023,0,.056,.287,.306,.6,true)
@@ -163,7 +163,7 @@ function makeStable(T,scene,part,asset){
     if(Number.isFinite(floor)&&floor<.022){horseRig.position.y+=.022-floor;root.updateMatrixWorld(true)}
    }
    const camelSeat=Number.isFinite(hump)?clamp(hump+(isStag||isHeavy?.018:.045),.02,.51):.13
-   saddle.position.copy(local(back)).add(new T.Vector3(...(isCostume?[0,.13,0]:isCow?[-.13,.41,0]:isCamel?[-.035,camelSeat,0]:isDonkey?[-.08,camelSeat,0]:isReindeer?[-.28,camelSeat,0]:isStag?[-.40,camelSeat,0]:isRhino?[-.10,camelSeat,0]:isBuffalo?[-.18,camelSeat,0]:[-.131,.35,0])).applyQuaternion(saddle.quaternion))
+   saddle.position.copy(local(back)).add(new T.Vector3(...(isCostume?[0,.07,0]:isCow?[-.13,.41,0]:isCamel?[-.035,camelSeat,0]:isDonkey?[-.08,camelSeat,0]:isReindeer?[-.28,camelSeat,0]:isStag?[-.40,camelSeat,0]:isRhino?[-.10,camelSeat,0]:isBuffalo?[-.18,camelSeat,0]:[-.131,.35,0])).applyQuaternion(saddle.quaternion))
    const mouth=head.localToWorld(point.clone())
    leather.position.copy(root.worldToLocal(mouth.clone()))
    saddle.updateWorldMatrix(true,false)
