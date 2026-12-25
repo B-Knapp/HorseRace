@@ -18,6 +18,7 @@ function flat(xs,lead,t,frame){
  c.textAlign='center';c.font='italic bold 12px Arial';c.fillText('BELLWEATHER',0,0)
  c.font='bold 5px Arial';c.fillText('1200 M   /   TWO LAPS',0,10)
  xs.forEach((m,i)=>{
+ if((phase===1||phase===3)&&frame[i].sinkDepth>=4.8)return
 
  let [x,z]=broadcastPresentation?.kind==='parade'?[broadcastPresentation.positions[i].x,broadcastPresentation.positions[i].z]:track(m,frame[i].y*1.8)
  c.beginPath();c.arc(x,z,1.35,0,7);c.fillStyle=colors[i];c.fill()
@@ -74,9 +75,11 @@ function init3(asset){
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
  function placeRecorded(active,h,i,time){
   const [x,z,yaw]=track(h.x-1.85,h.y)
-  const loop=loopPose(race,i,time)
-  active.root.position.set(x+(loop?.offset||0)*Math.cos(yaw),loop?.height??h.air??0,z-(loop?.offset||0)*Math.sin(yaw))
-  active.root.rotation.set(0,yaw-clamp(Math.atan2(h.lateralSpeed||0,Math.max(4,h.v)), -.43,.43),loop?.angle||0,'YXZ')
+  const loop=loopPose(race,i,time),depth=h.sinkDepth||0
+  if(depth>=4.8){active.hide();return}
+  const plunge=clamp(depth/4.8,0,1),offset=loop?.offset||plunge*.95
+  active.root.position.set(x+offset*Math.cos(yaw),(loop?.height??h.air??0)-depth,z-offset*Math.sin(yaw))
+  active.root.rotation.set(0,yaw-clamp(Math.atan2(h.lateralSpeed||0,Math.max(4,h.v)), -.43,.43),loop?.angle||(-1.1*Math.sin(plunge*Math.PI*.5)),'YXZ')
   active.pose(loop?{...h,loopVisual:true,air:loop.height}:h,field[i].stride,time)
  }
  const photoMoved=new Set()

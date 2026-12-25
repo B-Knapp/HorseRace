@@ -17,7 +17,7 @@ const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 function curve(x){x=((x%LAP)+LAP)%LAP;return (x>=20&&x<170)||(x>=320&&x<470)}
 function initial(field){
  return field.map(h=>({name:h.name,species:h.species,id:h.id,gate:h.gate,stride:h.stride,rating:h.rating,corner:h.corner,form:0,delay:0,kick:0,stumble:0,recover:0,noise:0,speed:0,x:0,y:(h.gate-3.5)*STALL_WIDTH,v:0,energy:100,
-  aim:(h.gate-3.5)*STALL_WIDTH,cycle:0,state:'Ready',time:0,travel:0,fallPose:0,rearPose:0,lateralSpeed:0,avoidId:-1,evading:false,riderState:'Mounted',riderAnim:0,riderPlan:null,riderBlend:0,riderHang:0,riderX:-1.85,riderY:(h.gate-3.5)*STALL_WIDTH,riderHeight:1.62,riderRoll:0,riderPitch:0,riderSpeed:0,riderCycle:0,riderSide:1,riderDir:1,air:0,wobble:0}))
+  aim:(h.gate-3.5)*STALL_WIDTH,cycle:0,state:'Ready',time:0,travel:0,fallPose:0,rearPose:0,lateralSpeed:0,avoidId:-1,evading:false,riderState:'Mounted',riderAnim:0,riderPlan:null,riderBlend:0,riderHang:0,riderX:-1.85,riderY:(h.gate-3.5)*STALL_WIDTH,riderHeight:1.62,riderRoll:0,riderPitch:0,riderSpeed:0,riderCycle:0,riderSide:1,riderDir:1,air:0,wobble:0,sinkDepth:0}))
 }
 // Retired horses remain as stationary obstacles, including on the next lap.
 function raceGap(h,o){
@@ -41,7 +41,7 @@ function physicalState(h,t,runners,events){
  if(!h.physical)return null
  const p=h.physical,age=t-p.start
  const pose=incidentProfile(p.type,age,p.down)
- if(p.type==='Falling'&&age>=.95&&p.retire&&runners.filter(o=>!o.dnf).length>3){
+ if(p.type==='Falling'&&age>=.95&&p.retire&&runners.filter(o=>!o.dnf&&!o.sinkPlan).length>3){
   h.state='Retired';h.dnf=true;h.speed=h.v=0;h.fallPose=1;h.rearPose=0;h.lateralSpeed=0
   events.push({time:t,id:h.id,kind:'Retired'})
   return null
@@ -153,11 +153,22 @@ function steer(h,pack,target,t){
  if(Math.abs(bestLane-h.aim)>.3&&Math.abs(bestLane-h.y)>.25)h.lineUntil=t+Math.abs(bestLane-h.y)/1.9+.55
  h.aim=bestLane
 }
+// Committed sinkhole victims descend while the rest of the race continues.
+function advanceSinkRetirement(h,t,events){
+ const u=clamp((t-h.sinkPlan.start)/1.25,0,1)
+ h.sinkDepth=4.8*u**1.65
+ h.state='Falling into sinkhole';h.v=h.speed=h.lateralSpeed=0;h.fallPose=h.rearPose=0
+ h.cycle+=dt*3.5
+ if(u>=1){
+  h.dnf=true;h.state='Retired'
+  events.push({time:t,id:h.id,kind:'Retired',reason:'Sinkhole',chaosUid:h.sinkPlan.uid})
+ }
+}
 function simulate(field,random=Math.random,record=true,chaosMode=undefined){
  const runners=initial(field),pack=runners.slice(),frames=[],events=[]
  // Always consume the same one seed, including cosmetic-only and normal races.
  const chaos=typeof createChaosDirector==='function'?createChaosDirector(Math.floor(random()*4294967296),chaosMode,field):null
- const save=()=>frames.push(runners.map(({x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble})=>({x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble})))
+ const save=()=>frames.push(runners.map(({x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble,sinkDepth})=>({x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble,sinkDepth})))
  if(record)save()
  for(const h of runners){
   h.form=random()*1.65-.825
@@ -172,15 +183,26 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
   pack.sort((a,b)=>b.x-a.x)
   const lead=pack[0].x
   chaos?.advance(pack,lead,t,events)
-  for(const h of pack)advanceJockey(h,t,pack,events)
+  for(const h of pack)if(!h.sinkPlan)advanceJockey(h,t,pack,events)
   const hazards=detachedObstacles(pack),traffic=hazards.length?pack.concat(hazards):pack
   for(const h of pack){
    if(k%Hz===0)h.noise=random()*1.2-.6
    h.air=h.wobble=0
    if(h.dnf)continue
+   if(h.sinkPlan){
+    advanceSinkRetirement(h,t,events)
+    continue
+   }
    if(h.time){const distance=Math.min(h.v*dt,Math.max(0,DISTANCE+65+h.gate*4-h.x));h.x+=distance;h.cycle+=distance*2*Math.PI/h.stride;h.v=Math.max(0,h.v-2.2*dt);h.speed=distance*Hz;h.lateralSpeed=0;continue}
    if(t<h.delay)continue
-   const special=chaos?.effect(h,t)
+   const special=chaos?.effect(h,t,runners)
+   if(special?.sink){
+    h.sinkPlan={start:t,uid:special.sink.uid,x:special.sink.x}
+    h.state='Falling into sinkhole'
+    h.v=h.speed=h.lateralSpeed=0;h.evading=false;h.avoidId=-1
+    events.push({time:t,id:h.id,kind:'Falls into sinkhole',chaosKey:'sinkhole',chaosUid:h.sinkPlan.uid,category:'Global',priority:6,focusX:h.sinkPlan.x})
+    continue
+   }
    if(special&&!h.physical){h.air=h.riderState==='Mounted'?special.air:0;h.wobble=special.wobble}
    if(!special&&!h.physical&&k%Hz===0&&h.x>35&&h.x<DISTANCE-45&&t> (h.incidentUntil||0)){
     const roll=random()

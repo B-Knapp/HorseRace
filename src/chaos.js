@@ -4,7 +4,7 @@ const chaosDefinitions=Object.freeze({
  marbles:{category:'Global',label:'Marbles on the track',duration:19,priority:5,zone:26},
  wall:{category:'Global',label:'Mysterious painted tunnel',duration:19,priority:5,zone:1},
  rockets:{category:'Singular',label:'Rocket boosters',duration:5.5,priority:5,outcomes:['Full thrust','Sputtering engine','Erratic thrust']},
- boot:{category:'Singular',label:'Giant boot',duration:4.1,priority:5,outcomes:['Spectacular kick','Glancing kick','Small shove']},
+ boot:{category:'Singular',label:'Giant boot',duration:4.8,leadIn:1.55,priority:5,outcomes:['Spectacular kick','Glancing kick','Small shove']},
  piano:{category:'Singular',label:'Falling piano',duration:4.3,priority:5,outcomes:['Piano bonk','Narrow escape','Glancing blow']},
  hat:{category:'Cosmetic',label:'Enormous top hat',duration:10,priority:4},
  ufo:{category:'Singular',label:'Unidentified flying object',duration:9,priority:6,leadIn:1.6,outcomes:['Abducted and returned','Alien turbo charge','Rejected specimen']},
@@ -80,12 +80,12 @@ function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
    if(e.target===null&&t>e.start+5&&pack.every(h=>h.dnf||h.time||h.x>e.x+(chaosDefinitions[e.key].zone||0)+7))e.end=Math.min(e.end,t)
   }
  }
- function effect(h,t){
+ function effect(h,t,runners=[]){
   if(!active.length)return null
   let result=null
   for(const e of active){
    if(t>=e.end||h.dnf||h.time||e.category==='Cosmetic')continue
-   let label='',mult=1,extra=0,accel=0,air=0,wobble=0,drift=0,cap=Infinity,loopAngle=0,lockLane=false
+   let label='',mult=1,extra=0,accel=0,air=0,wobble=0,drift=0,cap=Infinity,loopAngle=0,lockLane=false,sink=null
    if(e.category==='Global'){
     const c=e.contacts[h.id],gap=h.x-e.x
     if(e.key==='marbles'){
@@ -102,9 +102,23 @@ function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
     }else if(e.key==='sinkhole'){
      if(gap>=-9&&gap<=13){
       if(c.start===null){c.start=t;c.end=t+4}
-      const edge=clamp(Math.abs(h.y)/5.85,0,1)
+      const edge=clamp(Math.abs(h.y)/5.85,0,1),side=h.y===0?(c.roll<.5?-1:1):Math.sign(h.y)
       label=edge>.72?'Skirting sinkhole':'Scrambling around sinkhole'
-      mult=.30+.48*edge+.13*c.roll;drift=(h.y===0?(c.roll<.5?-1:1):Math.sign(h.y))*2.6;wobble=.17*Math.sin((t-c.start)*14)*(1-edge)
+      mult=.30+.48*edge+.13*c.roll
+      // Some runners hesitate or choose a bad route; the more decisive ones
+      // swerve hard toward the rim. Decide once as the horse reaches the mouth.
+      drift=side*(c.roll<.58?.32:2.6)
+      wobble=.17*Math.sin((t-c.start)*14)*(1-edge)
+      if(gap>=1.5&&!c.fate&&!h.physical&&h.riderState==='Mounted'&&!h.sinkPlan){
+       // The mouth is an ellipse centered at e.x+3, measured at the body's
+       // actual root (1.85m behind the timing point). Outer lanes stay safe.
+       const inside=((h.x-1.85-(e.x+3))/5.6)**2+(h.y/4.35)**2<1
+       const chance=clamp(.91-.62*edge,.15,.91)
+       const remaining=runners.filter(o=>!o.dnf&&!o.sinkPlan).length
+       if(inside&&c.roll<chance&&remaining>3&&t+1.4<e.end&&!active.some(o=>o!==e&&o.target===h.id&&['ufo','loop','boot'].includes(o.key))){
+        c.fate='fell';c.fallTime=t;c.fallX=h.x;c.fallLane=h.y;sink={uid:e.uid,x:e.x};label='Falling into sinkhole'
+       }else c.fate='escaped'
+      }
      }
     }else{
      if(c.start===null&&gap>=-6&&gap<1){c.start=t;c.end=t+(c.roll<.40?0:.65+c.roll*1.30)}
@@ -159,8 +173,8 @@ function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
     }
    }
    if(label){
-    if(!result)result={label,mult,extra,accel,air,wobble,drift,cap,loopAngle,lockLane}
-    else{result.mult*=mult;result.extra+=extra;result.accel=Math.max(result.accel,accel);result.air=Math.max(result.air,air);result.wobble+=wobble;result.drift+=drift;result.cap=Math.min(result.cap,cap);result.loopAngle=Math.max(result.loopAngle,loopAngle);result.lockLane||=lockLane}
+    if(!result)result={label,mult,extra,accel,air,wobble,drift,cap,loopAngle,lockLane,sink}
+    else{result.mult*=mult;result.extra+=extra;result.accel=Math.max(result.accel,accel);result.air=Math.max(result.air,air);result.wobble+=wobble;result.drift+=drift;result.cap=Math.min(result.cap,cap);result.loopAngle=Math.max(result.loopAngle,loopAngle);result.lockLane||=lockLane;result.sink||=sink}
    }
   }
   return result
@@ -184,4 +198,24 @@ function loopPose(race,id,t){
  if(age>=length)return null
  const a=2*Math.PI*clamp(age/length,0,1)
  return {angle:a,offset:3.5*Math.sin(a),height:3.5*(1-Math.cos(a))}
+}
+
+// A giant boot pivots at the top of its shaft, not at the sole. Solve the
+// pivot from the intended toe/rump contact point and swing around that pivot.
+function bootKickPose(e,t,h){
+ const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u)},age=t-e.start,lead=e.impact-e.start,after=t-e.impact
+ const scale=1.20,contactAngle=.16,wind=-1.06
+ const toeX=2.82,toeY=-3.28
+ const reach=scale*(toeX*Math.cos(contactAngle)-toeY*Math.sin(contactAngle))
+ const toeAtImpactY=scale*(toeX*Math.sin(contactAngle)+toeY*Math.cos(contactAngle))
+ let angle=wind-.18*ease(age/.55),height=1.05-toeAtImpactY+8.5*(1-ease(age/.72)),forward=0
+ if(after<0&&age>.65){
+  const u=clamp((age-.65)/(lead-.65),0,1)
+  angle=-1.24+(contactAngle+1.24)*u*u
+ }else if(after>=0){
+  angle=contactAngle+.96*ease(after/.58)-.72*ease((after-.78)/1.1)
+  height+=9.5*ease((after-.68)/1.75)
+  forward=.65*ease(after/.55)
+ }
+ return {m:(e.impactX??h.x)-3.05-reach+forward,lane:e.impactLane??h.y,height,angle,scale}
 }

@@ -5,7 +5,7 @@ const plain=simulate(f,chaosRng(99),true,'none'),hat=simulate(f,chaosRng(99),tru
 assert.deepEqual(plain.rank,hat.rank,'Cosmetics cannot change the result')
 assert.deepEqual(plain.frames,hat.frames,'Cosmetics cannot change physics')
 assert.equal(hat.incidents.length,1)
-const results={}
+const results={};let totalSinkRetirements=0,totalSinkEscapes=0
 for(const key of Object.keys(chaosDefinitions)){
  const outcomes=new Set(),winners=new Set();let changed=0
  for(let i=0;i<10;i++){
@@ -18,7 +18,32 @@ for(const key of Object.keys(chaosDefinitions)){
   assert.equal(activeChaos(recorded,e.start-.01).length,0);assert.equal(activeChaos(recorded,e.start+.05).length,1)
   assert.equal(activeChaos(recorded,e.end+.01).length,0)
   if(key!=='hat')assert.notDeepEqual(recorded.frames,simulate(f,chaosRng(seed),true,'none').frames)
-  if(key==='boot')assert(recorded.frames.some(frame=>frame[e.target].air>.3))
+  if(key==='boot'){
+   assert(recorded.frames.some(frame=>frame[e.target].air>.3))
+   const h=recorded.frames[Math.round(e.impact*Hz)][e.target]
+   const wind=bootKickPose(e,e.impact-.65,h),hit=bootKickPose(e,e.impact,h),follow=bootKickPose(e,e.impact+.6,h)
+   assert(wind.angle<-.7&&hit.angle>0&&follow.angle>1,'Boot winds up and swings through contact')
+   const toe=hit.m+hit.scale*(2.82*Math.cos(hit.angle)+3.28*Math.sin(hit.angle))
+   assert(Math.abs(toe-(e.impactX-3.05))<1e-6,'Boot toe meets the rump at impact')
+   assert(bootKickPose(e,e.end-.1,h).height>hit.height+8)
+  }
+  if(key==='sinkhole'){
+   const victims=recorded.retired.filter(h=>h.sinkPlan)
+   totalSinkRetirements+=victims.length;totalSinkEscapes+=Object.values(e.contacts).filter(c=>c.fate==='escaped').length
+   assert(victims.length<=5)
+   for(const victim of victims){
+    assert(!recorded.rank.some(h=>h.id===victim.id))
+    assert.equal(e.contacts[victim.id].fate,'fell')
+    const middle=recorded.frames[Math.ceil((victim.sinkPlan.start+.6)*Hz)][victim.id]
+    assert(middle.sinkDepth>0&&middle.sinkDepth<4.8&&middle.state==='Falling into sinkhole')
+    assert.equal(recorded.frames.at(-1)[victim.id].sinkDepth,4.8)
+    assert.equal(recorded.frames.at(-1)[victim.id].state,'Retired')
+    assert(!isObstacle(victim,{id:-1}),'A fallen-in racer does not block future laps')
+    assert(recorded.events.some(ev=>ev.id===victim.id&&ev.reason==='Sinkhole'))
+    const standings=raceStandings(f,recorded.frames.at(-1),recorded.rank,recorded.endTime)
+    assert.equal(standings.rows.find(h=>h.id===victim.id).outReason,'Sinkhole')
+   }
+  }
   if(chaosDefinitions[key].category==='Global'){
    assert(Object.values(e.contacts).filter(c=>c.start!==null).length>=3,'Global hazard reaches multiple runners')
    assert(recorded.frames.some(frame=>frame.some(h=>h.state===(({marbles:'Sliding on marbles',wall:'Bounced off tunnel',sheep:'Yielding to sheep',sinkhole:'Scrambling around sinkhole'})[key]))))
@@ -39,7 +64,7 @@ for(const key of Object.keys(chaosDefinitions)){
   const replay=incidentReplayClip(recorded);assert(replay&&replay.from<replay.to)
   const detail=chaosEventDetail(event,recorded,e.impact-.01);assert.equal(detail,event.kind)
   if(e.outcome)assert.equal(chaosEventDetail(event,recorded,e.impact+.01),e.outcome)
-  for(const frame of recorded.frames)for(const h of frame){assert(Number.isFinite(h.x+h.y+h.v+h.air+h.wobble));assert(h.air>=0&&h.air<=8.01);assert(Math.abs(h.y)<=5.86)}
+  for(const frame of recorded.frames)for(const h of frame){assert(Number.isFinite(h.x+h.y+h.v+h.air+h.wobble));assert(h.air>=0&&h.air<=8.01);assert(h.sinkDepth>=0&&h.sinkDepth<=4.8);assert(Math.abs(h.y)<=5.86)}
  }
  if(chaosDefinitions[key].outcomes)assert(outcomes.size>=2)
  if(key==='hat')assert.equal(changed,0)
@@ -47,6 +72,7 @@ for(const key of Object.keys(chaosDefinitions)){
 }
 let counts={};for(let i=0;i<10000;i++){const p=chaosSchedule(chaosRng(56011+i*10007));counts[p.tier]=(counts[p.tier]||0)+1}
 for(let i=0;i<1000;i++){const p=chaosSchedule(chaosRng(73021+i*19213),null,f.filter(h=>h.species!=='cow'));assert(!p.items.some(e=>e.key==='milk'))}
+assert(totalSinkRetirements>0&&totalSinkEscapes>0);console.log('Sinkhole retirements:',totalSinkRetirements,'escapes:',totalSinkEscapes)
 console.log('All thirteen forced incident previews:',results,'Race variety distribution:',counts)
 console.log('Recorded vs fast, cosmetic isolation, timing, randomized outcomes, camera anticipation, replay and bounded motion passed')
 `)

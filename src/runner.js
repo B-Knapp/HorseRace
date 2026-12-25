@@ -118,7 +118,7 @@ function makeStable(T,scene,part,asset){
    if(isRhino){m.mountWidth=.52;m.lean=Math.min(m.lean,.80);m.bounce*=.65;m.pitch*=.64}
    if(isBuffalo){m.mountWidth=.56;m.lean=Math.min(m.lean,.72);m.bounce*=.58;m.pitch*=.58}
    if(isDeer){m.lean=Math.min(m.lean,isStag?.48:.65);m.grip=Math.min(m.grip,isStag?.48:.51);m.handY=Math.min(m.handY,.20)}
-   shadow.visible=!h.loopVisual;shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall;shadow.position.y=.035-(h.air||0)
+   shadow.visible=!h.loopVisual&&!(h.sinkDepth>0);shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall;shadow.position.y=.035-(h.air||0)
    for(const [name,action] of actions){
     const d=action.getClip().duration
     const fraction=name==='Idle'?time/d+id*.173:m.phase/(2*Math.PI)
@@ -151,7 +151,7 @@ function makeStable(T,scene,part,asset){
    const bodyDelta=localBack.multiply(restBack)
    saddle.quaternion.identity().slerp(bodyDelta,Math.max(m.rear,motionEase(0,.25,m.fall),alternate?.65:0))
    let hump=-Infinity
-   if(alternate){
+   if(alternate&&!h.sinkDepth){
     let floor=Infinity;const v=new T.Vector3(),offset=new T.Vector3(),anchor=back.getWorldPosition(new T.Vector3())
     const inverseSaddle=root.getWorldQuaternion(new T.Quaternion()).multiply(saddle.quaternion).invert()
     for(const {mesh,step} of floorSkin)for(let i=0;i<mesh.geometry.attributes.position.count;i+=step){

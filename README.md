@@ -178,3 +178,9 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 - Original procedural articulated actors, UFO, tractor beam, carrot, milk pail, obstacle and loop props, plus timed Foley. Fixed-mount broadcast shots stay on longer gags, and extended incident replays include their setup and outcome.
 - Preview each new event with `?incident=ufo`, `?incident=milk`, `?incident=sheep`, `?incident=carrot`, `?incident=hounds`, `?incident=sinkhole`, or `?incident=loop`. The milk preview automatically selects a cow; no change to the regular rotating roster or buffalo's disabled flag.
 - `node test-chaos.cjs` exercises all thirteen incident previews, outcome variation, deterministic fast/recorded agreement, cow targeting, UFO altitude, loop motion, cosmetic isolation, global reach, broadcast and replay.
+
+## 0.12.1 — Proper kick and sinkhole retirements
+
+- The giant boot now drops into a cocked backswing, pivots from its upper shaft, contacts the selected racer's rump with its toe at the recorded impact, follows through and retracts. The existing randomized kick outcomes and synchronized impulse remain.
+- Sinkhole contacts now resolve independently according to lane position and seeded reactions. A victim plunges nose-first below the surface, is officially retired (DNF · Sinkhole), and is removed from subsequent traffic. Other runners can escape via the edge; at least three racers remain eligible to finish to keep Win/Place/Show settlement valid. Fast odds simulation and recorded playback use the same retirement logic. The stylized hole still uses a dark excavation surface and fractured rim rather than physically cutting the terrain mesh.
+- The sinkhole incident replay shows the first actual fall when one occurs, and visible debris and audio are keyed to the recorded descent. Tests cover both exits and DNFs, disappearance, settlement eligibility, and the boot's contact geometry.

@@ -29,9 +29,10 @@ function incidentReplayClip(race){
  if(!event)return null
  const special=race.incidents?.find(e=>e.uid===event.chaosUid)
  const contacts=special?.category==='Global'?Object.values(special.contacts).map(c=>c.start).filter(t=>t!==null):[]
- const moment=contacts.length?Math.min(...contacts):event.time
+ const firstFall=special?.key==='sinkhole'?Object.values(special.contacts).map(c=>c.fallTime).filter(Number.isFinite).sort((a,b)=>a-b)[0]:undefined
+ const moment=firstFall??(contacts.length?Math.min(...contacts):event.time)
  const extended=special&&['ufo','milk','sheep','sinkhole','carrot','hounds','loop'].includes(special.key)
- return {kind:'Incident',id:event.id,eventTime:moment,label:event.kind,chaosKey:event.chaosKey,focusX:event.focusX,from:Math.max(0,(extended?special.start:moment)-1.1),to:Math.min(race.endTime,extended?Math.min(special.end,moment+9.5):moment+(special?3.8:2.25))}
+ return {kind:'Incident',id:event.id,eventTime:moment,label:Number.isFinite(firstFall)?'Falls into sinkhole':event.kind,chaosKey:event.chaosKey,focusX:event.focusX,from:Math.max(0,(Number.isFinite(firstFall)?firstFall:extended?special.start:moment)-1.1),to:Math.min(race.endTime,extended?Math.min(special.end,moment+(Number.isFinite(firstFall)?4.5:9.5)):moment+(special?3.8:2.25))}
 }
 function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,split,parade,enclosure=false}){
  const stats=raceStandings(field,frame,race?.rank||[],t),leader=stats.rows.find(h=>!h.out)
@@ -60,7 +61,7 @@ function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,sp
  const recent=race.events.filter(e=>e.time<=t&&(e.chaosKey?(race.incidents?.find(i=>i.uid===e.chaosUid)?.end??e.time+5)>t:e.time>t-2.8)&&(e.chaosKey||['Falling','Jockey falls','Jockey remounted','Jockey remounting','Rearing','Retired','Collision','Temper tantrum'].includes(e.kind))).at(-1)
  const final=distance<=LAP,section=winner?'FIRST PAST THE POST':final?'FINAL LAP':'LAP 1 OF 2'
  const rows=stats.rows.slice(0,4).map(h=>({id:h.id,name:h.name,caption:String(h.position),value:h.out?'DNF':h.time!==undefined?'FIN':h.position===1?'LEAD':h.gap}))
- return {...base,section,headline:winner?'#'+(winner.id+1)+' '+winner.name:recent?(recent.category==='Global'?'TRACK HAZARD':'#'+(recent.id+1)+' '+field[recent.id].name):leader?'#'+(leader.id+1)+' '+leader.name:'Race in progress',detail:winner?stats.done+' of '+field.length+' finished'+(stats.outs?' · '+stats.outs+' DNF':''):recent?(recent.chaosKey?chaosEventDetail(recent,race,t):recent.kind):split!==null&&split!==undefined&&t>=split&&t<split+6?'600 m split · '+raceClock(split):distance+' m to go',rows,variant:'live',camera:shot?.kind==='Finish'?'Finish line':shot?.kind==='Grandstand'?'Grandstand':shot?.kind==='Rail'?'Rail camera':'Trackside'}
+ return {...base,section,headline:winner?'#'+(winner.id+1)+' '+winner.name:recent?(recent.category==='Global'?'TRACK HAZARD':'#'+(recent.id+1)+' '+field[recent.id].name):leader?'#'+(leader.id+1)+' '+leader.name:'Race in progress',detail:winner?stats.done+' of '+field.length+' finished'+(stats.outs?' · '+stats.outs+' DNF':''):recent?(recent.chaosKey?chaosEventDetail(recent,race,t):recent.reason==='Sinkhole'?'DNF — sinkhole':recent.kind):split!==null&&split!==undefined&&t>=split&&t<split+6?'600 m split · '+raceClock(split):distance+' m to go',rows,variant:'live',camera:shot?.kind==='Finish'?'Finish line':shot?.kind==='Grandstand'?'Grandstand':shot?.kind==='Rail'?'Rail camera':'Trackside'}
 }
 let broadcastHTML=''
 function broadcastText(id,value){const el=$(id);if(el.textContent!==value)el.textContent=value}

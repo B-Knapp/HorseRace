@@ -19,8 +19,8 @@ function renderStandings(frame,t,force=false){
  lastStatsPhase=phase;lastStatsTime=t
  const stats=raceStandings(field,frame,race?.rank||[],t)
  $('mode').textContent=(phase===2?'OFFICIAL ORDER':phase===3?'REPLAY STANDINGS':'LIVE STANDINGS')+' • '+stats.running+' running / '+stats.done+' finished / '+stats.outs+' out'
- const status=h=>h.out?'OUT / DNF':h.state==='Finished'?'Finished'+(h.riderState==='Mounted'?'':' / riderless'):h.riderState!=='Mounted'&&h.state!=='Waiting for jockey'?h.state+' / '+(h.riderState==='Left behind'?'Riderless':h.riderState):h.state
- const stateClass=h=>h.out?'state-out':h.state==='Finished'?'state-finished':['Falling','Down','Recovering','Rearing','Stumbling','Temper tantrum','Backing away','Swerving out','Swerving in','Sliding on marbles','Bounced off tunnel','Full thrust','Sputtering engine','Erratic thrust','Spectacular kick','Glancing kick','Small shove','Piano bonk','Narrow escape','Glancing blow','Dodging falling object','Abducted','Being milked','Milking attendant approaching','Caught in tractor beam','Yielding to sheep','Skirting sinkhole','Scrambling around sinkhole','Approaching loop','Looping the loop',...Object.values(chaosDefinitions).flatMap(e=>e.outcomes||[])].includes(h.state)?'state-incident':''
+ const status=h=>h.out?'OUT / DNF'+(h.outReason?' · '+h.outReason:''):h.state==='Finished'?'Finished'+(h.riderState==='Mounted'?'':' / riderless'):h.riderState!=='Mounted'&&h.state!=='Waiting for jockey'?h.state+' / '+(h.riderState==='Left behind'?'Riderless':h.riderState):h.state
+ const stateClass=h=>h.out?'state-out':h.state==='Finished'?'state-finished':['Falling','Down','Recovering','Rearing','Stumbling','Temper tantrum','Backing away','Swerving out','Swerving in','Sliding on marbles','Bounced off tunnel','Full thrust','Sputtering engine','Erratic thrust','Spectacular kick','Glancing kick','Small shove','Piano bonk','Narrow escape','Glancing blow','Dodging falling object','Abducted','Being milked','Milking attendant approaching','Caught in tractor beam','Yielding to sheep','Skirting sinkhole','Scrambling around sinkhole','Falling into sinkhole','Approaching loop','Looping the loop',...Object.values(chaosDefinitions).flatMap(e=>e.outcomes||[])].includes(h.state)?'state-incident':''
  $('standingsRows').innerHTML=stats.rows.map(h=>{
   const c=(h.position===1&&h.x>0?' race-lead':'')+(tickets.some(b=>b?.runner===h.id)?' bet-row':'')
   const pos=h.position==='DNF'?'DNF':h.x===0&&t<.1?'—':h.position
@@ -161,7 +161,7 @@ function recordedFrame(race,t){
  const f=clamp(t*Hz,0,race.frames.length-1),k=Math.floor(f)
  return race.frames[k].map((h,i)=>{
   const next=race.frames[k+1]?.[i]||h,out={...h}
-  for(const key of ['x','y','v','speed','cycle','energy','fallPose','rearPose','lateralSpeed','riderBlend','riderHang','riderX','riderY','riderHeight','riderRoll','riderPitch','riderSpeed','riderCycle','air','wobble'])out[key]+=(next[key]-h[key])*(f-k)
+  for(const key of ['x','y','v','speed','cycle','energy','fallPose','rearPose','lateralSpeed','riderBlend','riderHang','riderX','riderY','riderHeight','riderRoll','riderPitch','riderSpeed','riderCycle','air','wobble','sinkDepth'])out[key]=(h[key]??0)+((next[key]??0)-(h[key]??0))*(f-k)
   out.riderAnim=clamp(h.riderAnim+(h.riderState===next.riderState?next.riderAnim-h.riderAnim:1-h.riderAnim)*(f-k),0,1)
   out.motion=motionAt(race.frames,f,i)
   return out

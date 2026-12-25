@@ -101,6 +101,12 @@ function createRaceAudio(){
    for(const e of race?.incidents||[]){
     if(e.start>lastTime&&e.start<=t)chaosSound(e,false,cam)
     if(e.impact>e.start&&e.impact>lastTime&&e.impact<=t)chaosSound(e,true,cam)
+    if(e.key==='sinkhole')for(const c of Object.values(e.contacts)){
+     if(Number.isFinite(c.fallTime)&&c.fallTime>lastTime&&c.fallTime<=t){
+      const [x,z]=track(c.fallX,c.fallLane),{pan,atten}=spatial({x,z},cam)
+      play(thump,.73*Math.max(.3,atten),.48,pan);play(rocketNoise,.42*Math.max(.3,atten),1.3,pan)
+     }
+    }
    }
   }
   // Walk sounds during the staged parade; use only the featured runner's pace.

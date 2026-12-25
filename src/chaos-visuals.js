@@ -99,6 +99,8 @@ function makeChaosVisuals(T,scene){
    ell(g,leather,-.67,2.08,0,.72,1.65,.73);cyl(g,trim,-.67,3.35,0,.74,.74,.25)
    for(let i=0;i<5;i++){const lace=box(g,trim,-.05,1.45+i*.30,0,.11,.10,1.06);lace.rotation.x=(i%2?.14:-.14)}
    cyl(g,mat(0xd5d8cf),-.67,4.10,0,.60,.6,1.45)
+   // Rebase the model on the top of the shaft for a proper swinging leg.
+   for(const part of g.children){part.position.x+=.67;part.position.y-=4.10}
   }else if(key==='piano'){
    const wood=mat(0x271b1a,{roughness:.36}),polish=mat(0x442b24,{roughness:.29}),white=mat(0xf6f1df)
    // Upright piano with recognisable keyboard, brass pedals, legs and lid.
@@ -178,10 +180,9 @@ function makeChaosVisuals(T,scene){
     for(const [i,f] of p.flame.entries()){f.visible=power>.03;f.scale.set(.85,.45+power*1.35+.16*Math.sin(age*36+i),.85)}
     for(const [i,o] of p.smoke.entries()){o.visible=age>.6;o.position.y=.10*Math.sin(i*.9+age*4);o.scale.setScalar(.17+i%7*.048+Math.sin(age*3+i)*.04)}
    }else if(e.key==='boot'){
-    const u=motionEase(0,1.05,age),after=Math.max(0,t-e.impact)
-    const m=t<e.impact?h.x-5+u*1.0:(e.impactX??h.x)-4+Math.min(3,after*7)
-    place(g,m,t<e.impact?h.y:e.impactLane??h.y,12*(1-u)+Math.max(0,after-.40)*8);g.rotation.z=-.24+u*.37
-    g.scale.setScalar(1.10)
+    const kick=bootKickPose(e,t,h)
+    place(g,kick.m,kick.lane,kick.height);g.rotation.order='YXZ';g.rotation.z=kick.angle
+    g.scale.setScalar(kick.scale)
    }else if(e.key==='piano'){
     const u=clamp(age/1.4,0,1),after=Math.max(0,t-e.impact),dodge=e.outcome==='Narrow escape'?1.9:e.outcome==='Glancing blow'?.85:0
     const impactX=e.impactX??h.x,impactLane=e.impactLane??h.y
@@ -231,7 +232,16 @@ function makeChaosVisuals(T,scene){
     }
    }else if(e.key==='sinkhole'){
     place(g,e.x+3,0);const opening=motionEase(0,1.3,age)
-    g.scale.set(Math.max(.01,opening),1,Math.max(.01,opening));for(const [i,k] of p.keys.entries())k.position.y=.25+Math.max(0,age*(1.7+i%3*.25)-age*age*2)
+    g.scale.set(Math.max(.01,opening),1,Math.max(.01,opening))
+    // Falling racers kick loose a second flurry of turf and stones.
+    const fallTimes=Object.values(e.contacts).map(c=>c.fallTime).filter(Number.isFinite)
+    const recent=fallTimes.filter(a=>a<=t&&t-a<1.2).at(-1)
+    const burst=recent===undefined?age:t-recent
+    for(const [i,k] of p.keys.entries()){
+     const a=i*2.4,b=Math.max(0,burst*(1.7+i%3*.25)-burst*burst*2)
+     k.position.set((6.1+b*.9)*Math.cos(a),.25+b,(5+b*.5)*Math.sin(a))
+     k.rotation.set(i+b*2,2*i,.4*i+b*2)
+    }
    }else if(e.key==='loop'){
     place(g,(e.impactX??h.x)-1.85,e.impactLane??h.y)
     const opening=motionEase(0,1.1,age),closing=motionEase(6.6,8,age);g.position.y=-7*(1-opening+closing)
