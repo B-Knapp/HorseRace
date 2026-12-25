@@ -136,3 +136,11 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 ## 0.9.8 - Buffalo temporarily benched
 
 - The buffalo is disabled in the active roster by setting `buffaloEnabled=false` in `index.html`. It is not loaded or selected, even via the old `?animal=buffalo` preview URL. Its GLB, animation and rider integration remain intact; set the flag to `true` to bring it back. All six other exotics continue to rotate as before.
+
+## 0.10.0 - Television broadcast pass
+
+- Restyled the race viewport as a fictional period TV broadcast with a compact network/race identifier, race clock, live distance/lap information, four-runner running order, incident captions and official podium with recorded time margins. The race clock is simulation time, not accelerated wall-clock playback.
+- A six-second stationary starting-gate presentation introduces all eight runners in gate order; the clock and gate stay stopped until the actual launch. Existing minimum editorial shot length and predictive incident cuts are unchanged.
+- Finish-line replay now runs before and through the finish at quarter speed, with timing disclosed only as each runner crosses. Margins of 0.25 seconds or less trigger an automatic replay; it can be skipped. Manual finish replay and, when applicable, a major-incident replay are available after the race. Payouts are settled exactly once, only after the entire field finishes or retires. The official result cuts to a trackside winner shot.
+- No race simulation, odds, roster, assets, or hot-seat save format changes. The buffalo remains disabled. Oval overview and animation lab remain available outside the broadcast overlay. A true slit-scan photo finish and physical parade/winner's enclosure are future additions.
+- Run `node test-broadcast.cjs` for the gate intro, split timing, event/replay disclosure and close-finish checks. `node test.cjs` covers race simulation and hot-seat state transitions; `node test-visuals.cjs` checks scenery and deterministic dust rendering.

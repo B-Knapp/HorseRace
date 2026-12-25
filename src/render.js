@@ -65,29 +65,29 @@ function init3(asset){
  const dust=makeHoofDust(T,s)
  let inspect=false,previewStart=performance.now()
  const inspectButton=document.createElement('button')
- inspectButton.style.cssText='position:absolute;right:10px;top:104px;z-index:2;background:#071d20dc'
+
  inspectButton.textContent='Animation lab'
  const previewSelect=document.createElement('select')
- previewSelect.style.cssText='position:absolute;right:10px;top:150px;z-index:2;background:#071d20dc;color:inherit;padding:7px;border:1px solid #305053;border-radius:6px'
+
  previewSelect.setAttribute('aria-label','Animation preview')
  motionPreviews.forEach(([label],i)=>{const option=document.createElement('option');option.value=i;option.textContent=label;previewSelect.append(option)})
  previewSelect.value='2';previewSelect.hidden=true
  previewSelect.onchange=()=>{previewStart=performance.now()}
  const rateButton=document.createElement('button');let previewRate=1
- rateButton.style.cssText='position:absolute;right:10px;top:192px;z-index:2;background:#071d20dc;padding:7px 12px'
+
  rateButton.textContent='Speed: 1×';rateButton.hidden=true
  rateButton.onclick=()=>{previewRate=previewRate===1?.5:previewRate===.5?.25:1;previewStart=performance.now();rateButton.textContent='Speed: '+previewRate+'×'}
  $('angle').after(inspectButton,previewSelect,rateButton)
  inspectButton.onclick=()=>{inspect=!inspect;previewStart=performance.now();inspectButton.textContent=inspect?'Exit animation lab':'Animation lab'}
- let canvas=r.domElement;view.replaceWith(canvas)
- let wide=false
+ let canvas=r.domElement;canvas.id='view';view.replaceWith(canvas)
  $('angle').hidden=false
- $('angle').onclick=()=>{wide=!wide;$('angle').textContent=wide?'Broadcast':'Oval view'}
+ $('angle').onclick=()=>{overview=!overview;$('angle').textContent=overview?'Broadcast':'Oval view'}
  draw3=(xs,lead,t,frame)=>{
  let w=canvas.clientWidth,h=canvas.clientHeight
  if(canvas.width!==Math.floor(w*r.getPixelRatio())||canvas.height!==Math.floor(h*r.getPixelRatio()))r.setSize(w,h,false)
  cam.aspect=w/h;cam.updateProjectionMatrix()
  const preview=inspect&&phase===0
+ $('broadcastScreen').classList.toggle('lab',preview)
  gate.pose(t,preview)
  inspectButton.hidden=phase!==0
  previewSelect.hidden=rateButton.hidden=!preview
@@ -108,7 +108,8 @@ function init3(asset){
    pose(frame[i],field[i].stride,phase===0?performance.now()/1000:t)
   }
  })
- editorialCamera(cam,s,T,frame,lead,wide,phase===3||phase===2,currentShot)
+ $('angle').disabled=phase===3
+ editorialCamera(cam,s,T,frame,lead,overview&&phase!==3,false,currentShot)
  if(preview){
   const incident=+previewSelect.value>=16
   cam.fov=incident?33:32;cam.updateProjectionMatrix()

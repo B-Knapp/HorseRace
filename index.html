@@ -1,6 +1,6 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>ITRF • Bellweather Park</title>
 <style>
-*{box-sizing:border-box}body{background:#081d21;color:#f3f3df;margin:0 auto;max-width:1220px;padding:2vw;font:15px Arial}header,footer,section{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}strong{font:italic 900 30px Arial;letter-spacing:-2px;color:#dcff68}small,b{letter-spacing:1.5px;font-size:11px}small{color:#abcbc6}main{position:relative;margin:16px 0}canvas{width:100%;height:clamp(260px,33vw,445px);display:block;border-radius:12px}#tag,#order{position:absolute;background:#05191deb;padding:10px 16px;border-radius:6px;left:12px;top:12px;font-weight:bold}#order{top:auto;bottom:12px;max-width:94%}article{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}button,input{font:inherit;background:#163438;color:inherit;border:1px solid #305053;border-radius:7px;padding:10px;cursor:pointer}article button{display:flex;align-items:center;gap:12px;text-align:left}button:hover,.pick{border-color:#dcff68;background:#254744}i{padding:6px 10px;border-radius:4px;font-weight:bold;color:white;text-shadow:0 1px 3px black}em{margin-left:auto;font:bold 17px monospace;color:#dcff68}#go{background:#dcff68;color:#092125;font-weight:bold;padding:14px 28px}input{width:92px}footer{padding:14px 0}#result{line-height:1.7;color:#dcff68}button:disabled{cursor:default} @media(max-width:740px){article{grid-template-columns:1fr}header small{display:none}}
+*{box-sizing:border-box}body{background:#081d21;color:#f3f3df;margin:0 auto;max-width:1220px;padding:2vw;font:15px Arial}header,footer,section{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}strong{font:italic 900 30px Arial;letter-spacing:-2px;color:#dcff68}small,b{letter-spacing:1.5px;font-size:11px}small{color:#abcbc6}main{position:relative;margin:16px 0}canvas{width:100%;height:clamp(260px,33vw,445px);display:block;border-radius:12px}article{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}button,input{font:inherit;background:#163438;color:inherit;border:1px solid #305053;border-radius:7px;padding:10px;cursor:pointer}article button{display:flex;align-items:center;gap:12px;text-align:left}button:hover,.pick{border-color:#dcff68;background:#254744}i{padding:6px 10px;border-radius:4px;font-weight:bold;color:white;text-shadow:0 1px 3px black}em{margin-left:auto;font:bold 17px monospace;color:#dcff68}#go{background:#dcff68;color:#092125;font-weight:bold;padding:14px 28px}input{width:92px}footer{padding:14px 0}#result{line-height:1.7;color:#dcff68}button:disabled{cursor:default} @media(max-width:740px){article{grid-template-columns:1fr}header small{display:none}}
 #telemetry{display:block;margin:8px 0 16px;color:#dcff68}article button{flex-wrap:wrap} article small{display:block!important;letter-spacing:.5px}button[hidden]{display:none}#result{padding-bottom:16px}[hidden]{display:none!important}
 #standings{margin:12px 0;overflow-x:auto;border:1px solid #305053;border-radius:8px}
 #standings table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:left}
@@ -32,11 +32,12 @@
 #setupForm h2{margin:0 0 8px}#setupForm p{color:#abcbc6;line-height:1.5}#playerFields{display:grid;gap:10px;margin:18px 0}#playerFields label{display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center}#playerFields input{width:100%;min-width:0;cursor:text}
 .setup-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}#startGame{background:#dcff68;color:#092125;font-weight:bold;flex:1}#setupError{color:#ffc4aa;min-height:18px;font-size:13px}
 </style>
+<link rel="stylesheet" href="src/broadcast.css?v=0.10.0">
 <header><div><strong>ITRF ///</strong>　<small>INTERNATIONAL THOROUGHBRED RACING FEDERATION</small></div><div id=headerActions><div id=bank></div><button id=newGame>New game</button></div></header><div id=playerbar aria-label="Players"></div>
-<main><button hidden id="angle" style="position:absolute;right:10px;top:56px;z-index:2;background:#071d20dc">Oval view</button><canvas id=view></canvas><div id=tag></div><div id=order></div></main><small id=telemetry></small>
+<main><div class="broadcast-screen" id="broadcastScreen"><canvas id=view></canvas><div id="tvOverlay"><div class="tv-top"><div class="tv-network"><span class="tv-brand">ITRF</span><span class="tv-race" id="tvRace"></span></div><div class="tv-clockbox"><span id="tvStatus" class="tv-status"></span><div class="tv-clock"><span id="tvClockLabel"></span><b id="tvClock"></b></div></div></div><div class="tv-bottom"><div id="tvCamera" class="tv-camera" hidden></div><div id="tvLower" class="tv-lower"></div></div></div></div><div id="viewControls"><button hidden id="angle">Oval view</button></div></main><small id=telemetry></small>
 <section><b id=heading></b><small id=mode>WIN MARKET • DECIMAL ODDS</small></section>
 <div id="bettypes" style="margin:14px 0;display:flex;gap:6px;flex-wrap:wrap" role="group" aria-label="Bet type"><button id=m0>Win · 1st</button><button id=m1>Place · Top 2</button><button id=m2>Show · Top 3</button></div><article id=card></article><div hidden id="standings"><table aria-label="Race standings"><thead><tr><th>Pos</th><th>Runner</th><th>Status</th><th class="numeric">Gap / time</th><th class="numeric">km/h</th><th class="numeric stamina-col">Stamina</th></tr></thead><tbody id="standingsRows"></tbody></table></div>
-<footer><label id="stakeLabel">Stake　<input id=stake type=number min=1 value=100></label><span id=ticket></span><button hidden id=skipBet>Pass</button><button hidden id=replay>Finish replay</button><button id=go></button></footer><div id=result></div>
+<footer><label id="stakeLabel">Stake　<input id=stake type=number min=1 value=100></label><span id=ticket></span><button hidden id=skipBet>Pass</button><button hidden id=replay>Finish replay</button><button hidden id=incidentReplay>Incident replay</button><button hidden id=skipReplay>Skip replay</button><button id=go></button></footer><div id=result></div>
 <div id=setup hidden role="dialog" aria-modal="true" aria-labelledby="setupTitle"><form id=setupForm><h2 id=setupTitle>New game</h2><p>Play solo or share the screen. Each player starts with 10,000 fictional credits and places one bet per race.</p><div id=playerFields></div><div class="setup-actions"><button type=button id=addPlayer>+ Add player</button><button type=button id=removePlayer>− Remove player</button></div><p id=setupError role=alert></p><div class="setup-actions"><button type=button id=cancelSetup>Cancel</button><button type=submit id=startGame>Start game</button></div></form></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script>const cowAssetPath="./assets/cow.glb?v=0.9.0";const camelAssetPath="./assets/camel.glb?v=0.9.1";const donkeyAssetPath="./assets/donkey.glb?v=0.9.2";const reindeerAssetPath="./assets/reindeer.glb?v=0.9.3";const stagAssetPath="./assets/red-deer-stag.glb?v=0.9.4";const rhinoAssetPath="./assets/rhino.glb?v=0.9.5";const buffaloEnabled=false;const buffaloAssetPath=buffaloEnabled?"./assets/buffalo.glb?v=0.9.7":null;</script>
@@ -44,7 +45,7 @@
 <script src="src/jockey.js?v=0.9.6"></script>
 <script src="src/race.js?v=0.9.6"></script>
 <script src="src/market.js?v=0.9.6"></script>
-<script src="src/camera.js?v=0.9.6"></script>
+<script src="src/camera.js?v=0.10.0"></script>
 <script src="src/runner-data.js?v=0.9.6"></script>
 <script src="src/runner-motion.js?v=0.9.6"></script>
 <script src="src/jockey-data.js?v=0.9.6"></script>
@@ -55,8 +56,9 @@
 <script src="src/venue.js?v=0.9.6"></script>
 <script src="src/scenery.js?v=0.9.6"></script>
 <script src="src/dust.js?v=0.9.6"></script>
-<script src="src/render.js?v=0.9.6"></script>
+<script src="src/render.js?v=0.10.0"></script>
 <script src="src/standings.js?v=0.9.6"></script>
 <script src="src/hotseat.js?v=0.9.6"></script>
-<script src="src/game.js?v=0.9.6"></script>
-<small>ITRF 0.9.8-dev　 /　 Horse by Quaternius · CC0　 /　 Independent jockeys / Cow by <a style="color:#abcbc6" href="https://www.fab.com/listings/01a64d14-45b2-461c-ad7e-f35f8199406c" target="_blank" rel="noopener">RetroStyle Games</a> / Camel, donkey, reindeer, stag, rhino &amp; buffalo: user-supplied GLBs; fitted animations adapted from CC0 horse</small>
+<script src="src/broadcast.js?v=0.10.0"></script>
+<script src="src/game.js?v=0.10.0"></script>
+<small>ITRF 0.10.0-dev　 /　 Horse by Quaternius · CC0　 /　 Independent jockeys / Cow by <a style="color:#abcbc6" href="https://www.fab.com/listings/01a64d14-45b2-461c-ad7e-f35f8199406c" target="_blank" rel="noopener">RetroStyle Games</a> / Camel, donkey, reindeer, stag, rhino &amp; buffalo: user-supplied GLBs; fitted animations adapted from CC0 horse</small>

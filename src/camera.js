@@ -94,16 +94,16 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  if(!shot.mount){
   if(shot.kind==='Start'){const [cx,cz]=track(15,18);shot.mount=[cx,4.8,cz]}
   else{
-  const m=h.x+Math.min(85,Math.max(25,h.speed*3));
-  const [cx,cz]=track(m,shot.kind==='Rail'?10:shot.kind==='Grandstand'?34:23);
-  shot.mount=[cx,shot.kind==='Rail'?2.4:shot.kind==='Grandstand'?10:5.5,cz];
+  const m=shot.kind==='Winner'?h.x+9:h.x+Math.min(85,Math.max(25,h.speed*3));
+  const [cx,cz]=track(m,shot.kind==='Rail'?10:shot.kind==='Grandstand'?34:shot.kind==='Winner'?12:23);
+  shot.mount=[cx,shot.kind==='Rail'?2.4:shot.kind==='Grandstand'?10:shot.kind==='Winner'?3.4:5.5,cz];
   }
  }
  const [cx,cy,cz]=shot.mount;
  cam.position.set(cx,cy,cz);
  cam.lookAt(x,1.4,z);
  const distance=Math.hypot(cx-x,cy-1.4,cz-z);
- const width=opening?opening.width:shot.kind==='Incident'?18:32;
+ const width=opening?opening.width:shot.kind==='Incident'?18:shot.kind==='Winner'?13:32;
  cam.fov=Math.max(12,Math.min(65,2*Math.atan(width/(2*Math.max(.5,cam.aspect)*Math.max(1,distance)))*180/Math.PI));
  cam.updateProjectionMatrix();
 }

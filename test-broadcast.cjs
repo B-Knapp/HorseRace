@@ -1,0 +1,26 @@
+// Focused, deterministic broadcast tests: the editorial layer must not disclose a result early.
+const fs=require('node:fs'),assert=require('node:assert/strict'),read=n=>fs.readFileSync('src/'+n+'.js','utf8')
+eval(['field','race','jockey','standings','camera','broadcast'].map(read).join('\n')+`
+const field=createField(()=>.4),frame=initial(field)
+assert.equal(raceClock(69.81),'1:09.8');assert.equal(raceClock(-1),'0:00.0')
+assert.equal(firstCrossing([[{x:0}],[{x:10}],[{x:20}]],15),1.5/Hz)
+const race={frames:[frame],rank:[{id:0,time:72},{id:1,time:72.105},{id:2,time:76}],endTime:80,events:[{id:3,time:22,kind:'Falling'},{id:4,time:44,kind:'Rearing'}]}
+let input={phase:1,t:0,race,field,frame,number:1,remaining:GATE_PRESENTATION_MS,split:36,shot:{kind:'Start'}}
+let x=broadcastInfo(input);assert.equal(x.status,'AT THE GATE');assert.equal(x.rows.length,4)
+const gates=x.rows.map(r=>field[r.id].gate)
+x=broadcastInfo({...input,remaining:1});assert.deepEqual([...gates,...x.rows.map(r=>field[r.id].gate)],[0,1,2,3,4,5,6,7])
+x=broadcastInfo({...input,t:1,remaining:0});assert.equal(x.status,'LIVE');assert(!x.rows.some(r=>r.value==='FIN'))
+x=broadcastInfo({...input,t:22-.01,remaining:0});assert(!x.detail.includes('Falling'))
+x=broadcastInfo({...input,t:22.01,remaining:0});assert.equal(x.detail,'Falling')
+x=broadcastInfo({...input,t:36.1,remaining:0});assert(x.detail.startsWith('600 m split'))
+const clip=finishReplayClip(race);assert(clip.close);assert(clip.from<72&&clip.to>72.105)
+assert(!finishReplayClip({...race,rank:[race.rank[0],{id:1,time:73}]}).close)
+assert.equal(finishReplayClip({...race,rank:[]}),null)
+x=broadcastInfo({...input,phase:3,t:71.99,clip});assert.equal(x.status,'REPLAY');assert.equal(x.rows.length,0)
+x=broadcastInfo({...input,phase:3,t:72.05,clip});assert.equal(x.rows.length,1);assert(!x.detail.includes('Margin'))
+x=broadcastInfo({...input,phase:3,t:72.2,clip});assert.equal(x.rows.length,2);assert(x.detail.includes('0.105'))
+x=broadcastInfo({...input,phase:2,t:80,remaining:0});assert.equal(x.status,'RESULT');assert.equal(x.rows.length,3);assert.equal(x.rows[1].value,'+0.105 s')
+const incident=incidentReplayClip(race);assert.equal(incident.kind,'Incident');assert.equal(incident.id,3);assert(incident.from<22&&incident.to>22)
+x=broadcastInfo({...input,phase:3,t:incident.from,clip:incident});assert(!x.detail.includes('Falling'))
+console.log('Gate introductions, live clock, split time, no future-event spoilers, close finishes, replay margins and incident selection passed')
+`)

@@ -28,7 +28,7 @@ function renderStandings(frame,t,force=false){
   return '<tr class="'+c+'"><td>'+pos+'</td><td class="runner-name"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+'</td><td class="'+stateClass(h)+'">'+status(h)+'</td><td class="numeric">'+gap+'</td><td class="numeric">'+(h.out||h.time!==undefined?'—':Math.round(h.speed*3.6))+'</td><td class="numeric stamina-col">'+(h.out||h.time!==undefined?'—':energy+'% <span class="energy '+(energy<25?'energy-low':'')+'"><span style="width:'+energy+'%"></span></span>')+'</td></tr>'
  }).join('')
 }
-let shotPlan=[],currentShot={kind:'Tracking'}
+let shotPlan=[],currentShot={kind:'Start'},gateShot={kind:'Start'},winnerShot={kind:'Finish'},replayClip=null,replayShot=null,halfwaySplit=null,overview=false
 let session=null,activePlayer=-1,tickets=[],outcomes=[],num=0,field=createField(),choice=0,phase=0,start,race,draw3,ready=false,pricing=false
 const view=$('view'),ctx=view.getContext('2d')
 let storage;try{storage=window.localStorage}catch{}
@@ -85,9 +85,10 @@ function turn(){
 }
 async function openRace(){
  num=session.raceNumber+1;phase=0;choice=0;market=0;field=createField();race=null;ready=false;pricing=true
+ gateShot={kind:'Start'};winnerShot={kind:'Finish'};replayClip=replayShot=null;halfwaySplit=null
  tickets=session.players.map(p=>p.balance>0?undefined:null);outcomes=[];activePlayer=nextPlayer(session,tickets)
  $('stake').disabled=true;showStandings(false);$('skipBet').hidden=true
- $('go').disabled=true;$('replay').hidden=true;$('newGame').disabled=true
+ $('go').disabled=true;$('replay').hidden=$('incidentReplay').hidden=$('skipReplay').hidden=true;$('newGame').disabled=true
  $('card').innerHTML='';$('result').textContent='';$('go').textContent='Pricing…'
  $('heading').textContent='RACE '+num+' / BELLWEATHER PARK · 1200 M TURF'
  renderPlayers();marketUI(true);await price(field)
@@ -118,36 +119,52 @@ $('go').onclick=()=>{
 }
 function beginRace(){
  activePlayer=-1;phase=1;ready=false
- $('result').textContent='';$('stake').disabled=$('go').disabled=$('newGame').disabled=true;$('skipBet').hidden=true;$('go').textContent='Racing…'
+ $('result').textContent='';$('stake').disabled=$('go').disabled=$('newGame').disabled=true;$('skipBet').hidden=true;$('go').textContent='At the gate…'
  $('ticket').textContent=tickets.filter(Boolean).length+' / '+session.players.length+' tickets locked'
- showStandings(true);renderPlayers();race=simulate(field);shotPlan=broadcastPlan(race);start=performance.now();renderStandings(initial(field),0,true)
+ showStandings(true);renderPlayers();race=simulate(field);shotPlan=broadcastPlan(race);halfwaySplit=firstCrossing(race.frames,LAP);start=performance.now();renderStandings(initial(field),0,true)
+ if(shotPlan[0]?.kind==='Start')shotPlan[0].mount=gateShot.mount
+ if(race.rank.length)winnerShot={kind:'Winner',id:race.rank[0].id}
 }
-function finish(){
+function resultControls(){
+ $('replay').hidden=!race.rank.length;$('incidentReplay').hidden=!incidentReplayClip(race);$('skipReplay').hidden=true
+ $('go').disabled=$('newGame').disabled=false
+ $('go').textContent=session.players.some(p=>p.balance>0)?'Next race':'New game'
+}
+function startReplay(clip,now=performance.now()){
+ if(phase!==2||!clip)return
+ phase=3;start=now;replayClip=clip;replayShot={kind:clip.kind,id:clip.id,label:clip.label}
+ $('go').disabled=$('newGame').disabled=true;$('replay').hidden=$('incidentReplay').hidden=true;$('skipReplay').hidden=false
+}
+function endReplay(){
+ if(phase!==3)return
+ phase=2;resultControls()
+}
+function finish(now){
  if(phase!==1)return
  phase=2;outcomes=settleSession(session,tickets,race.rank);saveSession(storage,session)
- $('replay').hidden=!race.rank.length;$('go').disabled=$('newGame').disabled=false
- $('go').textContent=session.players.some(p=>p.balance>0)?'Next race':'New game'
+ resultControls()
  $('result').textContent=race.rank.length?'Official result: '+race.rank.slice(0,3).map((h,i)=>(i+1)+'. '+h.name).join(' · '):'Official result: no finishers'
  renderPlayers()
+ const clip=finishReplayClip(race)
+ // A tight finish earns an automatic replay; ordinary finishes go straight to results.
+ if(clip?.close)startReplay(clip,now)
 }
-$('replay').onclick=()=>{
- if(phase!==2||!race.rank.length)return
- phase=3;start=performance.now();$('go').disabled=$('newGame').disabled=true;$('replay').hidden=true
-}
+$('replay').onclick=()=>startReplay(race&&finishReplayClip(race))
+$('incidentReplay').onclick=()=>startReplay(race&&incidentReplayClip(race))
+$('skipReplay').onclick=endReplay
 function tick(now){
- let frame=initial(field),t=0
+ let frame=initial(field),t=0,remaining=0
  if(phase){
   // A queued animation frame may predate the click that started playback.
   const elapsed=Math.max(0,now-start)
-  const winnerTime=race.rank[0]?.time??race.endTime
-  const end=phase===3?winnerTime:race.endTime
   if(phase===1){
-   t=Math.min(end,elapsed*.0015)
-   if(t>=end)finish()
+   remaining=Math.max(0,GATE_PRESENTATION_MS-elapsed)
+   t=Math.min(race.endTime,Math.max(0,elapsed-GATE_PRESENTATION_MS)*LIVE_RATE)
+   if(t>=race.endTime){finish(now);if(phase===3)t=replayClip.from}
   }else if(phase===3){
-   t=Math.min(end,end-1.25+elapsed*.00025)
-   if(t>=end){phase=2;$('go').disabled=$('newGame').disabled=false;$('replay').hidden=false}
-  }else t=end
+   t=Math.min(replayClip.to,replayClip.from+elapsed*REPLAY_RATE)
+   if(t>=replayClip.to){endReplay();t=race.endTime}
+  }else t=race.endTime
   const f=clamp(t*Hz,0,race.frames.length-1),k=Math.floor(f)
   frame=race.frames[k].map((h,i)=>{
    const next=race.frames[k+1]?.[i]||h,out={...h}
@@ -157,14 +174,12 @@ function tick(now){
    return out
   })
  }
- let xs=frame.map(h=>h.x),lead=Math.max(...xs),leader=xs.indexOf(lead)
- const liveLeader=frame.map((h,id)=>({h,id})).filter(r=>r.h.state!=='Retired').sort((a,b)=>b.h.x-a.h.x)[0]?.id??leader
- currentShot=phase===1?broadcastShot(shotPlan,t,lead):{kind:phase===0?'Start':'Finish'}
- $('tag').textContent=phase===3?'REPLAY • ¼ SPEED':phase===2&&!race.rank.length?'OFFICIAL / NO FINISHERS':phase===2?'OFFICIAL • '+race.rank[0].name+' +'+((race.rank[1]?.time??race.rank[0].time)-race.rank[0].time).toFixed(3)+' s':phase===1&&race.rank.length&&t>=race.rank[0].time?'WINNER • '+race.rank[0].name+' • '+race.rank.filter(h=>h.time<=t).length+'/'+field.length+' finished • '+race.events.filter(e=>e.kind==='Retired'&&e.time<=t).length+' DNF':phase?'LIVE • LAP '+Math.min(2,Math.floor(lead/LAP)+1)+'/2 • '+Math.max(0,Math.ceil(DISTANCE-lead))+' m left':'BELLWEATHER PARK • 1200 M'
- $('order').textContent=phase===1&&race.rank.length&&t>=race.rank[0].time?'Waiting for remaining runners':phase?'Leader • '+field[liveLeader].name:'Pick a winner below'
- const recent=phase===1?race.events.filter(e=>e.time<=t&&e.time>t-2).at(-1):null
- if(recent)$('order').textContent=field[recent.id].name+' • '+recent.kind
- if(phase===1)$('order').textContent+=' | '+currentShot.kind+' CAM'
+ let xs=frame.map(h=>h.x),lead=Math.max(...xs)
+ if(phase===1&&!remaining&&$('go').textContent!=='Racing…')$('go').textContent='Racing…'
+ currentShot=phase===3?replayShot:phase===2?winnerShot:phase===1&&!remaining?broadcastShot(shotPlan,t,lead):gateShot
+ const graphics=broadcastInfo({phase,t,race,field,frame,number:num,remaining,clip:replayClip,shot:currentShot,split:halfwaySplit})
+ if(overview&&phase!==3)graphics.camera='Course overview'
+ renderBroadcast(graphics)
  if(phase)renderStandings(frame,t)
  const h=frame[choice]
  $('telemetry').textContent=phase?field[choice].name+'  /  '+h.state+'  /  '+Math.round(h.speed*3.6)+' km/h  /  '+Math.round(h.energy)+'% stamina':'G1 is the inside gate • Draw changes each race'
