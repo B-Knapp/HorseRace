@@ -40,7 +40,26 @@ assert(bg.skins[0].joints.length>=30)
 for(const n of ['Torso2','Mouth','FrontUpperLeg.L','FrontUpperLeg.R'])assert(bg.nodes.some(x=>x.name===n),n)
 for(const n of ['Idle','Walk','Gallop'])assert(bg.animations.some(a=>a.name===n&&a.channels.length>20),n)
 assert(bg.meshes.reduce((t,m)=>t+m.primitives.reduce((n,p)=>n+bg.accessors[p.indices].count/3,0),0)<30000)
-console.log('Optimized buffalo: fitted skin, heavy-body gait and three retargeted clips exported')
+// A channel count alone also passes static exports. Verify actual quaternion
+// motion in all four legs, and the imported skeleton's physical scale.
+const binaryStart=28+bu.readUInt32LE(12)
+function buffaloQuats(index){
+ const a=bg.accessors[index],v=bg.bufferViews[a.bufferView];assert.equal(a.type,'VEC4');assert.equal(a.componentType,5126)
+ const offset=binaryStart+(v.byteOffset||0)+(a.byteOffset||0),stride=v.byteStride||16
+ return Array.from({length:a.count},(_,i)=>Array.from({length:4},(_,j)=>bu.readFloatLE(offset+i*stride+4*j)))
+}
+for(const gait of ['Walk','Gallop']){
+ const a=bg.animations.find(a=>a.name===gait)
+ for(const n of ['FrontLowerLeg.L','FrontLowerLeg.R','BackLowerLeg.L','BackLowerLeg.R']){
+  const c=a.channels.find(c=>bg.nodes[c.target.node].name===n&&c.target.path==='rotation');assert(c,`${gait}: ${n} missing`)
+  const q=buffaloQuats(a.samplers[c.sampler].output),base=q[0]
+  const angle=Math.max(...q.map(v=>2*Math.acos(Math.min(1,Math.abs(v.reduce((s,x,i)=>s+x*base[i],0))))))
+  assert(angle>.10,`${gait}: ${n} has a static animation`)
+  assert(Math.hypot(...bg.nodes[c.target.node].translation)>.15,`${n}: rig is too small`)
+ }
+}
+assert.equal(bg.animations.length,3,'Only the runtime gait clips should be exported')
+console.log('Optimized buffalo: fitted skin, three retargeted clips and moving leg keyframes verified')
 eval("const cowAssetPath='cow.glb',camelAssetPath='camel.glb',donkeyAssetPath='donkey.glb',reindeerAssetPath='reindeer.glb',stagAssetPath='stag.glb',rhinoAssetPath='rhino.glb',buffaloAssetPath='buffalo.glb';\n"+['field','race','jockey','market'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')+`
 let seed=86493,random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const entries={horse:0,cow:0,camel:0,donkey:0,reindeer:0,stag:0,rhino:0,buffalo:0},wins={horse:0,cow:0,camel:0,donkey:0,reindeer:0,stag:0,rhino:0,buffalo:0},mixes=new Set()

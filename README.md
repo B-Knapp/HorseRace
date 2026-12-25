@@ -127,3 +127,8 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 - The Bureaucrat (Buffalo) joins the rotating exotic slots; `?animal=buffalo` guarantees a buffalo for testing. Race ratings, odds, and hot-seat behavior remain unchanged, so the buffalo has the same genuine chance to win as every other runner.
 - The user-supplied static buffalo mesh was reduced from roughly 800,000 triangles to about 5,400 with embedded 64px PBR textures to keep the browser download light. It now has a fitted 39-joint horse-compatible skeleton, wide-body saddle and rider stance, head/mouth attachment, independently skinned limbs, and heavy-body Idle, Walk and Gallop clips adapted from the Quaternius CC0 horse. This is a first-pass retargeted rig rather than buffalo motion capture; source/license for the original mesh was not supplied, so only the converted runtime GLB is included.
 - Run `node test-roster.cjs` for model and 280 seeded mixed-field simulations.
+
+## 0.9.7 - Buffalo gait correction
+
+- Rebuilt the buffalo with measured anatomical joint positions and a 32-joint skin. The previous export contained static gait channels and incorrectly scaled bone positions; the replacement samples the working rhino clips and transforms their rotations into the buffalo's rest-space bone axes. Retains the wider rider fit and runtime ground correction.
+- Restored the approximately 28,000-triangle model and 1K textures. The regression test now checks actual quaternion changes in all four lower legs during both walk and gallop, as well as non-tiny joint translations. Race rules and odds are unchanged.
