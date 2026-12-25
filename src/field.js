@@ -11,7 +11,7 @@ function chooseRoster(random=Math.random,available=[
  ...(typeof stagAssetPath==='string'?['stag']:[]),
  ...(typeof rhinoAssetPath==='string'?['rhino']:[])
 ,...(typeof buffaloAssetPath==='string'?['buffalo']:[])
-],preferred=typeof location!=='undefined'?new URLSearchParams(location.search).get('animal'):null){
+],preferred=typeof location!=='undefined'?(new URLSearchParams(location.search).get('incident')==='milk'?'cow':new URLSearchParams(location.search).get('animal')):null){
  const roster=names.map(name=>({name,species:'horse'}))
  if(available.length===1){const species=available[0];roster[7]={name:exoticNames[species],species}}
  else if(available.length>1){

@@ -69,6 +69,14 @@ function createRaceAudio(){
   else if(e.key==='marbles'&&!impact){for(let i=0;i<12;i++)play(clack,.075*gain,1.7+(i%5)*.24,pan,i*.035)}
   else if(e.key==='wall'&&!impact){play(thump,.64*gain,.65,pan);play(clack,.35*gain,.72,pan,.18)}
   else if(e.key==='hat'&&!impact)sweep(330,730,.18,.035*gain,pan)
+  else if(e.key==='ufo'){sweep(impact?740:190,impact?135:920,impact?1.2:.9,.075*gain,pan);sweep(impact?525:230,impact?100:770,1.1,.045*gain,pan)}
+  else if(e.key==='milk'){if(impact)for(let i=0;i<4;i++)play(clack,.12*gain,1.15+i*.1,pan,i*.16)}
+  else if(e.key==='sheep'){sweep(impact?280:420,185,.36,.055*gain,pan);play(thump,.14*gain,1.4,pan,.12)}
+  else if(e.key==='sinkhole'){play(rocketNoise,.68*gain,.53,pan);play(thump,.55*gain,.5,pan,.15)}
+  else if(e.key==='carrot'&&impact)play(clack,.12*gain,2,pan)
+  else if(e.key==='hounds'){for(let i=0;i<3;i++)play(thump,.45*gain,1.35+i*.23,pan,i*.17);sweep(245,145,.22,.075*gain,pan)}
+  else if(e.key==='loop')sweep(impact?180:410,impact?780:150,impact?1.3:.52,.07*gain,pan)
+
  }
  function spatial(hit,cam){
   if(!cam)return {atten:.54,pan:0}

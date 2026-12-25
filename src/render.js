@@ -74,8 +74,10 @@ function init3(asset){
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
  function placeRecorded(active,h,i,time){
   const [x,z,yaw]=track(h.x-1.85,h.y)
-  active.root.position.set(x,h.air||0,z);active.root.rotation.y=yaw-clamp(Math.atan2(h.lateralSpeed||0,Math.max(4,h.v)), -.43,.43)
-  active.pose(h,field[i].stride,time)
+  const loop=loopPose(race,i,time)
+  active.root.position.set(x+(loop?.offset||0)*Math.cos(yaw),loop?.height??h.air??0,z-(loop?.offset||0)*Math.sin(yaw))
+  active.root.rotation.set(0,yaw-clamp(Math.atan2(h.lateralSpeed||0,Math.max(4,h.v)), -.43,.43),loop?.angle||0,'YXZ')
+  active.pose(loop?{...h,loopVisual:true,air:loop.height}:h,field[i].stride,time)
  }
  const photoMoved=new Set()
  photoController=makePhotoFinish(T,r,photoScene,(recording,time)=>{

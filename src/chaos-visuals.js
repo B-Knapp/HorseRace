@@ -28,9 +28,43 @@ function makeChaosVisuals(T,scene){
   c.font='bold 34px Arial';c.textAlign='center';c.fillStyle='#f1e3c8';c.fillText('SHORTCUT',512,48)
   const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;return tex
  }
+ // Small articulated original actors, animated deterministically in local space.
+ function animal(g,kind,i){
+  const a=new T.Group();g.add(a)
+  const sheep=kind==='sheep',coat=mat(sheep?[0xe6e1d3,0xc5bfab,0xf4eee1][i%3]:[0x94613b,0x432b21,0xc69b68][i%3]),face=mat(sheep?0x44413b:0x4b3226),feet=mat(0x302c28)
+  if(sheep){
+   ell(a,coat,0,.69,0,.65,.48,.39)
+   for(let j=0;j<12;j++){const theta=j*2.4;ell(a,coat,.39*Math.cos(theta),.68+.26*Math.sin(theta),.28*Math.sin(theta*2),.27,.24,.24)}
+   ell(a,face,.59,.81,0,.26,.30,.22)
+   for(const z of [-.22,.22])ell(a,face,.56,.91,z,.16,.075,.17)
+  }else{
+   ell(a,coat,0,.53,0,.54,.26,.23);ell(a,coat,.46,.74,0,.24,.24,.19);ell(a,face,.66,.67,0,.22,.12,.14)
+   for(const z of [-.16,.16])ell(a,face,.42,.67,z,.13,.23,.08)
+   const tail=ell(a,coat,-.61,.72,0,.32,.075,.075);tail.rotation.z=-.64;a.tail=tail
+  }
+  const legs=[]
+  for(const x of [-.34,.34])for(const z of [-.17,.17]){
+   const l=new T.Group();a.add(l);l.position.set(x,sheep?.52:.42,z)
+   cyl(l,face,0,-.17,0,.075,.055,.39);ell(l,feet,.035,-.36,0,.11,.075,.085);legs.push(l)
+  }
+  a.legs=legs;return a
+ }
+ function human(g){
+  const a=new T.Group();g.add(a)
+  const shirt=mat(0x527a88),denim=mat(0x304f63),skin=mat(0xd4a47c),boot=mat(0x493020),straw=mat(0xc8ab61)
+  const torso=ell(a,shirt,0,.95,0,.25,.39,.19);const head=ell(a,skin,0,1.40,0,.155,.20,.15)
+  cyl(a,straw,0,1.56,0,.24,.25,.06);cyl(a,straw,0,1.65,0,.16,.18,.17)
+  const arms=[],legs=[]
+  for(const z of [-.19,.19]){
+   const arm=new T.Group();a.add(arm);arm.position.set(0,1.15,z);cyl(arm,shirt,.02,-.16,0,.085,.075,.32);ell(arm,skin,.04,-.35,0,.08,.11,.08);arms.push(arm)
+   const leg=new T.Group();a.add(leg);leg.position.set(0,.68,z*.63);cyl(leg,denim,0,-.21,0,.10,.075,.43);box(leg,boot,.08,-.50,0,.26,.17,.16);legs.push(leg)
+  }
+  a.arms=arms;a.legs=legs;return a
+ }
+ function strideActor(a,t,speed=1){for(const [i,l] of a.legs.entries())l.rotation.z=Math.sin(t*9+i*Math.PI*.73)*.62*speed}
  function build(key){
   const g=new T.Group(),dark=mat(0x1a1a20),metal=mat(0xb6bec2,{metalness:.62,roughness:.36}),red=mat(0x9b2427)
-  let flame=[],smoke=[],keys=[]
+  let flame=[],smoke=[],keys=[],actors=[],attendant=null,handle=null,pail=null,beam=null,lights=[],carrot=null
   if(key==='marbles'){
    // Instancing keeps the hundreds of glassy marbles inexpensive.
    const n=320,inst=new T.InstancedMesh(ball,mat(0xffffff,{roughness:.18,metalness:.25}),n),o=new T.Object3D(),rng=chaosRng(7832)
@@ -74,6 +108,46 @@ function makeChaosVisuals(T,scene){
    for(const side of [-1,1]){box(g,wood,.72,.42,side*1.1,.22,.76,.22);box(g,wood,-.42,.26,side*1.05,.22,.51,.22)}
    for(let i=0;i<3;i++)box(g,mat(0xcda759,{metalness:.55}),.59,.15,(i-1)*.18,.21,.06,.085)
    for(let i=0;i<12;i++){const k=box(g,i%3?white:dark,0,0,0,.25,.06,.12);k.visible=false;keys.push(k)}
+  }else if(key==='ufo'){
+   const alloy=mat(0x92aeb5,{metalness:.72,roughness:.25}),glass=mat(0x7cb8c7,{metalness:.35,roughness:.17})
+   ell(g,alloy,0,0,0,3.6,.60,3.6);ell(g,alloy,0,-.32,0,2.4,.55,2.4);ell(g,glass,0,.57,0,1.5,1.12,1.5)
+   for(let i=0;i<12;i++){const a=i*Math.PI/6;lights.push(ell(g,new T.MeshBasicMaterial({color:i%2?0x91ff8c:0x74dfff}),3.12*Math.cos(a),-.15,3.12*Math.sin(a),.25,.16,.25))}
+   beam=mesh(g,new T.CylinderGeometry(.35,2.3,1,32,1,true),new T.MeshBasicMaterial({color:0x8bffd0,transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide}),0,-5,0,1,10,1)
+   ell(g,new T.MeshBasicMaterial({color:0xc3ffe2}),0,-.78,0,.65,.1,.65)
+  }else if(key==='milk'){
+   attendant=human(g)
+   pail=new T.Group();g.add(pail)
+   cyl(pail,metal,0,.23,0,.25,.18,.43)
+   cyl(pail,mat(0xeae8dd),0,.448,0,.22,.22,.035)
+   handle=mesh(pail,new T.TorusGeometry(.25,.023,6,16,Math.PI),metal,0,.42,0);handle.rotation.y=Math.PI/2
+   box(g,mat(0x73543d),-.18,.23,1.0,.42,.10,.39);for(const x of [-.35,0])for(const z of [.84,1.16])box(g,mat(0x73543d),x,.12,z,.065,.24,.065)
+  }else if(key==='sheep'){
+   for(let i=0;i<9;i++)actors.push(animal(g,'sheep',i))
+   attendant=human(g)
+   const stick=cyl(attendant,mat(0x664b2b),.38,.56,.24,.025,.035,1.25,.20)
+  }else if(key==='carrot'){
+   cyl(g,mat(0x684d32),.88,.03,0,.035,.045,2.1,Math.PI/2)
+   cyl(g,dark,1.90,-.40,0,.013,.013,.82)
+   carrot=new T.Group();g.add(carrot);carrot.position.set(1.90,-.89,0)
+   const root=mesh(carrot,new T.ConeGeometry(.13,.48,16),mat(0xf68a1f),0,0,0);root.rotation.z=Math.PI
+   for(let i=0;i<4;i++){const leaf=ell(carrot,mat(0x4c922d),0,.27,0,.035,.16,.045);leaf.rotation.z=(i-1.5)*.5;leaf.rotation.x=(i-1.5)*.4}
+  }else if(key==='hounds'){
+   for(let i=0;i<3;i++)actors.push(animal(g,'hound',i))
+  }else if(key==='sinkhole'){
+   const soil=mat(0x6a4830),edge=mat(0x9c754d),shadow=new T.MeshBasicMaterial({color:0x191817})
+   // An irregular dark excavation decal and a raised fractured rim make the
+   // obstacle read as a hole without changing the shared ground mesh.
+   ell(g,shadow,0,.045,0,6.5,.025,5.1)
+   ell(g,mat(0x413328),0,.051,0,5.6,.029,4.15)
+   ell(g,shadow,0,.078,0,4.8,.025,3.8)
+   for(let i=0;i<30;i++){const a=i*2*Math.PI/30,r=.9+.09*Math.sin(i*2.9);const rock=ell(g,i%2?soil:edge,6.4*r*Math.cos(a),.12,4.95*r*Math.sin(a),.7+.2*Math.sin(i*3),.20+.13*Math.sin(i*4)**2,.5);rock.rotation.y=-a}
+   for(let i=0;i<12;i++){const a=i*2.4;const rock=box(g,edge,6.1*Math.cos(a),.25,5.0*Math.sin(a),.52,.31,.31);rock.rotation.set(i,2*i,.4*i);keys.push(rock)}
+  }else if(key==='loop'){
+   const steel=mat(0x788e95,{metalness:.48}),lane=mat(0x68533b),rail=mat(0xc6c8c4)
+   // The bottom tangent is aligned with the selected racer's track lane.
+   for(const side of [-1,1])mesh(g,new T.TorusGeometry(3.5,.13,10,72),steel,0,3.5,side*.87)
+   for(let i=0;i<44;i++){const a=2*Math.PI*i/44,b=box(g,i%3?lane:rail,3.5*Math.sin(a),3.5*(1-Math.cos(a)),0,.53,.12,1.85);b.rotation.z=a}
+   for(const side of [-1,1]){box(g,steel,-.25,.17,side*1.1,5.7,.30,.17);const brace=box(g,steel,-2.0,1.42,side*1.05,.13,2.9,.15);brace.rotation.z=-.47}
   }else if(key==='hat'){
    const silk=mat(0x20212b,{roughness:.85}),band=mat(0xb52d38,{roughness:.78})
    cyl(g,silk,0,.05,0,.50,.50,.09)
@@ -81,7 +155,7 @@ function makeChaosVisuals(T,scene){
    cyl(g,band,0,.18,0,.29,.29,.17)
    cyl(g,silk,0,.86,0,.34,.34,.075)
   }
-  scene.add(g);g.visible=false;return {g,flame,smoke,keys}
+  scene.add(g);g.visible=false;return {g,flame,smoke,keys,actors,attendant,handle,pail,beam,lights,carrot}
  }
  function place(group,m,lane,height=0){const [x,z,yaw]=track(m,lane);group.position.set(x,height,z);group.rotation.set(0,yaw,0)}
  const v=new T.Vector3(),q=new T.Quaternion(),offset=new T.Vector3()
@@ -114,6 +188,53 @@ function makeChaosVisuals(T,scene){
     place(g,(t<e.impact?h.x:impactX)-1.7,(t<e.impact?h.y:impactLane)+dodge,12*(1-u*u)+Math.max(0,1.25*Math.sin(after*7)*Math.exp(-after*2.8)))
     g.rotation.z=after>0?-.15*Math.sin(after*8)*Math.exp(-after):.06*Math.sin(age*4)
     for(const [i,k] of p.keys.entries()){k.visible=after>0&&after<1.4;k.position.set(Math.sin(i*2.9)*after*2,Math.max(0,1.4+after*(2+i%3)-after*after*4),Math.cos(i*2.9)*after*2);k.rotation.set(after*4+i,after*5,0)}
+   }else if(e.key==='ufo'){
+    const hold=e.outcome==='Rejected specimen'?2.9:e.outcome==='Alien turbo charge'?4.2:5.6
+    const after=t-e.impact,exit=motionEase(hold,hold+1.65,after)
+    place(g,h.x-1.85,h.y,11.5+12*(1-motionEase(0,1.4,age))+exit*21)
+    g.rotateY(age*.65);p.beam.visible=age>.6&&after<hold+.1
+    p.beam.scale.y=Math.max(.01,g.position.y-.6);p.beam.position.y=-p.beam.scale.y/2-.45
+    p.beam.material.opacity=.12+.10*Math.sin(age*7)**2
+    for(const [i,l] of p.lights.entries())l.scale.set(.20+.08*Math.sin(age*9+i)**2,.16,.20+.08*Math.sin(age*9+i)**2)
+   }else if(e.key==='milk'){
+    const after=t-e.impact,hold=e.outcome==='Interrupted milking'?2.6:e.outcome==='Full milk pail'?5.1:4
+    const entering=motionEase(0,2.1,age),leaving=motionEase(hold,hold+2,after)
+    const side=(e.impactLane??h.y)>0?-1:1
+    place(g,after<0?h.x-2.25:(e.impactX??h.x)-2.25,after<0?h.y:e.impactLane??h.y)
+    g.scale.z=side
+    const a=p.attendant;a.position.set(-.13,.04,1.0+(1-entering)*4+leaving*4);a.rotation.y=Math.PI/2
+    const seated=motionEase(0,.25,after)*(1-motionEase(hold-.2,hold+.3,after))
+    a.position.y=-.27*seated
+    for(const [i,l] of a.legs.entries())l.rotation.z=seated*(-1.0)+(1-seated)*.54*Math.sin(age*10+i*Math.PI)
+    for(const [i,l] of a.arms.entries())l.rotation.z=seated*(1.2+.30*Math.sin(age*11+i*Math.PI))
+    p.pail.position.set(.44,.02,.62+leaving*4);p.handle.rotation.z=leaving*.7
+   }else if(e.key==='sheep'){
+    place(g,e.x,0)
+    for(const [i,a] of p.actors.entries()){
+     const progress=motionEase(.4+i*.32,10+i*.32,age)
+     a.position.set((i%3-1)*1.1,.03,10.5-progress*21+Math.floor(i/3)*.95)
+     a.rotation.y=Math.PI/2;strideActor(a,age+i*.22,progress>0&&progress<1?1:0)
+    }
+    p.attendant.position.set(-1.2,0,14-24*motionEase(1.6,13.2,age));p.attendant.rotation.y=Math.PI/2;strideActor(p.attendant,age,.8)
+   }else if(e.key==='carrot'){
+    if(!n?.root.visible){g.visible=false;continue}
+    n.saddle.getWorldPosition(v);n.root.getWorldQuaternion(q);g.position.copy(v).add(offset.set(.24,.42,.08).applyQuaternion(q));g.quaternion.copy(q)
+    g.rotateZ(.11*Math.sin(age*5));p.carrot.rotation.z=.38*Math.sin(age*8)
+    p.carrot.visible=!(e.outcome==='Carrot acquired'&&t>e.impact+2)
+   }else if(e.key==='hounds'){
+    place(g,h.x-2,h.y)
+    const fading=motionEase(e.outcome==='Hounds give up'?3.4:6.4,8,age)
+    for(const [i,a] of p.actors.entries()){
+     a.position.set(-2.5-i*1.3-6*fading,.06+.065*Math.sin(age*16+i),((i%3)-1)*.84+Math.sin(age*4+i)*.25)
+     a.rotation.y=.13*Math.sin(age*5+i);strideActor(a,age*1.6+i,.95)
+     a.tail.rotation.z=-.55+.24*Math.sin(age*14+i)
+    }
+   }else if(e.key==='sinkhole'){
+    place(g,e.x+3,0);const opening=motionEase(0,1.3,age)
+    g.scale.set(Math.max(.01,opening),1,Math.max(.01,opening));for(const [i,k] of p.keys.entries())k.position.y=.25+Math.max(0,age*(1.7+i%3*.25)-age*age*2)
+   }else if(e.key==='loop'){
+    place(g,(e.impactX??h.x)-1.85,e.impactLane??h.y)
+    const opening=motionEase(0,1.1,age),closing=motionEase(6.6,8,age);g.position.y=-7*(1-opening+closing)
    }else if(e.key==='hat'){
     const head=n?.jockey?.bones?.Head||n?.jockey?.helmet
     if(!head||h.riderBlend>.5){g.visible=false;continue}

@@ -16,7 +16,7 @@ function gateState(t){
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 function curve(x){x=((x%LAP)+LAP)%LAP;return (x>=20&&x<170)||(x>=320&&x<470)}
 function initial(field){
- return field.map(h=>({name:h.name,id:h.id,gate:h.gate,stride:h.stride,rating:h.rating,corner:h.corner,form:0,delay:0,kick:0,stumble:0,recover:0,noise:0,speed:0,x:0,y:(h.gate-3.5)*STALL_WIDTH,v:0,energy:100,
+ return field.map(h=>({name:h.name,species:h.species,id:h.id,gate:h.gate,stride:h.stride,rating:h.rating,corner:h.corner,form:0,delay:0,kick:0,stumble:0,recover:0,noise:0,speed:0,x:0,y:(h.gate-3.5)*STALL_WIDTH,v:0,energy:100,
   aim:(h.gate-3.5)*STALL_WIDTH,cycle:0,state:'Ready',time:0,travel:0,fallPose:0,rearPose:0,lateralSpeed:0,avoidId:-1,evading:false,riderState:'Mounted',riderAnim:0,riderPlan:null,riderBlend:0,riderHang:0,riderX:-1.85,riderY:(h.gate-3.5)*STALL_WIDTH,riderHeight:1.62,riderRoll:0,riderPitch:0,riderSpeed:0,riderCycle:0,riderSide:1,riderDir:1,air:0,wobble:0}))
 }
 // Retired horses remain as stationary obstacles, including on the next lap.
@@ -156,7 +156,7 @@ function steer(h,pack,target,t){
 function simulate(field,random=Math.random,record=true,chaosMode=undefined){
  const runners=initial(field),pack=runners.slice(),frames=[],events=[]
  // Always consume the same one seed, including cosmetic-only and normal races.
- const chaos=typeof createChaosDirector==='function'?createChaosDirector(Math.floor(random()*4294967296),chaosMode):null
+ const chaos=typeof createChaosDirector==='function'?createChaosDirector(Math.floor(random()*4294967296),chaosMode,field):null
  const save=()=>frames.push(runners.map(({x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble})=>({x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble})))
  if(record)save()
  for(const h of runners){
@@ -212,7 +212,7 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
    if(special&&!physical)target=Math.max(0,target*special.mult+special.extra)
    if(t<h.incidentUntil){if(h.incident==='Temper tantrum')target=0;else if(h.incident==='Panic sprint')target+=5;else if(h.incident==='Second wind')target+=2;else if(h.incident==='Stumbling')target*=.74}
    const waiting=riderWaiting(h,t)
-   if(waiting){h.aim=h.y;h.evading=false;h.avoidId=-1}
+   if(waiting||special?.lockLane){h.aim=h.y;h.evading=false;h.avoidId=-1}
    else if(!physical&&h.x>10&&(k+h.id)%3===0){
     if(!avoidHazard(h,traffic)&&(k+h.id)%6===0)steer(h,traffic,target,t)
    }
@@ -272,6 +272,7 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
    h.v=dx<0?0:dx*factor*Hz/assist
    h.x+=dx;h.y=y;h.travel+=moved
    h.cycle+=(dx<0?-moved:moved)*2*Math.PI/h.stride
+   if(special?.loopAngle){h.cycle+=dt*9*2*Math.PI/h.stride;h.speed=9}
    const cost=1.075*(h.v/16)**3*(draft?.72:1)+(sprint?.95:0)
    h.energy=clamp(h.energy+dt*(h.v<13?1.8:-cost),0,100)
    h.state=t<h.recover?'Stumbling':blocked?'Boxed in':dy>.001?'Moving out':dy<-.001?'Moving in':sprint?'Sprinting':draft?'Drafting':'Cruising'

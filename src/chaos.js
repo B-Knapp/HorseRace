@@ -6,7 +6,15 @@ const chaosDefinitions=Object.freeze({
  rockets:{category:'Singular',label:'Rocket boosters',duration:5.5,priority:5,outcomes:['Full thrust','Sputtering engine','Erratic thrust']},
  boot:{category:'Singular',label:'Giant boot',duration:4.1,priority:5,outcomes:['Spectacular kick','Glancing kick','Small shove']},
  piano:{category:'Singular',label:'Falling piano',duration:4.3,priority:5,outcomes:['Piano bonk','Narrow escape','Glancing blow']},
- hat:{category:'Cosmetic',label:'Enormous top hat',duration:10,priority:4}
+ hat:{category:'Cosmetic',label:'Enormous top hat',duration:10,priority:4},
+ ufo:{category:'Singular',label:'Unidentified flying object',duration:9,priority:6,leadIn:1.6,outcomes:['Abducted and returned','Alien turbo charge','Rejected specimen']},
+ milk:{category:'Singular',label:'Unexpected milking break',duration:10,priority:6,leadIn:2.1,species:'cow',outcomes:['Full milk pail','Interrupted milking','Rested and refreshed']},
+ sheep:{category:'Global',label:'Sheep crossing',duration:20,priority:6,zone:4,leadIn:1.2},
+ carrot:{category:'Singular',label:'Carrot on a stick',duration:7.5,priority:5,leadIn:.8,outcomes:['Carrot-powered sprint','Distracted by carrot','Carrot acquired']},
+ hounds:{category:'Singular',label:'Chased by hounds',duration:8,priority:5,leadIn:1.2,outcomes:['Escape sprint','Panic zigzag','Hounds give up']},
+ sinkhole:{category:'Global',label:'Sinkhole opens',duration:22,priority:6,zone:13,leadIn:.8},
+ loop:{category:'Singular',label:'Loop-the-loop lane',duration:8,priority:6,leadIn:1.6,outcomes:['Perfect loop','Slow loop','Stunned landing']}
+
 })
 const CHAOS_SLOTS=[{trigger:175,zone:210},{trigger:300},{trigger:520,zone:555},{trigger:765,zone:800},{trigger:930}]
 function chaosPreview(){
@@ -15,8 +23,8 @@ function chaosPreview(){
 }
 // Independent random stream: adding a cosmetic incident cannot change race physics.
 function chaosRng(seed){let s=seed>>>0;return ()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)}
-function chaosSchedule(random,mode){
- const globals=['marbles','wall'],singles=['rockets','boot','piano','hat']
+function chaosSchedule(random,mode,roster=[]){
+ const globals=['marbles','wall','sheep','sinkhole'],singles=Object.keys(chaosDefinitions).filter(k=>chaosDefinitions[k].category!=='Global'&&(!chaosDefinitions[k].species||roster.some(h=>h.species===chaosDefinitions[k].species)))
  const pick=a=>a.splice(Math.floor(random()*a.length),1)[0]
  let keys=[],tier='ordinary'
  if(mode==='none')return {tier,items:[]}
@@ -40,18 +48,22 @@ function chaosSchedule(random,mode){
  }
  return {tier,items:items.sort((a,b)=>a.trigger-b.trigger)}
 }
-function createChaosDirector(seed,mode=chaosPreview()){
- const random=chaosRng(seed),plan=chaosSchedule(random,mode),incidents=[],active=[]
+function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
+ const random=chaosRng(seed),plan=chaosSchedule(random,mode,roster),incidents=[],active=[]
  let next=0
  function advance(pack,lead,t,events){
   for(let i=active.length-1;i>=0;i--)if(t>=active[i].end)active.splice(i,1)
   while(next<plan.items.length&&lead>=plan.items[next].trigger){
    const item=plan.items[next++],def=chaosDefinitions[item.key],global=def.category==='Global'
-   const candidates=pack.filter(h=>!h.dnf&&!h.time&&h.x>65&&h.x<DISTANCE-130&&!h.physical&&h.riderState==='Mounted'&&!active.some(e=>e.target===h.id))
+   const candidates=pack.filter(h=>!h.dnf&&!h.time&&h.x>65&&h.x<DISTANCE-130&&!h.physical&&h.riderState==='Mounted'&&!active.some(e=>e.target===h.id)&&(!def.species||h.species===def.species))
    const subject=global?pack.find(h=>!h.time&&!h.dnf):candidates[Math.floor(random()*candidates.length)]
-   if(!subject)continue
+   if(!subject){
+    // A cow temporarily recovering from an ordinary incident can get milked later.
+    if(def.species&&lead<DISTANCE-210&&pack.some(h=>h.species===def.species&&!h.dnf&&!h.time)){item.trigger=lead+28;next--;break}
+    continue
+   }
    const outcome=def.outcomes?def.outcomes[Math.floor(random()*def.outcomes.length)]:null
-   const e={uid:incidents.length,key:item.key,category:def.category,label:def.label,priority:def.priority,target:global?null:subject.id,focusId:subject.id,x:global?item.x:subject.x,lane:subject.y,start:t,end:t+def.duration,impact:t+(item.key==='boot'?1.05:item.key==='piano'?1.4:item.key==='rockets'?.6:0),outcome,seed:Math.floor(random()*4294967296),contacts:{}}
+   const e={uid:incidents.length,key:item.key,category:def.category,label:def.label,priority:def.priority,target:global?null:subject.id,focusId:subject.id,x:global?item.x:subject.x,lane:subject.y,start:t,end:t+def.duration,impact:t+(def.leadIn??(item.key==='boot'?1.05:item.key==='piano'?1.4:item.key==='rockets'?.6:0)),outcome,seed:Math.floor(random()*4294967296),contacts:{}}
    if(global){
     // All runners can encounter the same obstacle, with independent responses.
     for(const h of pack)e.contacts[h.id]={roll:random(),start:null,end:null}
@@ -73,7 +85,7 @@ function createChaosDirector(seed,mode=chaosPreview()){
   let result=null
   for(const e of active){
    if(t>=e.end||h.dnf||h.time||e.category==='Cosmetic')continue
-   let label='',mult=1,extra=0,accel=0,air=0,wobble=0,drift=0,cap=Infinity
+   let label='',mult=1,extra=0,accel=0,air=0,wobble=0,drift=0,cap=Infinity,loopAngle=0,lockLane=false
    if(e.category==='Global'){
     const c=e.contacts[h.id],gap=h.x-e.x
     if(e.key==='marbles'){
@@ -81,6 +93,18 @@ function createChaosDirector(seed,mode=chaosPreview()){
       if(c.start===null){c.start=t;c.end=t+2.8}
       const severity=.12+c.roll*.48
       mult=1-severity;wobble=Math.sin((t-c.start)*15+h.id)*(.09+severity*.36);drift=Math.sin((t-c.start)*4.8+h.id*1.7)*(.45+severity*1.65);label='Sliding on marbles'
+     }
+    }else if(e.key==='sheep'){
+     // The flock crosses the common lane corridor; early runners wait, late runners
+     // may find a clear path. Every horse has its own reaction.
+     if(c.start===null&&gap>=-8&&gap<2){c.start=t;c.end=t+(t-e.start<10?.9+c.roll*2.5:0)}
+     if(c.start!==null&&t<c.end){label='Yielding to sheep';mult=.12+c.roll*.28;cap=Math.max(0,e.x-1.8-h.x);drift=(c.roll<.5?-1:1)*.45}
+    }else if(e.key==='sinkhole'){
+     if(gap>=-9&&gap<=13){
+      if(c.start===null){c.start=t;c.end=t+4}
+      const edge=clamp(Math.abs(h.y)/5.85,0,1)
+      label=edge>.72?'Skirting sinkhole':'Scrambling around sinkhole'
+      mult=.30+.48*edge+.13*c.roll;drift=(h.y===0?(c.roll<.5?-1:1):Math.sign(h.y))*2.6;wobble=.17*Math.sin((t-c.start)*14)*(1-edge)
      }
     }else{
      if(c.start===null&&gap>=-6&&gap<1){c.start=t;c.end=t+(c.roll<.40?0:.65+c.roll*1.30)}
@@ -92,6 +116,10 @@ function createChaosDirector(seed,mode=chaosPreview()){
      // The painted tunnel behaves impossibly: after the initial surprise every
      // runner can pass through. It can delay, but never trap or retire a racer.
     }
+   }else if(e.target===h.id&&t<e.impact&&['milk','loop','ufo'].includes(e.key)){
+    label=e.key==='milk'?'Milking attendant approaching':e.key==='loop'?'Approaching loop':'Caught in tractor beam'
+    mult=e.key==='milk'?.10:e.key==='loop'?.55:.38
+    lockLane=true
    }else if(e.target===h.id&&e.key==='piano'&&e.outcome==='Narrow escape'&&t>=e.impact-.65&&t<e.impact){
     label='Dodging falling object';drift=-2.1;mult=.96
    }else if(e.target===h.id&&t>=e.impact){
@@ -104,6 +132,25 @@ function createChaosDirector(seed,mode=chaosPreview()){
     }else if(e.key==='boot'){
      const strength=e.outcome==='Spectacular kick'?1:e.outcome==='Glancing kick'?.65:.35
      if(age<2.5){label=e.outcome;extra=15*strength*(1-age/3);accel=22;air=4.2*strength*Math.sin(Math.PI*clamp(age/2.15,0,1));wobble=.12*Math.sin(age*5)*strength}
+    }else if(e.key==='ufo'){
+     const hold=e.outcome==='Rejected specimen'?2.9:e.outcome==='Alien turbo charge'?4.2:5.6
+     if(age<hold){label='Abducted';mult=0;cap=0;lockLane=true;air=8.0*Math.min(1,age/1.15,(hold-age)/1.3);wobble=.13*Math.sin(age*6)}
+     else if(age<hold+1.7){label=e.outcome;extra=e.outcome==='Alien turbo charge'?11:2;accel=13}
+    }else if(e.key==='milk'){
+     const hold=e.outcome==='Interrupted milking'?2.6:e.outcome==='Full milk pail'?5.1:4
+     if(age<hold){label='Being milked';mult=0;cap=0;lockLane=true}
+     else if(age<hold+1.9){label=e.outcome;extra=e.outcome==='Rested and refreshed'?9:0;accel=12}
+    }else if(e.key==='carrot'){
+     label=e.outcome;extra=e.outcome==='Carrot-powered sprint'?8:e.outcome==='Carrot acquired'?(age<2?6:1):-2.5;accel=10;wobble=e.outcome==='Distracted by carrot'?.12*Math.sin(age*5):0
+    }else if(e.key==='hounds'){
+     label=e.outcome;extra=e.outcome==='Escape sprint'?8:e.outcome==='Panic zigzag'?4+2*Math.sin(age*6):age<2?6:0;accel=12
+     if(e.outcome==='Panic zigzag'){drift=Math.sin(age*4)*1.8;wobble=.16*Math.sin(age*7)}
+    }else if(e.key==='loop'){
+     const length=e.outcome==='Slow loop'?4.7:3.35
+     if(age<length){
+      label='Looping the loop';mult=0;cap=0;lockLane=true
+      loopAngle=2*Math.PI*clamp(age/length,0,1);air=3.5*(1-Math.cos(loopAngle))
+     }else if(age<length+1.2){label=e.outcome;mult=e.outcome==='Stunned landing'?.25:1;extra=e.outcome==='Perfect loop'?7:0;accel=12}
     }else if(e.key==='piano'&&age<2.15){
      label=e.outcome
      if(e.outcome==='Piano bonk'){mult=age<1.3?.12:.7;wobble=.42*Math.sin(age*13)*Math.exp(-age*.9)}
@@ -112,8 +159,8 @@ function createChaosDirector(seed,mode=chaosPreview()){
     }
    }
    if(label){
-    if(!result)result={label,mult,extra,accel,air,wobble,drift,cap}
-    else{result.mult*=mult;result.extra+=extra;result.accel=Math.max(result.accel,accel);result.air=Math.max(result.air,air);result.wobble+=wobble;result.drift+=drift;result.cap=Math.min(result.cap,cap)}
+    if(!result)result={label,mult,extra,accel,air,wobble,drift,cap,loopAngle,lockLane}
+    else{result.mult*=mult;result.extra+=extra;result.accel=Math.max(result.accel,accel);result.air=Math.max(result.air,air);result.wobble+=wobble;result.drift+=drift;result.cap=Math.min(result.cap,cap);result.loopAngle=Math.max(result.loopAngle,loopAngle);result.lockLane||=lockLane}
    }
   }
   return result
@@ -126,4 +173,15 @@ function chaosEventDetail(event,race,t){
  const e=race.incidents?.find(i=>i.uid===event.chaosUid)
  // Reveal the randomized outcome only after the recorded impact.
  return e?.outcome&&t>=e.impact?e.outcome:event.kind
+}
+
+// Visual progress on the vertical lane is a pure function of the recorded event.
+// Race distance is held at the entrance until the full loop has been travelled.
+function loopPose(race,id,t){
+ const e=activeChaos(race,t).find(e=>e.key==='loop'&&e.target===id)
+ if(!e||t<e.impact)return null
+ const length=e.outcome==='Slow loop'?4.7:3.35,age=t-e.impact
+ if(age>=length)return null
+ const a=2*Math.PI*clamp(age/length,0,1)
+ return {angle:a,offset:3.5*Math.sin(a),height:3.5*(1-Math.cos(a))}
 }

@@ -12,7 +12,7 @@ function hoofDustEvents(frames,time,emit){
   const before=frames[k-1],after=frames[k]
   for(let id=0;id<after.length;id++){
    const a=before[id],b=after[id]
-   if(b.state==='Retired'||b.state==='Down'||b.rearPose>.22||b.fallPose>.2||b.speed<3.5||b.cycle<=a.cycle)continue
+   if(b.state==='Retired'||b.state==='Down'||b.rearPose>.22||b.fallPose>.2||(b.air||0)>.12||b.speed<3.5||b.cycle<=a.cycle)continue
    const p=a.cycle/tau+id*.73/tau,q=b.cycle/tau+id*.73/tau
    for(let foot=0;foot<HOOF_CONTACTS.length;foot++){
     const [phase,forward,lateral]=HOOF_CONTACTS[foot],hit=Math.floor(q-phase)+phase

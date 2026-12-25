@@ -57,7 +57,9 @@ function broadcastPlan(race){
    else if(leader&&now[1]&&leader.h.x-now[1].h.x<4&&previous!=='Battle')shot={kind:'Battle',id:leader.id};
    else shot={kind:previous==='Tracking'?(shots.length%2?'Grandstand':'Rail'):'Tracking'};
   }
-  let end=Math.min(finishStart,t+(urgent?minimum:previous==='Tracking'?minimum:12));
+  const gag=urgent?.chaosKey?race.incidents?.find(e=>e.uid===urgent.chaosUid):null;
+  const cover=gag?Math.min(gag.end,gag.start+(gag.category==='Global'?12:10))+.25:0;
+  let end=Math.min(finishStart,Math.max(cover,t+(urgent?minimum:previous==='Tracking'?minimum:12)));
   const next=incidents.find(e=>e.start>t+.001&&e.start<end&&(!urgent||e.priority>urgent.priority));
   if(next)end=next.start;
   shots.push({...shot,start:t,end});previous=shot.kind;t=end;
@@ -89,7 +91,7 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  const h=frame[shot.id]||frame[xs.indexOf(lead)];
  const focusRider=shot.kind==='Incident'&&shot.label?.startsWith('Jockey')&&h.riderBlend>.35;
  const opening=shot.kind==='Start'?startCameraFraming(frame,lead):null;
- const globalFocus=Number.isFinite(shot.focusX),focusM=globalFocus?shot.focusX+(shot.chaosKey==='marbles'?9:0):h.x
+ const globalFocus=Number.isFinite(shot.focusX),focusM=globalFocus?shot.focusX+(shot.chaosKey==='marbles'?9:shot.chaosKey==='sinkhole'?3:0):h.x
  const [x,z]=opening?[opening.x,opening.z]:globalFocus?track(focusM):focusRider?track(h.riderX,h.riderY):track(h.x-1.85,h.y);
  // Select a physical camera once per editorial shot, then pan and zoom only.
  if(!shot.mount){
@@ -102,10 +104,10 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  }
  const [cx,cy,cz]=shot.mount;
  cam.position.set(cx,cy,cz);
- const focusY=globalFocus?2.1:shot.chaosKey==='boot'||shot.chaosKey==='piano'?3.8:1.4+(h.air||0)*.75
+ const focusY=globalFocus?2.1:shot.chaosKey==='ufo'?7:shot.chaosKey==='loop'?4.2:shot.chaosKey==='boot'||shot.chaosKey==='piano'?3.8:1.4+(h.air||0)*.75
  cam.lookAt(x,focusY,z);
  const distance=Math.hypot(cx-x,cy-focusY,cz-z);
- const width=opening?opening.width:shot.kind==='Incident'?(globalFocus?38:shot.chaosKey==='boot'||shot.chaosKey==='piano'?26:shot.chaosKey==='hat'?13:18):shot.kind==='Winner'?13:32;
+ const width=opening?opening.width:shot.kind==='Incident'?(globalFocus?38:shot.chaosKey==='ufo'?32:shot.chaosKey==='loop'?27:shot.chaosKey==='hounds'?22:shot.chaosKey==='milk'?15:shot.chaosKey==='carrot'?12:shot.chaosKey==='boot'||shot.chaosKey==='piano'?26:shot.chaosKey==='hat'?13:18):shot.kind==='Winner'?13:32;
  cam.fov=Math.max(12,Math.min(65,2*Math.atan(width/(2*Math.max(.5,cam.aspect)*Math.max(1,distance)))*180/Math.PI));
  cam.updateProjectionMatrix();
 }
