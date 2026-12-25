@@ -32,4 +32,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){
 }})
 $('soundToggle').onclick=()=>raceAudio?.setEnabled(!raceAudio.enabled)
 $('soundVolume').oninput=()=>{raceAudio?.setVolume(+$('soundVolume').value/100);void raceAudio?.unlock()}
+// Browser audio requires a gesture; allow the first betting interaction to unlock it.
+document.addEventListener('pointerdown',()=>{void raceAudio?.unlock()},{once:true})
 raceAudio?.preferences();theaterControls()

@@ -157,3 +157,8 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 ## 0.10.2 - Faster photo development
 
 - Renders the recorded slit exposures into scissored columns of a single GPU atlas in an isolated finish-camera scene and reads the image back only once, at the end; the button reports development progress.
+
+## 0.10.3 - Parade during betting
+
+- The paddock parade begins when odds are ready, runs continuously in gate order while any player has a ticket to place or pass, and does not restart between hot-seat players. There is no betting time limit. The oval overview and animation lab remain available during betting.
+- Locking the final ticket (or passing) cuts immediately to the existing six-second gate introduction, followed by the race at the same clock and pace as before. No post-betting parade delay, simulation changes, or roster changes.

@@ -119,25 +119,35 @@ const requestAnimationFrame=()=>{}
 eval(['field','race','jockey','market','camera','runner-motion','standings','hotseat','broadcast','presentation'].map(read).join('\n')+'\n'+read('game').replace('await price(field)','field.forEach(h=>h.odds=[3,2,1.5])')+`
 ;(async()=>{
  assert.equal(activePlayer,0);assert.equal(session.players[0].name,'Ben')
+ let position=-1
+ draw3=(xs,lead,t,frame)=>{assert(frame.every(h=>Number.isFinite(h.speed+h.riderX+h.riderBlend)));position=lead}
+ const bettingStart=paradeStart
+ tick(bettingStart+1250)
+ assert.equal(position,0);assert.equal($('tvStatus').textContent,'BETTING OPEN');assert.equal(broadcastPresentation.positions.length,8)
+ assert.equal($('card').hidden,false);assert.equal($('standings').hidden,true);assert.equal(race,null)
+ const firstEntrant=broadcastPresentation.id
+ tick(bettingStart+PARADE_MS*3+1250)
+ assert.equal(broadcastPresentation.id,firstEntrant);assert.equal(phase,0);assert.equal(race,null)
+ overview=true;tick(bettingStart+PARADE_MS*3+1250);assert.equal(broadcastPresentation,null)
+ overview=false;tick(bettingStart+PARADE_MS*3+1250);assert.equal(broadcastPresentation.id,firstEntrant)
  for(let m=0;m<3;m++){
   $('m'+m).onclick();assert.equal(market,m)
   field.forEach((h,i)=>assert.equal(pays(field,h.id,m),i<=m))
  }
  select(3);$('stake').value=100;$('go').onclick()
  assert.equal(phase,0);assert.equal(activePlayer,1);assert.equal(tickets[0].runner,3)
- assert.equal(tickets[0].market,2)
+ assert.equal(tickets[0].market,2);assert.equal(paradeStart,bettingStart)
+ tick(bettingStart+PARADE_MS*3+3800);assert.equal($('tvStatus').textContent,'BETTING OPEN');assert.equal(broadcastPresentation.slot,1);assert.equal(race,null)
  $('m0').onclick();select(0);$('stake').value=250;$('go').onclick()
  assert.equal(phase,1);assert.equal($('standings').hidden,false);assert.equal($('card').hidden,true)
  assert.equal($('bettypes').hidden,true);assert($('mode').textContent.includes('LIVE STANDINGS'))
  assert.equal(($('standingsRows').innerHTML.match(/<tr /g)||[]).length,8)
- let position=-1
- draw3=(xs,lead,t,frame)=>{assert(frame.every(h=>Number.isFinite(h.speed+h.riderX+h.riderBlend)));position=lead}
- tick(start-8);assert.equal(position,0);assert.equal($('tvStatus').textContent,'PARADE');assert.equal(broadcastPresentation.positions.length,8)
- tick(start+PARADE_MS+GATE_PRESENTATION_MS-10);assert.equal(position,0);assert.equal($('tvStatus').textContent,'AT THE GATE')
- tick(start+PARADE_MS+GATE_PRESENTATION_MS+1200);assert(position>0);assert.equal($('tvStatus').textContent,'LIVE')
+ tick(start-8);assert.equal(position,0);assert.equal($('tvStatus').textContent,'AT THE GATE');assert.equal(broadcastPresentation,null)
+ tick(start+GATE_PRESENTATION_MS-10);assert.equal(position,0);assert.equal($('tvStatus').textContent,'AT THE GATE')
+ tick(start+GATE_PRESENTATION_MS+1200);assert(position>0);assert.equal($('tvStatus').textContent,'LIVE')
  const first=race.rank[0].time,last=race.endTime
- tick(start+PARADE_MS+GATE_PRESENTATION_MS+(first+last)/2/LIVE_RATE);assert.equal(phase,1);assert.equal(session.players[0].balance,10000)
- tick(start+PARADE_MS+GATE_PRESENTATION_MS+last/LIVE_RATE+1);if(phase===3){assert(replayClip.close);$('skipReplay').onclick();tick(start+1)}assert.equal(phase,2)
+ tick(start+GATE_PRESENTATION_MS+(first+last)/2/LIVE_RATE);assert.equal(phase,1);assert.equal(session.players[0].balance,10000)
+ tick(start+GATE_PRESENTATION_MS+last/LIVE_RATE+1);if(phase===3){assert(replayClip.close);$('skipReplay').onclick();tick(start+1)}assert.equal(phase,2)
  assert($('mode').textContent.includes('OFFICIAL ORDER'));assert.equal(broadcastPresentation?.kind,'enclosure');assert.equal(broadcastPresentation.id,race.rank[0].id)
  assert.equal(session.players[0].balance,settle(10000,100,field[3].odds[2],pays(race.rank,3,2)))
  assert.equal(session.players[1].balance,settle(10000,250,field[0].odds[0],pays(race.rank,0,0)))
@@ -148,8 +158,12 @@ eval(['field','race','jockey','market','camera','runner-motion','standings','hot
  $('go').onclick();assert.equal(phase,0);assert.equal($('card').hidden,false);assert.equal($('standings').hidden,true)
  assert.equal(activePlayer,0);assert.equal(session.raceNumber,1)
  assert.equal(session.players[1].name,'Guest');assert.deepEqual(session.players.map(p=>p.balance),balance)
+ tick(paradeStart+PARADE_MS*2+750);assert.equal($('tvStatus').textContent,'BETTING OPEN');assert.equal(broadcastPresentation.slot,0)
  $('skipBet').onclick();assert.equal(activePlayer,1);assert.equal(tickets[0],null)
- console.log('Two hot-seat bets, live standings, official payouts, replay, next race and pass passed')
+ tick(paradeStart+PARADE_MS*2+4000);assert.equal(broadcastPresentation.slot,1)
+ $('skipBet').onclick();assert.equal(activePlayer,-1);assert.equal(phase,1)
+ tick(start+5);assert.equal($('tvStatus').textContent,'AT THE GATE');assert.equal(broadcastPresentation,null)
+ console.log('Continuous pre-bet parade, hot-seat handoff, both bets/pass, immediate gate cut, standings, payouts, replay and next race passed')
 })()
 `)
 

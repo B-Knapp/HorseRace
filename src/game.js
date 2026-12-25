@@ -29,7 +29,7 @@ function renderStandings(frame,t,force=false){
  }).join('')
 }
 let theaterState=-1
-let shotPlan=[],currentShot={kind:'Start'},gateShot={kind:'Start'},winnerShot={kind:'Finish'},replayClip=null,replayShot=null,halfwaySplit=null,overview=false,broadcastPresentation=null,resultStart=0,photoController=null
+let shotPlan=[],currentShot={kind:'Start'},gateShot={kind:'Start'},winnerShot={kind:'Finish'},replayClip=null,replayShot=null,halfwaySplit=null,overview=false,broadcastPresentation=null,resultStart=0,photoController=null,paradeStart=0
 let session=null,activePlayer=-1,tickets=[],outcomes=[],num=0,field=createField(),choice=0,phase=0,start,race,draw3,ready=false,pricing=false
 const view=$('view'),ctx=view.getContext('2d')
 let storage;try{storage=window.localStorage}catch{}
@@ -85,15 +85,15 @@ function turn(){
  select(0);renderPlayers()
 }
 async function openRace(){
- num=session.raceNumber+1;phase=0;choice=0;market=0;field=createField();race=null;ready=false;pricing=true
- gateShot={kind:'Start'};winnerShot={kind:'Finish'};replayClip=replayShot=null;halfwaySplit=null;broadcastPresentation=null;photoController?.reset();$('photoPanel').hidden=true;$('photoButton').hidden=true;$('skipParade').hidden=true
+ num=session.raceNumber+1;phase=0;choice=0;market=0;field=createField();race=null;ready=false;pricing=true;overview=false;paradeStart=0
+ gateShot={kind:'Start'};winnerShot={kind:'Finish'};replayClip=replayShot=null;halfwaySplit=null;broadcastPresentation=null;photoController?.reset();$('photoPanel').hidden=true;$('photoButton').hidden=true
  tickets=session.players.map(p=>p.balance>0?undefined:null);outcomes=[];activePlayer=nextPlayer(session,tickets)
  $('stake').disabled=true;showStandings(false);$('skipBet').hidden=true
  $('go').disabled=true;$('replay').hidden=$('incidentReplay').hidden=$('skipReplay').hidden=true;$('newGame').disabled=true
  $('card').innerHTML='';$('result').textContent='';$('go').textContent='Pricing…'
  $('heading').textContent='RACE '+num+' / BELLWEATHER PARK · 1200 M TURF'
  renderPlayers();marketUI(true);await price(field)
- ready=true;pricing=false;$('newGame').disabled=false
+ ready=true;pricing=false;paradeStart=performance.now();$('newGame').disabled=false
  if(activePlayer<0){$('go').textContent='New game';$('go').disabled=false;$('result').textContent='All players are out of credits. Start a new game.';return}
  turn()
 }
@@ -120,15 +120,12 @@ $('go').onclick=()=>{
  lockBet()
 }
 function beginRace(){
- activePlayer=-1;phase=1;ready=false
- $('result').textContent='';$('stake').disabled=$('go').disabled=$('newGame').disabled=true;$('skipBet').hidden=true;$('go').textContent='Parade of runners…'
+ activePlayer=-1;phase=1;ready=false;overview=false
+ $('result').textContent='';$('stake').disabled=$('go').disabled=$('newGame').disabled=true;$('skipBet').hidden=true;$('go').textContent='At the gate…'
  $('ticket').textContent=tickets.filter(Boolean).length+' / '+session.players.length+' tickets locked'
  showStandings(true);renderPlayers();race=simulate(field);shotPlan=broadcastPlan(race);halfwaySplit=firstCrossing(race.frames,LAP);start=performance.now();renderStandings(initial(field),0,true)
  if(shotPlan[0]?.kind==='Start')shotPlan[0].mount=gateShot.mount
  if(race.rank.length)winnerShot={kind:'Winner',id:race.rank[0].id}
-}
-$('skipParade').onclick=()=>{
- if(phase===1&&performance.now()-start<PARADE_MS)start=performance.now()-PARADE_MS
 }
 $('photoClose').onclick=()=>{$('photoPanel').hidden=true}
 $('photoButton').onclick=()=>{if(phase===2&&photoController?.ready)$('photoPanel').hidden=!$('photoPanel').hidden}
@@ -173,12 +170,12 @@ function recordedFrame(race,t){
 function tick(now){
  let frame=initial(field),t=0,remaining=0,parade=null
  broadcastPresentation=null
+ if(phase===0&&ready&&activePlayer>=0&&!overview){parade=paradeAt(field,now-paradeStart);broadcastPresentation={kind:'parade',...parade}}
  if(phase){
   const elapsed=Math.max(0,now-start)
   if(phase===1){
-   if(elapsed<PARADE_MS){parade=paradeAt(field,elapsed);broadcastPresentation={kind:'parade',...parade}}
-   remaining=Math.max(0,PARADE_MS+GATE_PRESENTATION_MS-elapsed)
-   t=Math.min(race.endTime,Math.max(0,elapsed-PARADE_MS-GATE_PRESENTATION_MS)*LIVE_RATE)
+   remaining=Math.max(0,GATE_PRESENTATION_MS-elapsed)
+   t=Math.min(race.endTime,Math.max(0,elapsed-GATE_PRESENTATION_MS)*LIVE_RATE)
    if(t>=race.endTime){finish(now);if(phase===3)t=replayClip.from}
   }else if(phase===3){
    t=Math.min(replayClip.to,replayClip.from+elapsed*REPLAY_RATE)
@@ -187,7 +184,6 @@ function tick(now){
   frame=recordedFrame(race,t)
  }
  if(phase===2&&race.rank.length){const winner=enclosureAt(race,field,(now-resultStart)/1000);if(winner)broadcastPresentation={kind:'enclosure',...winner}}
- $('skipParade').hidden=!parade
  $('photoButton').hidden=phase!==2||!race?.rank?.length||!photoController
  if(phase===2&&photoController&&race.rank.length){
   const valid=photoController.current===race
@@ -195,7 +191,7 @@ function tick(now){
   $('photoButton').textContent=valid&&photoController.failed?'Photo unavailable':valid&&photoController.ready?'Photo finish':valid?'Developing photo… '+Math.floor(photoController.progress*100)+'%':'Developing photo…'
  }
  let xs=frame.map(h=>h.x),lead=Math.max(...xs)
- if(phase===1){const label=parade?'Parade of runners…':remaining?'At the gate…':'Racing…';if($('go').textContent!==label)$('go').textContent=label}
+ if(phase===1){const label=remaining?'At the gate…':'Racing…';if($('go').textContent!==label)$('go').textContent=label}
  currentShot=phase===3?replayShot:phase===2?winnerShot:phase===1&&!remaining?broadcastShot(shotPlan,t,lead):gateShot
  const graphics=broadcastInfo({phase,t,race,field,frame,number:num,remaining,clip:replayClip,shot:currentShot,split:halfwaySplit,parade,enclosure:broadcastPresentation?.kind==='enclosure'})
  if(overview&&phase!==3&&!broadcastPresentation)graphics.camera='Course overview'

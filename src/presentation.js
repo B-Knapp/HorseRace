@@ -3,12 +3,14 @@ const PARADE_SLOT_MS=2500, PARADE_MS=8*PARADE_SLOT_MS
 const PARADE_Z=R-20, PARADE_X=-18, PARADE_SPACING=4, PARADE_SPEED=PARADE_SPACING/(PARADE_SLOT_MS/1000)
 const ENCLOSURE_X=28, ENCLOSURE_Z=R-21
 function paradeAt(field,ms){
- const elapsed=clamp(ms,0,PARADE_MS-1),ordered=field.slice().sort((a,b)=>a.gate-b.gate),slot=Math.floor(elapsed/PARADE_SLOT_MS)
- const seconds=elapsed/1000,progress=(elapsed%PARADE_SLOT_MS)/PARADE_SLOT_MS
- // One mounted camera pans smoothly to the next entrant as it approaches.
- const next=slot<ordered.length-1?motionEase(.78,1,progress):0
- const x=PARADE_X+seconds*PARADE_SPEED-slot*PARADE_SPACING-next*PARADE_SPACING
- const positions=field.map(h=>({x:PARADE_X+seconds*PARADE_SPEED-h.gate*PARADE_SPACING,z:PARADE_Z,yaw:0,speed:PARADE_SPEED,cycle:seconds*PARADE_SPEED*2*Math.PI/h.stride}))
+ const elapsed=Math.max(0,ms),pass=elapsed%PARADE_MS,ordered=field.slice().sort((a,b)=>a.gate-b.gate),slot=Math.floor(pass/PARADE_SLOT_MS)
+ const seconds=elapsed/1000,travel=pass/1000*PARADE_SPEED,progress=(pass%PARADE_SLOT_MS)/PARADE_SLOT_MS
+ // The camera follows each runner in gate order, then pans seamlessly back
+ // to runner one. Recycle walkers far outside the close-up, not on screen.
+ const next=motionEase(.78,1,progress),span=ordered.length*PARADE_SPACING
+ const wrap=offset=>((offset+span/2)%span+span)%span-span/2
+ const x=PARADE_X+travel-slot*PARADE_SPACING-next*PARADE_SPACING
+ const positions=field.map(h=>({x:PARADE_X+wrap(travel-h.gate*PARADE_SPACING),z:PARADE_Z,yaw:0,speed:PARADE_SPEED,cycle:seconds*PARADE_SPEED*2*Math.PI/h.stride}))
  return {id:ordered[slot].id,slot,x,z:PARADE_Z,seconds,positions}
 }
 function enclosureAt(race,field,seconds){

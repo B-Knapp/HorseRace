@@ -29,7 +29,11 @@ for(let i=0;i<8;i++){
  assert.equal(p.id,ordered[i].id);assert(p.positions.every(h=>h.speed>0&&Number.isFinite(h.x+h.z+h.cycle)))
  const before=paradeAt(field,(i+1)*PARADE_SLOT_MS-1),after=paradeAt(field,(i+1)*PARADE_SLOT_MS)
  assert(Math.abs(before.x-after.x)<.1)
- x=broadcastInfo({...input,parade:p,remaining:PARADE_MS});assert.equal(x.status,'PARADE');assert(x.headline.includes(field[p.id].name))
+ x=broadcastInfo({...input,phase:0,race:null,parade:p});assert.equal(x.status,'BETTING OPEN');assert(x.headline.includes(field[p.id].name))
+ const loop=paradeAt(field,(i+.5)*PARADE_SLOT_MS+5*PARADE_MS)
+ assert.equal(p.id,loop.id);assert.equal(p.x,loop.x)
+ assert(loop.positions.every((h,j)=>Math.abs(h.x-p.positions[j].x)<1e-7&&h.cycle>p.positions[j].cycle))
+ assert(Math.abs(loop.positions[loop.id].x-loop.x)<.1)
 }
 const spec=photoWindow(race);assert(spec.from<72&&spec.to>72.105);assert.equal(spec.marks.length,2);assert(spec.width>=90&&spec.width<=220)
 assert(photoSampleTime(spec,0)>spec.from&&photoSampleTime(spec,spec.width-1)<spec.to)
