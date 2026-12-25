@@ -32,7 +32,7 @@
 #setupForm h2{margin:0 0 8px}#setupForm p{color:#abcbc6;line-height:1.5}#playerFields{display:grid;gap:10px;margin:18px 0}#playerFields label{display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center}#playerFields input{width:100%;min-width:0;cursor:text}
 .setup-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}#startGame{background:#dcff68;color:#092125;font-weight:bold;flex:1}#setupError{color:#ffc4aa;min-height:18px;font-size:13px}
 </style>
-<link rel="stylesheet" href="src/broadcast.css?v=0.10.1">
+<link rel="stylesheet" href="src/broadcast.css?v=0.10.2">
 <header><div><strong>ITRF ///</strong>　<small>INTERNATIONAL THOROUGHBRED RACING FEDERATION</small></div><div id=headerActions><div id=bank></div><button id=newGame>New game</button></div></header><div id=playerbar aria-label="Players"></div>
 <main id="broadcastStage"><div class="broadcast-screen" id="broadcastScreen"><canvas id=view></canvas><div id="tvOverlay"><div class="tv-top"><div class="tv-network"><span class="tv-brand">ITRF</span><span class="tv-race" id="tvRace"></span></div><div class="tv-clockbox"><span id="tvStatus" class="tv-status"></span><div class="tv-clock"><span id="tvClockLabel"></span><b id="tvClock"></b></div></div></div><div class="tv-bottom"><div id="tvCamera" class="tv-camera" hidden></div><div id="tvLower" class="tv-lower"></div></div></div><div id="photoPanel" hidden role="region" aria-label="Photo finish"><div class="photo-card"><div class="photo-header"><div><b>ITRF · PHOTO FINISH</b><small id="photoRange"></small></div><button id="photoClose" type="button">Close</button></div><div class="photo-strip"><canvas id="photoImage" aria-label="Rendered slit-scan finish image"></canvas><div id="photoMarkers" aria-hidden="true"></div></div><div id="photoTimes"></div><small class="photo-note">Each column is a successive exposure at the finish plane. Number markers show the simulation's official crossing times; model noses can differ slightly from the timing point.</small></div></div></div><div id="viewControls"><button hidden id="angle">Oval view</button><button id="skipParade" hidden>Skip parade</button><button id="photoButton" hidden>Photo finish</button><button id="fsFinishReplay" hidden>Finish replay</button><button id="fsIncidentReplay" hidden>Incident replay</button><button id="fsSkipReplay" hidden>Skip replay</button><button id="fsBack" hidden>Return to game</button><button id="soundToggle" aria-pressed="true">Sound on</button><label class="volume-control" for="soundVolume">Volume <input id="soundVolume" type="range" min="0" max="100" value="72" aria-label="Broadcast volume"></label><button id="fullBroadcast">Full-screen broadcast</button></div></main><small id=telemetry></small>
 <section><b id=heading></b><small id=mode>WIN MARKET • DECIMAL ODDS</small></section>
@@ -45,24 +45,24 @@
 <script src="src/jockey.js?v=0.9.6"></script>
 <script src="src/race.js?v=0.9.6"></script>
 <script src="src/market.js?v=0.9.6"></script>
-<script src="src/camera.js?v=0.10.1"></script>
+<script src="src/camera.js?v=0.10.2"></script>
 <script src="src/runner-data.js?v=0.9.6"></script>
-<script src="src/runner-motion.js?v=0.10.1"></script>
+<script src="src/runner-motion.js?v=0.10.2"></script>
 <script src="src/jockey-data.js?v=0.9.6"></script>
 <script src="src/jockey-incidents.js?v=0.9.6"></script>
-<script src="src/jockey-model.js?v=0.10.1"></script>
-<script src="src/runner.js?v=0.10.1"></script>
+<script src="src/jockey-model.js?v=0.10.2"></script>
+<script src="src/runner.js?v=0.10.2"></script>
 <script src="src/gate.js?v=0.9.6"></script>
 <script src="src/venue.js?v=0.9.6"></script>
 <script src="src/scenery.js?v=0.9.6"></script>
 <script src="src/dust.js?v=0.9.6"></script>
-<script src="src/presentation.js?v=0.10.1"></script>
-<script src="src/photo-finish.js?v=0.10.1"></script>
-<script src="src/race-audio.js?v=0.10.1"></script>
-<script src="src/render.js?v=0.10.1"></script>
+<script src="src/presentation.js?v=0.10.2"></script>
+<script src="src/photo-finish.js?v=0.10.2"></script>
+<script src="src/race-audio.js?v=0.10.2"></script>
+<script src="src/render.js?v=0.10.2"></script>
 <script src="src/standings.js?v=0.9.6"></script>
 <script src="src/hotseat.js?v=0.9.6"></script>
-<script src="src/broadcast.js?v=0.10.1"></script>
-<script src="src/game.js?v=0.10.1"></script>
-<script src="src/theater.js?v=0.10.1"></script>
-<small>ITRF 0.10.1-dev　 /　 Horse by Quaternius · CC0　 /　 Independent jockeys / Cow by <a style="color:#abcbc6" href="https://www.fab.com/listings/01a64d14-45b2-461c-ad7e-f35f8199406c" target="_blank" rel="noopener">RetroStyle Games</a> / Camel, donkey, reindeer, stag, rhino &amp; buffalo: user-supplied GLBs; fitted animations adapted from CC0 horse</small>
+<script src="src/broadcast.js?v=0.10.2"></script>
+<script src="src/game.js?v=0.10.2"></script>
+<script src="src/theater.js?v=0.10.2"></script>
+<small>ITRF 0.10.2-dev　 /　 Horse by Quaternius · CC0　 /　 Independent jockeys / Cow by <a style="color:#abcbc6" href="https://www.fab.com/listings/01a64d14-45b2-461c-ad7e-f35f8199406c" target="_blank" rel="noopener">RetroStyle Games</a> / Camel, donkey, reindeer, stag, rhino &amp; buffalo: user-supplied GLBs; fitted animations adapted from CC0 horse</small>

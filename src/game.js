@@ -192,7 +192,7 @@ function tick(now){
  if(phase===2&&photoController&&race.rank.length){
   const valid=photoController.current===race
   $('photoButton').disabled=!valid||!photoController.ready
-  $('photoButton').textContent=valid&&photoController.failed?'Photo unavailable':valid&&photoController.ready?'Photo finish':'Developing photo…'
+  $('photoButton').textContent=valid&&photoController.failed?'Photo unavailable':valid&&photoController.ready?'Photo finish':valid?'Developing photo… '+Math.floor(photoController.progress*100)+'%':'Developing photo…'
  }
  let xs=frame.map(h=>h.x),lead=Math.max(...xs)
  if(phase===1){const label=parade?'Parade of runners…':remaining?'At the gate…':'Racing…';if($('go').textContent!==label)$('go').textContent=label}

@@ -153,3 +153,7 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 - Full-screen broadcast shows the stage and broadcast-only controls without the betting panel; Escape/Exit Full Screen returns to the game. Manual and automatic replays still settle payouts only once. A CSS theater fallback works where native fullscreen is unavailable.
 - Original generated trackside crowd ambience (edited to a seamless 13.2-second MP3 loop) mixes dynamically with synthesized, spatialized hoof impacts derived from actual recorded hoof-strike events, walking sounds, starting-gate mechanism and bell, and crowd-volume reactions. Sound starts only after a user gesture. On/off and volume are remembered locally. No music or real-money betting. The buffalo remains temporarily disabled.
 - Run `node test-broadcast.cjs` to validate parade order, the continuous camera pan, photo time windows/exposure orientation, winner celebration/riderless handling and earlier broadcast tests. `node test.cjs` validates race and hot-seat transitions; other existing model/visual tests remain available.
+
+## 0.10.2 - Faster photo development
+
+- Renders the recorded slit exposures into scissored columns of a single GPU atlas in an isolated finish-camera scene and reads the image back only once, at the end; the button reports development progress.

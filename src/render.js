@@ -35,7 +35,8 @@ function init3(asset){
 
  const groundStart=s.children.length,grass=addVenueGround(T,s,r)
  // The slit camera sees actual turf, lights and animated racers, not obstructing rails.
- s.children.slice(groundStart).forEach(obj=>obj.layers.enable(1))
+ const photoScene=new T.Scene();photoScene.background=s.background.clone()
+ for(const obj of [hemi,sun,...s.children.slice(groundStart)]){obj.layers.enable(1);photoScene.add(obj.clone())}
  addScenery(T,s)
  for(let side of [-7,7]){
  for(let m=0;m<600;m+=4){
@@ -72,15 +73,17 @@ function init3(asset){
   active.root.position.set(x,0,z);active.root.rotation.y=yaw-clamp(Math.atan2(h.lateralSpeed||0,Math.max(4,h.v)), -.43,.43)
   active.pose(h,field[i].stride,time)
  }
- photoController=makePhotoFinish(T,r,s,(recording,time)=>{
+ const photoMoved=new Set()
+ photoController=makePhotoFinish(T,r,photoScene,(recording,time)=>{
   const frame=recordedFrame(recording,time)
   horses.forEach((variants,i)=>{
    for(const variant of Object.values(variants))variant.hide()
    const h=frame[i];if(Math.abs(h.x-DISTANCE)>7.5)return
    const active=variants[field[i].species]||variants.horse;active.root.visible=true
+   for(const obj of active.photoObjects){if(obj.parent!==photoScene){photoScene.add(obj);photoMoved.add(obj)}}
    placeRecorded(active,h,i,time)
   })
- })
+ },()=>{for(const obj of photoMoved)s.add(obj);photoMoved.clear()})
  let inspect=false,previewStart=performance.now()
  const inspectButton=document.createElement('button')
 
