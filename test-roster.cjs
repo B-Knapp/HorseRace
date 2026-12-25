@@ -34,14 +34,22 @@ for(const n of ['Torso2','Mouth','FrontUpperLeg.L','FrontUpperLeg.R'])assert(hg.
 for(const n of ['Idle','Walk','Gallop'])assert(hg.animations.some(a=>a.name===n&&a.channels.length>20),n)
 assert(hg.meshes.reduce((t,m)=>t+m.primitives.reduce((n,p)=>n+hg.accessors[p.indices].count/3,0),0)<30000)
 console.log('Optimized rhino: fitted skin, mouth attachment and three gaits exported')
-eval("const cowAssetPath='cow.glb',camelAssetPath='camel.glb',donkeyAssetPath='donkey.glb',reindeerAssetPath='reindeer.glb',stagAssetPath='stag.glb',rhinoAssetPath='rhino.glb';\n"+['field','race','jockey','market'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')+`
+const bu=fs.readFileSync('assets/buffalo.glb'),bg=JSON.parse(bu.subarray(20,20+bu.readUInt32LE(12)))
+assert.equal(bu.toString('ascii',0,4),'glTF');assert.equal(bu.readUInt32LE(8),bu.length)
+assert(bg.skins[0].joints.length>=30)
+for(const n of ['Torso2','Mouth','FrontUpperLeg.L','FrontUpperLeg.R'])assert(bg.nodes.some(x=>x.name===n),n)
+for(const n of ['Idle','Walk','Gallop'])assert(bg.animations.some(a=>a.name===n&&a.channels.length>20),n)
+assert(bg.meshes.reduce((t,m)=>t+m.primitives.reduce((n,p)=>n+bg.accessors[p.indices].count/3,0),0)<30000)
+console.log('Optimized buffalo: fitted skin, heavy-body gait and three retargeted clips exported')
+eval("const cowAssetPath='cow.glb',camelAssetPath='camel.glb',donkeyAssetPath='donkey.glb',reindeerAssetPath='reindeer.glb',stagAssetPath='stag.glb',rhinoAssetPath='rhino.glb',buffaloAssetPath='buffalo.glb';\n"+['field','race','jockey','market'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')+`
 let seed=86493,random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-const entries={horse:0,cow:0,camel:0,donkey:0,reindeer:0,stag:0,rhino:0},wins={horse:0,cow:0,camel:0,donkey:0,reindeer:0,stag:0,rhino:0},mixes=new Set()
+const entries={horse:0,cow:0,camel:0,donkey:0,reindeer:0,stag:0,rhino:0,buffalo:0},wins={horse:0,cow:0,camel:0,donkey:0,reindeer:0,stag:0,rhino:0,buffalo:0},mixes=new Set()
 assert(chooseRoster(random,['cow','camel','donkey'],'donkey').some(h=>h.species==='donkey'))
 assert(chooseRoster(random,['cow','camel','donkey','reindeer'],'reindeer').some(h=>h.species==='reindeer'))
 assert(chooseRoster(random,['cow','camel','donkey','reindeer','stag'],'stag').some(h=>h.species==='stag'))
 assert(chooseRoster(random,['cow','camel','donkey','reindeer','stag','rhino'],'rhino').some(h=>h.species==='rhino'))
-for(let i=0;i<240;i++){
+assert(chooseRoster(random,['cow','camel','donkey','reindeer','stag','rhino','buffalo'],'buffalo').some(h=>h.species==='buffalo'))
+for(let i=0;i<280;i++){
  const f=createField(random)
  assert.equal(f.length,8);assert.equal(new Set(f.map(h=>h.gate)).size,8);assert.equal(new Set(f.map(h=>h.name)).size,8)
  assert(f.filter(h=>h.species!=='horse').length>=1&&f.filter(h=>h.species!=='horse').length<=2)
@@ -52,6 +60,6 @@ for(let i=0;i<240;i++){
  wins[f[r.rank[0].id].species]++
 }
 assert(mixes.size>=5)
-assert(wins.camel>0&&wins.cow>0&&wins.horse>0&&wins.donkey>0&&wins.reindeer>0&&wins.stag>0&&wins.rhino>0)
-console.log('240 mixed-field simulations', {entries,wins,rosters:[...mixes]})
+assert(wins.camel>0&&wins.cow>0&&wins.horse>0&&wins.donkey>0&&wins.reindeer>0&&wins.stag>0&&wins.rhino>0&&wins.buffalo>0)
+console.log('280 mixed-field simulations', {entries,wins,rosters:[...mixes]})
 `)

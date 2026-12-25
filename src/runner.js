@@ -5,8 +5,8 @@ async function loadRunner(){
  ])
  const unpack=async encoded=>{const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));return new GLTFLoader().parseAsync(await new Response(stream).arrayBuffer(),'')}
  const [data,jockey]=await Promise.all([unpack(runnerData),unpack(jockeyData)])
- const [cow,camel,donkey,reindeer,stag,rhino]=await Promise.all([typeof cowAssetPath==='string'?new GLTFLoader().loadAsync(cowAssetPath):null,typeof camelAssetPath==='string'?new GLTFLoader().loadAsync(camelAssetPath):null,typeof donkeyAssetPath==='string'?new GLTFLoader().loadAsync(donkeyAssetPath):null,typeof reindeerAssetPath==='string'?new GLTFLoader().loadAsync(reindeerAssetPath):null,typeof stagAssetPath==='string'?new GLTFLoader().loadAsync(stagAssetPath):null,typeof rhinoAssetPath==='string'?new GLTFLoader().loadAsync(rhinoAssetPath):null])
- return {T,data,jockey,cow,camel,donkey,reindeer,stag,rhino,clone}
+ const [cow,camel,donkey,reindeer,stag,rhino,buffalo]=await Promise.all([typeof cowAssetPath==='string'?new GLTFLoader().loadAsync(cowAssetPath):null,typeof camelAssetPath==='string'?new GLTFLoader().loadAsync(camelAssetPath):null,typeof donkeyAssetPath==='string'?new GLTFLoader().loadAsync(donkeyAssetPath):null,typeof reindeerAssetPath==='string'?new GLTFLoader().loadAsync(reindeerAssetPath):null,typeof stagAssetPath==='string'?new GLTFLoader().loadAsync(stagAssetPath):null,typeof rhinoAssetPath==='string'?new GLTFLoader().loadAsync(rhinoAssetPath):null,typeof buffaloAssetPath==='string'?new GLTFLoader().loadAsync(buffaloAssetPath):null])
+ return {T,data,jockey,cow,camel,donkey,reindeer,stag,rhino,buffalo,clone}
 }
 
 function createJockey(T,part,id){
@@ -67,11 +67,11 @@ function createJockey(T,part,id){
 function makeStable(T,scene,part,asset){
  const coats=[0x914427,0x372626,0xc0733b,0xd8d6ca,0x63331e,0x292932,0xbd9261,0x785544]
  const create=(id,species)=>{
-  const isCow=species==='cow',isCamel=species==='camel',isDonkey=species==='donkey',isReindeer=species==='reindeer',isStag=species==='stag',isRhino=species==='rhino',isDeer=isReindeer||isStag,alternate=isCow||isCamel||isDonkey||isDeer||isRhino,runnerAsset=isCow?asset.cow:isCamel?asset.camel:isDonkey?asset.donkey:isReindeer?asset.reindeer:isStag?asset.stag:isRhino?asset.rhino:asset.data
+  const isCow=species==='cow',isCamel=species==='camel',isDonkey=species==='donkey',isReindeer=species==='reindeer',isStag=species==='stag',isRhino=species==='rhino',isBuffalo=species==='buffalo',isDeer=isReindeer||isStag,isHeavy=isRhino||isBuffalo,alternate=isCow||isCamel||isDonkey||isDeer||isHeavy,runnerAsset=isCow?asset.cow:isCamel?asset.camel:isDonkey?asset.donkey:isReindeer?asset.reindeer:isStag?asset.stag:isRhino?asset.rhino:isBuffalo?asset.buffalo:asset.data
   const root=new T.Group(),model=asset.clone(runnerAsset.scene)
   const horseRig=new T.Group()
   scene.add(root);root.add(horseRig);horseRig.add(model)
-  model.rotation.y=Math.PI/2;model.scale.setScalar(isCow?1.7:isCamel?1:isDonkey?1.10:isReindeer?1.50:isStag?1.10:isRhino?.88:.48);model.position.y=.039
+  model.rotation.y=Math.PI/2;model.scale.setScalar(isCow?1.7:isCamel?1:isDonkey?1.10:isReindeer?1.50:isStag?1.10:isRhino?.88:isBuffalo?1.02:.48);model.position.y=.039
   const accent=[0xffefd2,0xffffff,0xb06837,0x99928b,0xead7b7,0xe1dfd4,0xcfa571,0xfff6eb]
   model.traverse(o=>{
    if(!o.isMesh)return
@@ -86,14 +86,14 @@ function makeStable(T,scene,part,asset){
   const mixer=new T.AnimationMixer(model)
   const actions=runnerAsset.animations.map(clip=>[clip.name.split('|').pop(),mixer.clipAction(clip).play()])
   const boneByName=name=>model.getObjectByName(name)||(alternate?model.getObjectByName(T.PropertyBinding.sanitizeNodeName(name)):null)
-  const back=boneByName(isCow?'DEF-spine.007':isCamel?'spine2':'Torso2'),head=boneByName(isCow?'DEF-jaw.002':isCamel?'jaw':isDonkey||isDeer||isRhino?'Mouth':'Head')
+  const back=boneByName(isCow?'DEF-spine.007':isCamel?'spine2':'Torso2'),head=boneByName(isCow?'DEF-jaw.002':isCamel?'jaw':isDonkey||isDeer||isHeavy?'Mouth':'Head')
   if(!back||!head)throw Error('Missing runner saddle or mouth attachment')
   const saddle=new T.Group(),jockey=asset.jockey?createRiggedJockey(T,part,id,asset):createJockey(T,part,id)
   root.add(saddle);const riderRoot=new T.Group();scene.add(riderRoot);riderRoot.add(jockey.rider)
-  part(saddle,0x32221d,0,.008,0,.7,.134,isRhino?.90:.628,0,true)
+  part(saddle,0x32221d,0,.008,0,.7,.134,isHeavy?(isBuffalo?.98:.90):.628,0,true)
   const parkedTack=new T.Group();saddle.add(parkedTack);parkedTack.visible=false
   for(const s of [-1,1]){part(parkedTack,0x4f382c,.066,-.20,.35*s,.045,.40,.028);part(parkedTack,0xb4a28c,.09,-.407,.365*s,.075,.036,.15);part(parkedTack,0xb4a28c,.09,-.365,.43*s,.033,.085,.025)}
-  const shadow=addContactShadow(T,root,isRhino?4.05:3.55,isRhino?1.65:1.37)
+  const shadow=addContactShadow(T,root,isHeavy?(isBuffalo?3.75:4.05):3.55,isHeavy?(isBuffalo?1.72:1.65):1.37)
   const riderShadowRoot=new T.Group();scene.add(riderShadowRoot);const riderShadow=addContactShadow(T,riderShadowRoot,.72,.65);riderShadowRoot.visible=false
   const badge=document.createElement('canvas');badge.width=badge.height=128
   const c=badge.getContext('2d');c.fillStyle=colors[id];c.fillRect(0,0,128,128)
@@ -102,20 +102,21 @@ function makeStable(T,scene,part,asset){
   const leather=new T.Group();root.add(leather)
   for(const s of [-1,1]){
    const panel=new T.Mesh(new T.PlaneGeometry(.49,.405),new T.MeshBasicMaterial({map:tex}))
-   panel.position.set(-.226,isRhino?-.23:-.205,(isRhino?.535:.392)*s);panel.rotation.y=s<0?Math.PI:0;saddle.add(panel)
+   panel.position.set(-.226,isHeavy?-.23:-.205,(isHeavy?(isBuffalo?.58:.535):.392)*s);panel.rotation.y=s<0?Math.PI:0;saddle.add(panel)
    part(leather,0x37201b,-.224,.118,.145*s,.548,.032,.024,-.55)
   }
   part(leather,0x36211a,0,.023,0,.056,.287,.306,.6,true)
   const local=bone=>root.worldToLocal(bone.getWorldPosition(new T.Vector3()))
   root.updateMatrixWorld(true)
   const restBack=back.getWorldQuaternion(new T.Quaternion()).invert()
-  const point=isDonkey||isDeer||isRhino?new T.Vector3():head.worldToLocal(root.localToWorld(new T.Vector3(...(isCow?[1.45,1.08,0]:isCamel?[1.40,1.81,0]:[1.607,1.696,0]))))
-  const floorSkin=[];if(alternate)model.traverse(o=>{if(o.isSkinnedMesh)floorSkin.push({mesh:o,step:isCamel||isDonkey||isDeer||isRhino?Math.max(1,Math.floor(o.geometry.attributes.position.count/1400)):1})})
+  const point=isDonkey||isDeer||isHeavy?new T.Vector3():head.worldToLocal(root.localToWorld(new T.Vector3(...(isCow?[1.45,1.08,0]:isCamel?[1.40,1.81,0]:[1.607,1.696,0]))))
+  const floorSkin=[];if(alternate)model.traverse(o=>{if(o.isSkinnedMesh)floorSkin.push({mesh:o,step:isCamel||isDonkey||isDeer||isHeavy?Math.max(1,Math.floor(o.geometry.attributes.position.count/1400)):1})})
   function pose(h,stride,time=0){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
    const m=runnerMotion(h,id,time)
    // Reindeer antlers sweep backwards: stay more upright and keep the hands lower.
    if(isRhino){m.mountWidth=.52;m.lean=Math.min(m.lean,.80);m.bounce*=.65;m.pitch*=.64}
+   if(isBuffalo){m.mountWidth=.56;m.lean=Math.min(m.lean,.72);m.bounce*=.58;m.pitch*=.58}
    if(isDeer){m.lean=Math.min(m.lean,isStag?.48:.65);m.grip=Math.min(m.grip,isStag?.48:.51);m.handY=Math.min(m.handY,.20)}
    shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall
    for(const [name,action] of actions){
@@ -155,12 +156,12 @@ function makeStable(T,scene,part,asset){
     const inverseSaddle=root.getWorldQuaternion(new T.Quaternion()).multiply(saddle.quaternion).invert()
     for(const {mesh,step} of floorSkin)for(let i=0;i<mesh.geometry.attributes.position.count;i+=step){
      mesh.getVertexPosition(i,v);v.applyMatrix4(mesh.matrixWorld);floor=Math.min(floor,v.y)
-     if(isCamel||isDonkey||isDeer||isRhino){offset.copy(v).sub(anchor).applyQuaternion(inverseSaddle);if(Math.abs(offset.x+(isRhino?.10:isStag?.40:isReindeer?.28:isDonkey?.08:.035))<.25&&Math.abs(offset.z)<.31)hump=Math.max(hump,offset.y)}
+     if(isCamel||isDonkey||isDeer||isHeavy){offset.copy(v).sub(anchor).applyQuaternion(inverseSaddle);if(Math.abs(offset.x+(isBuffalo?.18:isRhino?.10:isStag?.40:isReindeer?.28:isDonkey?.08:.035))<.25&&Math.abs(offset.z)<.31)hump=Math.max(hump,offset.y)}
     }
     if(Number.isFinite(floor)&&floor<.022){horseRig.position.y+=.022-floor;root.updateMatrixWorld(true)}
    }
-   const camelSeat=Number.isFinite(hump)?clamp(hump+(isStag||isRhino?.018:.045),.02,.51):.13
-   saddle.position.copy(local(back)).add(new T.Vector3(...(isCow?[-.13,.41,0]:isCamel?[-.035,camelSeat,0]:isDonkey?[-.08,camelSeat,0]:isReindeer?[-.28,camelSeat,0]:isStag?[-.40,camelSeat,0]:isRhino?[-.10,camelSeat,0]:[-.131,.35,0])).applyQuaternion(saddle.quaternion))
+   const camelSeat=Number.isFinite(hump)?clamp(hump+(isStag||isHeavy?.018:.045),.02,.51):.13
+   saddle.position.copy(local(back)).add(new T.Vector3(...(isCow?[-.13,.41,0]:isCamel?[-.035,camelSeat,0]:isDonkey?[-.08,camelSeat,0]:isReindeer?[-.28,camelSeat,0]:isStag?[-.40,camelSeat,0]:isRhino?[-.10,camelSeat,0]:isBuffalo?[-.18,camelSeat,0]:[-.131,.35,0])).applyQuaternion(saddle.quaternion))
    const mouth=head.localToWorld(point.clone())
    leather.position.copy(root.worldToLocal(mouth.clone()))
    saddle.updateWorldMatrix(true,false)
@@ -213,6 +214,7 @@ function makeStable(T,scene,part,asset){
   if(asset.reindeer&&id>=6)variants.reindeer=create(id,'reindeer')
   if(asset.stag&&id>=6)variants.stag=create(id,'stag')
   if(asset.rhino&&id>=6)variants.rhino=create(id,'rhino')
+  if(asset.buffalo&&id>=6)variants.buffalo=create(id,'buffalo')
   for(const variant of Object.values(variants))variant.hide()
   return variants
  })

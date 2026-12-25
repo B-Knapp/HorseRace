@@ -121,3 +121,9 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 - Point of Order (Rhino) joins the rotating exotics; `?animal=rhino` guarantees inclusion. Race ratings, odds, and hot-seat behavior unchanged.
 - The user-supplied static rhino had 689,376 triangles, reduced in Blender to 27,574 with 1K PBR textures. Custom 32-joint skeleton, head/mouth attachment, independently skinned legs and retargeted Quaternius CC0 Idle, Walk and Gallop with reduced bounce and flex to suit a heavier build. Wider saddle, badge, rider leg stance and remount clearance adjusted to the rhino; visual-only fit, not a new collision model. Source/license for the original mesh was not supplied; only the converted runtime asset is included.
 - Run `node test-roster.cjs` for validation and 240 mixed-field simulations.
+
+## 0.9.6 - Buffalo
+
+- The Bureaucrat (Buffalo) joins the rotating exotic slots; `?animal=buffalo` guarantees a buffalo for testing. Race ratings, odds, and hot-seat behavior remain unchanged, so the buffalo has the same genuine chance to win as every other runner.
+- The user-supplied static buffalo mesh was reduced from roughly 800,000 triangles to about 5,400 with embedded 64px PBR textures to keep the browser download light. It now has a fitted 39-joint horse-compatible skeleton, wide-body saddle and rider stance, head/mouth attachment, independently skinned limbs, and heavy-body Idle, Walk and Gallop clips adapted from the Quaternius CC0 horse. This is a first-pass retargeted rig rather than buffalo motion capture; source/license for the original mesh was not supplied, so only the converted runtime GLB is included.
+- Run `node test-roster.cjs` for model and 280 seeded mixed-field simulations.
