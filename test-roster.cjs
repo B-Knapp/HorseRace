@@ -60,7 +60,8 @@ for(const gait of ['Walk','Gallop']){
 }
 assert.equal(bg.animations.length,3,'Only the runtime gait clips should be exported')
 console.log('Optimized buffalo: fitted skin, three retargeted clips and moving leg keyframes verified')
-eval("const cowAssetPath='cow.glb',camelAssetPath='camel.glb',donkeyAssetPath='donkey.glb',reindeerAssetPath='reindeer.glb',stagAssetPath='stag.glb',rhinoAssetPath='rhino.glb',buffaloAssetPath='buffalo.glb';\n"+['field','race','jockey','market'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')+`
+const config=fs.readFileSync('index.html','utf8').match(/<script>(const cowAssetPath=.*?)<\/script>/s)[1]
+eval(config+'\n'+['field','race','jockey','market'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')+`
 let seed=86493,random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const entries={horse:0,cow:0,camel:0,donkey:0,reindeer:0,stag:0,rhino:0,buffalo:0},wins={horse:0,cow:0,camel:0,donkey:0,reindeer:0,stag:0,rhino:0,buffalo:0},mixes=new Set()
 assert(chooseRoster(random,['cow','camel','donkey'],'donkey').some(h=>h.species==='donkey'))
@@ -68,10 +69,13 @@ assert(chooseRoster(random,['cow','camel','donkey','reindeer'],'reindeer').some(
 assert(chooseRoster(random,['cow','camel','donkey','reindeer','stag'],'stag').some(h=>h.species==='stag'))
 assert(chooseRoster(random,['cow','camel','donkey','reindeer','stag','rhino'],'rhino').some(h=>h.species==='rhino'))
 assert(chooseRoster(random,['cow','camel','donkey','reindeer','stag','rhino','buffalo'],'buffalo').some(h=>h.species==='buffalo'))
+assert.equal(typeof buffaloAssetPath==='string',buffaloEnabled)
+assert.equal(chooseRoster(random,undefined,'buffalo').some(h=>h.species==='buffalo'),buffaloEnabled,'Preview URL must respect the buffalo flag')
 for(let i=0;i<280;i++){
  const f=createField(random)
  assert.equal(f.length,8);assert.equal(new Set(f.map(h=>h.gate)).size,8);assert.equal(new Set(f.map(h=>h.name)).size,8)
  assert(f.filter(h=>h.species!=='horse').length>=1&&f.filter(h=>h.species!=='horse').length<=2)
+ assert(buffaloEnabled||!f.some(h=>h.species==='buffalo'))
  for(const h of f){entries[h.species]++;if(h.species!=='horse')assert(h.id>=6)}
  mixes.add(f.slice(6).map(h=>h.species).join('/'))
  const r=simulate(f,random,false)
@@ -79,6 +83,8 @@ for(let i=0;i<280;i++){
  wins[f[r.rank[0].id].species]++
 }
 assert(mixes.size>=5)
-assert(wins.camel>0&&wins.cow>0&&wins.horse>0&&wins.donkey>0&&wins.reindeer>0&&wins.stag>0&&wins.rhino>0&&wins.buffalo>0)
+assert(wins.camel>0&&wins.cow>0&&wins.horse>0&&wins.donkey>0&&wins.reindeer>0&&wins.stag>0&&wins.rhino>0)
+if(buffaloEnabled)assert(wins.buffalo>0)
+else{assert.equal(entries.buffalo,0);assert.equal(wins.buffalo,0)}
 console.log('280 mixed-field simulations', {entries,wins,rosters:[...mixes]})
 `)

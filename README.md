@@ -132,3 +132,7 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 
 - Rebuilt the buffalo with measured anatomical joint positions and a 32-joint skin. The previous export contained static gait channels and incorrectly scaled bone positions; the replacement samples the working rhino clips and transforms their rotations into the buffalo's rest-space bone axes. Retains the wider rider fit and runtime ground correction.
 - Restored the approximately 28,000-triangle model and 1K textures. The regression test now checks actual quaternion changes in all four lower legs during both walk and gallop, as well as non-tiny joint translations. Race rules and odds are unchanged.
+
+## 0.9.8 - Buffalo temporarily benched
+
+- The buffalo is disabled in the active roster by setting `buffaloEnabled=false` in `index.html`. It is not loaded or selected, even via the old `?animal=buffalo` preview URL. Its GLB, animation and rider integration remain intact; set the flag to `true` to bring it back. All six other exotics continue to rotate as before.
