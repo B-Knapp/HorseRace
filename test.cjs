@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict')
 const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
 const TRIALS=Number(process.env.HORSE_TRIALS||300)
 for(const name of ['camera','render','game','runner-motion','runner','gate','standings','broadcast'])new Function(read(name))
-eval(['field','race','jockey','market','camera','standings'].map(read).join('\n')+`
+eval(['field','race','chaos','jockey','market','camera','standings'].map(read).join('\n')+`
 // Opening shot: continuous pan/zoom through the old 24 m framing switch
 // and when different lanes exchange the lead.
 const f1=[{x:23.999,y:-5},{x:23.997,y:5},{x:21,y:0}]
@@ -116,7 +116,7 @@ function makeElement(){return {getContext:()=>({}),replaceChildren(){},append(){
 let stored=JSON.stringify({raceNumber:0,players:[{name:'Ben',balance:10000},{name:'Guest',balance:10000}]})
 const window={localStorage:{getItem:()=>stored,setItem:(k,v)=>stored=v}}
 const requestAnimationFrame=()=>{}
-eval(['field','race','jockey','market','camera','runner-motion','standings','hotseat','broadcast','presentation'].map(read).join('\n')+'\n'+read('game').replace('await price(field)','field.forEach(h=>h.odds=[3,2,1.5])')+`
+eval(['field','race','chaos','jockey','market','camera','runner-motion','standings','hotseat','broadcast','presentation'].map(read).join('\n')+'\n'+read('game').replace('await price(field)','field.forEach(h=>h.odds=[3,2,1.5])')+`
 ;(async()=>{
  assert.equal(activePlayer,0);assert.equal(session.players[0].name,'Ben')
  let position=-1

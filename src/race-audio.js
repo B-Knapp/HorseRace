@@ -1,7 +1,7 @@
 // Runtime Foley is synchronized to the simulation; the ambient bed is a loop,
 // separate from the timed hoof/gate cues. Audio cannot affect race randomness.
 function createRaceAudio(){
- let ac=null,master=null,crowdGain=null,crowdSource=null,thump=null,clack=null,enabled=true,volume=.72,lastTime=null,lastPhase=-1,lastRace=null,lastRemaining=false,lastParadeStep=-1,lastWinner=false
+ let ac=null,master=null,crowdGain=null,crowdSource=null,thump=null,clack=null,rocketNoise=null,enabled=true,volume=.72,lastTime=null,lastPhase=-1,lastRace=null,lastRemaining=false,lastParadeStep=-1,lastWinner=false
  let loadFailed=false,readyPromise=null
  try{enabled=localStorage.getItem('itrf.sound.enabled')!=='false';const v=localStorage.getItem('itrf.sound.volume');if(v!==null&&Number.isFinite(+v))volume=clamp(+v,0,1)}catch{}
  function preferences(){
@@ -9,12 +9,13 @@ function createRaceAudio(){
   $('soundToggle').textContent=enabled?'Sound on':'Sound off';$('soundToggle').setAttribute('aria-pressed',String(enabled));$('soundVolume').value=Math.round(volume*100)
  }
  function noiseBuffer(kind){
-  const rate=ac.sampleRate,duration=kind==='hoof'?.16:.14,b=ac.createBuffer(1,Math.round(rate*duration),rate),a=b.getChannelData(0)
+  const rate=ac.sampleRate,duration=kind==='rocket'?1.15:kind==='hoof'?.16:.14,b=ac.createBuffer(1,Math.round(rate*duration),rate),a=b.getChannelData(0)
   let seed=172739,low=0,mid=0
   for(let i=0;i<a.length;i++){
    const t=i/rate,rand=((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)*2-1
    low+=.075*(rand-low);mid+=.35*(rand-mid)
    if(kind==='hoof')a[i]=(.67*Math.sin(t*2*Math.PI*72)*Math.exp(-t*43)+.46*low*Math.exp(-t*22)+.20*mid*Math.exp(-t*66))*Math.min(1,t*900)
+   else if(kind==='rocket')a[i]=(.72*low+.22*(rand-mid))*Math.min(1,t*22)*Math.floor(10*Math.min(1,(duration-t)*4))/10
    else a[i]=(.64*(rand-mid)*Math.exp(-t*55)+.20*Math.sin(t*2*Math.PI*410)*Math.exp(-t*33))*Math.min(1,t*2200)
   }
   return b
@@ -27,7 +28,7 @@ function createRaceAudio(){
    ac=new Audio();master=ac.createGain();master.gain.value=volume*.78
    const compressor=ac.createDynamicsCompressor();compressor.threshold.value=-16;compressor.ratio.value=3;master.connect(compressor);compressor.connect(ac.destination)
    crowdGain=ac.createGain();crowdGain.gain.value=.01;crowdGain.connect(master)
-   thump=noiseBuffer('hoof');clack=noiseBuffer('metal')
+   thump=noiseBuffer('hoof');clack=noiseBuffer('metal');rocketNoise=noiseBuffer('rocket')
    await ac.resume()
    if(!readyPromise)readyPromise=fetch('./assets/trackside-crowd.mp3?v=0.10.1').then(r=>{if(!r.ok)throw Error('Crowd audio unavailable');return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(buffer=>{
     crowdSource=ac.createBufferSource();crowdSource.buffer=buffer;crowdSource.loop=true;crowdSource.connect(crowdGain);crowdSource.start()
@@ -52,6 +53,23 @@ function createRaceAudio(){
    const o=ac.createOscillator(),amp=ac.createGain();o.frequency.value=freq;amp.gain.value=level;o.connect(amp);amp.connect(g);o.start(start);o.stop(start+.57)
   }
  }
+ function sweep(from,to,duration,level,pan=0){
+  if(!ac||!enabled||ac.state!=='running')return
+  const o=ac.createOscillator(),g=ac.createGain(),start=ac.currentTime
+  o.type='sine';o.frequency.setValueAtTime(from,start);o.frequency.exponentialRampToValueAtTime(to,start+duration)
+  g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(level,start+.025);g.gain.exponentialRampToValueAtTime(.0001,start+duration)
+  o.connect(g);if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(master)}else g.connect(master)
+  o.start(start);o.stop(start+duration+.01)
+ }
+ function chaosSound(e,impact,cam){
+  const [x,z]=track(impact?(e.impactX??e.x):e.x,e.impactLane??e.lane),{atten,pan}=spatial({x,z},cam),gain=Math.max(.35,atten)
+  if(e.key==='rockets'&&impact){play(rocketNoise,.9*gain,e.outcome==='Sputtering engine'?1.6:.70,pan);sweep(210,570,.58,.075*gain,pan)}
+  else if(e.key==='boot'){if(impact){play(thump,.95*gain,.52,pan);sweep(120,720,.44,.11*gain,pan)}else sweep(670,135,.65,.07*gain,pan)}
+  else if(e.key==='piano'){if(impact){play(thump,.64*gain,.75,pan);for(let i=0;i<5;i++)play(clack,.19*gain,.71+i*.14,pan,i*.036)}else sweep(670,170,.90,.045*gain,pan)}
+  else if(e.key==='marbles'&&!impact){for(let i=0;i<12;i++)play(clack,.075*gain,1.7+(i%5)*.24,pan,i*.035)}
+  else if(e.key==='wall'&&!impact){play(thump,.64*gain,.65,pan);play(clack,.35*gain,.72,pan,.18)}
+  else if(e.key==='hat'&&!impact)sweep(330,730,.18,.035*gain,pan)
+ }
  function spatial(hit,cam){
   if(!cam)return {atten:.54,pan:0}
   const dx=hit.x-cam.position.x,dz=hit.z-cam.position.z,dist=Math.hypot(dx,dz,cam.position.y)
@@ -65,12 +83,18 @@ function createRaceAudio(){
   if(!ac||!enabled||ac.state!=='running'){lastTime=t;return}
   const winner=!!race?.rank?.length&&t>=race.rank[0].time
   const finish=phase===1&&!remaining&&race?.rank?.length&&race.rank[0].time-t<8
-  const event=phase===1&&!remaining&&race?.events?.some(e=>e.time<=t&&e.time>t-1.5&&['Falling','Jockey falls','Rearing','Collision'].includes(e.kind))
+  const event=phase===1&&!remaining&&race?.events?.some(e=>e.time<=t&&e.time>t-1.5&&(e.chaosKey||['Falling','Jockey falls','Rearing','Collision'].includes(e.kind)))
   const cheer=phase===2?.86:phase===1&&finish?.76:event?.72:presentation?.kind==='parade'?.38:phase===3?.27:phase===1?.30:.20
   if(crowdGain)crowdGain.gain.setTargetAtTime(cheer*(phase===3?.65:1),ac.currentTime,.22)
   if(phase===1&&!remaining&&wasRemaining&&!changed&&!newRace)gateBell()
   if(phase===1&&winner&&!lastWinner&&!newRace)play(clack,.035,1.2)
   lastWinner=winner
+  if((phase===1||phase===3)&&!remaining&&!changed&&!newRace&&lastTime!==null&&t>lastTime&&t-lastTime<1.2){
+   for(const e of race?.incidents||[]){
+    if(e.start>lastTime&&e.start<=t)chaosSound(e,false,cam)
+    if(e.impact>e.start&&e.impact>lastTime&&e.impact<=t)chaosSound(e,true,cam)
+   }
+  }
   // Walk sounds during the staged parade; use only the featured runner's pace.
   if(presentation?.kind==='parade'){
    const step=Math.floor(presentation.seconds*3.4)

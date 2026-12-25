@@ -1,6 +1,6 @@
 // Focused, deterministic broadcast tests: the editorial layer must not disclose a result early.
 const fs=require('node:fs'),assert=require('node:assert/strict'),read=n=>fs.readFileSync('src/'+n+'.js','utf8')
-eval(['field','race','jockey','standings','camera','broadcast','runner-motion','presentation','photo-finish','jockey-model','venue'].map(read).join('\n')+`
+eval(['field','race','chaos','jockey','standings','camera','broadcast','runner-motion','presentation','photo-finish','jockey-model','venue'].map(read).join('\n')+`
 const field=createField(()=>.4),frame=initial(field)
 assert.equal(raceClock(69.81),'1:09.8');assert.equal(raceClock(-1),'0:00.0')
 assert.equal(firstCrossing([[{x:0}],[{x:10}],[{x:20}]],15),1.5/Hz)

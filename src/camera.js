@@ -36,20 +36,20 @@ function broadcastPlan(race){
  const shots=[], finish=race.rank[0]?.time??race.endTime, minimum=9, anticipation=2.25;
  const finishStart=Math.max(0,finish-5);
  const major=new Set(['Stumbling','Temper tantrum','Rearing','Falling','Fall','Collision','Jockey falls','Jockey remounting']);
- const events=race.events.filter(e=>major.has(e.kind)).slice();
+ const events=race.events.filter(e=>e.chaosKey||major.has(e.kind)).slice();
  // Include physical stumbles that originate outside the random incident engine.
  for(let k=1;k<race.frames.length;k++)for(let id=0;id<race.frames[k].length;id++){
   if(race.frames[k][id].state==='Stumbling'&&race.frames[k-1][id].state!=='Stumbling'&&!events.some(e=>e.id===id&&Math.abs(e.time-k/Hz)<1))
    events.push({time:k/Hz,id,kind:'Stumbling'});
  }
- const importance=e=>e.kind==='Falling'||e.kind==='Fall'||e.kind==='Jockey falls'?3:e.kind==='Rearing'||e.kind==='Collision'||e.kind==='Jockey remounting'?2:1;
- const incidents=events.map(e=>({...e,priority:importance(e),start:Math.max(0,e.time-anticipation)})).filter(e=>e.time<finishStart).sort((a,b)=>a.start-b.start);
+ const importance=e=>e.priority??(e.kind==='Falling'||e.kind==='Fall'||e.kind==='Jockey falls'?3:e.kind==='Rearing'||e.kind==='Collision'||e.kind==='Jockey remounting'?2:1);
+ const incidents=events.map(e=>({...e,priority:importance(e),start:Math.max(0,e.time-(e.category==='Global'?.85:anticipation))})).filter(e=>e.time<finishStart).sort((a,b)=>a.start-b.start);
  const order=t=>race.frames[Math.min(race.frames.length-1,Math.max(0,Math.floor(t*Hz)))].map((h,id)=>({h,id})).filter(o=>o.h.state!=='Retired'&&o.h.state!=='Finished').sort((a,b)=>b.h.x-a.h.x);
  let t=0,previous='';
  while(t<finishStart){
   const urgent=incidents.filter(e=>e.start<=t+.001&&e.time>=t).sort((a,b)=>b.priority-a.priority||a.time-b.time)[0];
   let shot;
-  if(urgent)shot={kind:'Incident',id:urgent.id,label:urgent.kind};
+  if(urgent)shot={kind:'Incident',id:urgent.id,label:urgent.kind,focusX:urgent.focusX,chaosKey:urgent.chaosKey};
   else if(!shots.length)shot={kind:'Start'};
   else{
    const now=order(t),before=order(t-4),leader=now[0];
@@ -89,21 +89,23 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  const h=frame[shot.id]||frame[xs.indexOf(lead)];
  const focusRider=shot.kind==='Incident'&&shot.label?.startsWith('Jockey')&&h.riderBlend>.35;
  const opening=shot.kind==='Start'?startCameraFraming(frame,lead):null;
- const [x,z]=opening?[opening.x,opening.z]:focusRider?track(h.riderX,h.riderY):track(h.x-1.85,h.y);
+ const globalFocus=Number.isFinite(shot.focusX),focusM=globalFocus?shot.focusX+(shot.chaosKey==='marbles'?9:0):h.x
+ const [x,z]=opening?[opening.x,opening.z]:globalFocus?track(focusM):focusRider?track(h.riderX,h.riderY):track(h.x-1.85,h.y);
  // Select a physical camera once per editorial shot, then pan and zoom only.
  if(!shot.mount){
   if(shot.kind==='Start'){const [cx,cz]=track(15,18);shot.mount=[cx,4.8,cz]}
   else{
-  const m=shot.kind==='Winner'?h.x+9:h.x+Math.min(85,Math.max(25,h.speed*3));
+  const m=globalFocus?focusM+16:shot.kind==='Winner'?h.x+9:h.x+Math.min(85,Math.max(25,h.speed*3));
   const [cx,cz]=track(m,shot.kind==='Rail'?10:shot.kind==='Grandstand'?34:shot.kind==='Winner'?12:23);
   shot.mount=[cx,shot.kind==='Rail'?2.4:shot.kind==='Grandstand'?10:shot.kind==='Winner'?3.4:5.5,cz];
   }
  }
  const [cx,cy,cz]=shot.mount;
  cam.position.set(cx,cy,cz);
- cam.lookAt(x,1.4,z);
- const distance=Math.hypot(cx-x,cy-1.4,cz-z);
- const width=opening?opening.width:shot.kind==='Incident'?18:shot.kind==='Winner'?13:32;
+ const focusY=globalFocus?2.1:shot.chaosKey==='boot'||shot.chaosKey==='piano'?3.8:1.4+(h.air||0)*.75
+ cam.lookAt(x,focusY,z);
+ const distance=Math.hypot(cx-x,cy-focusY,cz-z);
+ const width=opening?opening.width:shot.kind==='Incident'?(globalFocus?38:shot.chaosKey==='boot'||shot.chaosKey==='piano'?26:shot.chaosKey==='hat'?13:18):shot.kind==='Winner'?13:32;
  cam.fov=Math.max(12,Math.min(65,2*Math.atan(width/(2*Math.max(.5,cam.aspect)*Math.max(1,distance)))*180/Math.PI));
  cam.updateProjectionMatrix();
 }

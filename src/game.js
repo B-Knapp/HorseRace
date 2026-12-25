@@ -20,7 +20,7 @@ function renderStandings(frame,t,force=false){
  const stats=raceStandings(field,frame,race?.rank||[],t)
  $('mode').textContent=(phase===2?'OFFICIAL ORDER':phase===3?'REPLAY STANDINGS':'LIVE STANDINGS')+' • '+stats.running+' running / '+stats.done+' finished / '+stats.outs+' out'
  const status=h=>h.out?'OUT / DNF':h.state==='Finished'?'Finished'+(h.riderState==='Mounted'?'':' / riderless'):h.riderState!=='Mounted'&&h.state!=='Waiting for jockey'?h.state+' / '+(h.riderState==='Left behind'?'Riderless':h.riderState):h.state
- const stateClass=h=>h.out?'state-out':h.state==='Finished'?'state-finished':['Falling','Down','Recovering','Rearing','Stumbling','Temper tantrum','Backing away','Swerving out','Swerving in'].includes(h.state)?'state-incident':''
+ const stateClass=h=>h.out?'state-out':h.state==='Finished'?'state-finished':['Falling','Down','Recovering','Rearing','Stumbling','Temper tantrum','Backing away','Swerving out','Swerving in','Sliding on marbles','Bounced off tunnel','Full thrust','Sputtering engine','Erratic thrust','Spectacular kick','Glancing kick','Small shove','Piano bonk','Narrow escape','Glancing blow','Dodging falling object'].includes(h.state)?'state-incident':''
  $('standingsRows').innerHTML=stats.rows.map(h=>{
   const c=(h.position===1&&h.x>0?' race-lead':'')+(tickets.some(b=>b?.runner===h.id)?' bet-row':'')
   const pos=h.position==='DNF'?'DNF':h.x===0&&t<.1?'—':h.position
@@ -91,7 +91,7 @@ async function openRace(){
  $('stake').disabled=true;showStandings(false);$('skipBet').hidden=true
  $('go').disabled=true;$('replay').hidden=$('incidentReplay').hidden=$('skipReplay').hidden=true;$('newGame').disabled=true
  $('card').innerHTML='';$('result').textContent='';$('go').textContent='Pricing…'
- $('heading').textContent='RACE '+num+' / BELLWEATHER PARK · 1200 M TURF'
+ $('heading').textContent='RACE '+num+' / BELLWEATHER PARK · 1200 M TURF'+(chaosPreview()?' · INCIDENT PREVIEW: '+chaosDefinitions[chaosPreview()].label.toUpperCase():'')
  renderPlayers();marketUI(true);await price(field)
  ready=true;pricing=false;paradeStart=performance.now();$('newGame').disabled=false
  if(activePlayer<0){$('go').textContent='New game';$('go').disabled=false;$('result').textContent='All players are out of credits. Start a new game.';return}
@@ -136,7 +136,7 @@ function resultControls(){
 }
 function startReplay(clip,now=performance.now()){
  if(phase!==2||!clip)return
- phase=3;start=now;$('photoPanel').hidden=true;replayClip=clip;replayShot={kind:clip.kind,id:clip.id,label:clip.label}
+ phase=3;start=now;$('photoPanel').hidden=true;replayClip=clip;replayShot={kind:clip.kind,id:clip.id,label:clip.label,chaosKey:clip.chaosKey,focusX:clip.focusX}
  $('go').disabled=$('newGame').disabled=true;$('replay').hidden=$('incidentReplay').hidden=true;$('skipReplay').hidden=false
 }
 function endReplay(){
@@ -161,7 +161,7 @@ function recordedFrame(race,t){
  const f=clamp(t*Hz,0,race.frames.length-1),k=Math.floor(f)
  return race.frames[k].map((h,i)=>{
   const next=race.frames[k+1]?.[i]||h,out={...h}
-  for(const key of ['x','y','v','speed','cycle','energy','fallPose','rearPose','lateralSpeed','riderBlend','riderHang','riderX','riderY','riderHeight','riderRoll','riderPitch','riderSpeed','riderCycle'])out[key]+=(next[key]-h[key])*(f-k)
+  for(const key of ['x','y','v','speed','cycle','energy','fallPose','rearPose','lateralSpeed','riderBlend','riderHang','riderX','riderY','riderHeight','riderRoll','riderPitch','riderSpeed','riderCycle','air','wobble'])out[key]+=(next[key]-h[key])*(f-k)
   out.riderAnim=clamp(h.riderAnim+(h.riderState===next.riderState?next.riderAnim-h.riderAnim:1-h.riderAnim)*(f-k),0,1)
   out.motion=motionAt(race.frames,f,i)
   return out

@@ -61,7 +61,7 @@ function createJockey(T,part,id){
   helmet.rotation.set(-m.sway*.8,m.headYaw,m.headPitch)
   limbs.forEach(move=>move(hip,shoulder,mouth,m))
  }
- return {rider,pose}
+ return {rider,pose,helmet}
 }
 
 function makeStable(T,scene,part,asset){
@@ -118,7 +118,7 @@ function makeStable(T,scene,part,asset){
    if(isRhino){m.mountWidth=.52;m.lean=Math.min(m.lean,.80);m.bounce*=.65;m.pitch*=.64}
    if(isBuffalo){m.mountWidth=.56;m.lean=Math.min(m.lean,.72);m.bounce*=.58;m.pitch*=.58}
    if(isDeer){m.lean=Math.min(m.lean,isStag?.48:.65);m.grip=Math.min(m.grip,isStag?.48:.51);m.handY=Math.min(m.handY,.20)}
-   shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall
+   shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall;shadow.position.y=.035-(h.air||0)
    for(const [name,action] of actions){
     const d=action.getClip().duration
     const fraction=name==='Idle'?time/d+id*.173:m.phase/(2*Math.PI)
@@ -126,7 +126,7 @@ function makeStable(T,scene,part,asset){
     action.setEffectiveWeight((m.weights[name]||0)+(alternate&&name==='Idle'?(m.weights.Death||0)+(m.weights.Idle_HitReact_Left||0):0))
    }
    const cowFall=alternate?motionEase(0,1,m.fall):0
-   horseRig.rotation.set(alternate?m.roll-Math.PI*.5*cowFall:m.roll,0,m.pitch)
+   horseRig.rotation.set((alternate?m.roll-Math.PI*.5*cowFall:m.roll)+(h.wobble||0),0,m.pitch)
    // Rear around the hind feet, rather than pitching the horse through the turf.
    const pivot=.85
    horseRig.position.set(m.rear?pivot*(Math.cos(m.pitch)-1):0,
@@ -204,7 +204,7 @@ function makeStable(T,scene,part,asset){
    }
    riderShadowRoot.visible=root.visible&&blend>.70;riderShadowRoot.position.set(riderRoot.position.x,0,riderRoot.position.z);riderShadow.scale.set(1,1+1.1*m.freeGround,1)
   }
-  return {root,pose,jockey,photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
+  return {root,pose,jockey,saddle,photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
  }
  return names.map((_,id)=>{
   const variants={horse:create(id,'horse')}

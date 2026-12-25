@@ -12,6 +12,9 @@ function flat(xs,lead,t,frame){
  const gate=gateState(t),gateZ=R-18*gate.withdraw*1.8
  c.strokeStyle='#24453f';c.lineWidth=.75;c.strokeRect(50.7,gateZ-11.52,4.6,23.04)
  for(let i=1;i<8;i++){c.beginPath();c.moveTo(50.7,gateZ-11.52+i*2.88);c.lineTo(55.3,gateZ-11.52+i*2.88);c.stroke()}
+ if((phase===1||phase===3)&&t>0)for(const e of activeChaos(race,t)){
+  if(e.category==='Global'){const [x,z]=track(e.x);c.fillStyle=e.key==='wall'?'#a56040':'#dc9b46';c.fillRect(x-2,z-7,5,14)}
+ }
  c.textAlign='center';c.font='italic bold 12px Arial';c.fillText('BELLWEATHER',0,0)
  c.font='bold 5px Arial';c.fillText('1200 M   /   TWO LAPS',0,10)
  xs.forEach((m,i)=>{
@@ -19,6 +22,7 @@ function flat(xs,lead,t,frame){
  let [x,z]=broadcastPresentation?.kind==='parade'?[broadcastPresentation.positions[i].x,broadcastPresentation.positions[i].z]:track(m,frame[i].y*1.8)
  c.beginPath();c.arc(x,z,1.35,0,7);c.fillStyle=colors[i];c.fill()
  c.lineWidth=i===choice?.75:.24;c.strokeStyle=i===choice?'#fff':'#132e26';c.stroke()
+ if((phase===1||phase===3)&&activeChaos(race,t).some(e=>e.target===i)){c.beginPath();c.arc(x,z,2.4,0,7);c.strokeStyle='#ffdb5d';c.lineWidth=.55;c.stroke()}
  if(frame[i].riderBlend>.5){const [rx,rz]=track(frame[i].riderX,frame[i].riderY*1.8);c.beginPath();c.arc(rx,rz,.78,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle=colors[i];c.lineWidth=.38;c.stroke()}
  })
 }
@@ -66,11 +70,11 @@ function init3(asset){
  }
  const gate=makeStartingGate(T,s,part)
  const horses=makeStable(T,s,part,asset)
- const dust=makeHoofDust(T,s),crowd=makeTracksideCrowd(T,s)
+ const dust=makeHoofDust(T,s),crowd=makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s)
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
  function placeRecorded(active,h,i,time){
   const [x,z,yaw]=track(h.x-1.85,h.y)
-  active.root.position.set(x,0,z);active.root.rotation.y=yaw-clamp(Math.atan2(h.lateralSpeed||0,Math.max(4,h.v)), -.43,.43)
+  active.root.position.set(x,h.air||0,z);active.root.rotation.y=yaw-clamp(Math.atan2(h.lateralSpeed||0,Math.max(4,h.v)), -.43,.43)
   active.pose(h,field[i].stride,time)
  }
  const photoMoved=new Set()
@@ -142,6 +146,7 @@ function init3(asset){
   cam.fov=incident?33:32;cam.updateProjectionMatrix()
   cam.position.set(incident?-.1:.7,2.25,Math.max(incident?6.3:5.6,(incident?8.8:7.6)/cam.aspect));cam.lookAt(incident?-.48:0,incident?1.13:['camel','reindeer','stag'].includes(field[choice].species)?1.65:1.35,incident?.45:0)
  }
+ chaosVisuals.draw((phase===1||phase===3)&&!remaining&&!preview?race:null,t,frame,horses.map((variants,i)=>variants[field[i].species]||variants.horse))
  const excitement=phase===2?.95:phase===1&&!remaining&&DISTANCE-lead<100?.88:phase===1?.32:.12
  crowd.draw(performance.now()/1000,excitement)
  dust.draw(race?.frames,t,cam,canvas.height,(phase===1||phase===3)&&!remaining&&!preview)
