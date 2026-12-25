@@ -13,9 +13,11 @@ function hoofDustEvents(frames,time,emit){
   for(let id=0;id<after.length;id++){
    const a=before[id],b=after[id]
    if(b.state==='Retired'||b.state==='Down'||b.rearPose>.22||b.fallPose>.2||(b.air||0)>.12||b.speed<3.5||b.cycle<=a.cycle)continue
-   const p=a.cycle/tau+id*.73/tau,q=b.cycle/tau+id*.73/tau
-   for(let foot=0;foot<HOOF_CONTACTS.length;foot++){
-    const [phase,forward,lateral]=HOOF_CONTACTS[foot],hit=Math.floor(q-phase)+phase
+   const costume=b.species==='costume'&&typeof costumePhase==='function'
+   const p=(costume?costumePhase(a.cycle+id*.73,(k-1)/Hz):a.cycle+id*.73)/tau,q=(costume?costumePhase(b.cycle+id*.73,k/Hz):b.cycle+id*.73)/tau
+   const contacts=costume?COSTUME_PHASES.map((phase,i)=>[(1-phase)%1,(i<2?.56:-.72)+.53,(i%2?1:-1)*.175]):HOOF_CONTACTS
+   for(let foot=0;foot<contacts.length;foot++){
+    const [phase,forward,lateral]=contacts[foot],hit=Math.floor(q-phase)+phase
     if(hit<=p||hit>q)continue
     const f=(hit-p)/(q-p),age=time-(k-1+f)/Hz
     if(age<0||age>DUST_AGE)continue

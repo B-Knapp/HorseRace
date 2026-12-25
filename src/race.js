@@ -168,7 +168,7 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
  const runners=initial(field),pack=runners.slice(),frames=[],events=[]
  // Always consume the same one seed, including cosmetic-only and normal races.
  const chaos=typeof createChaosDirector==='function'?createChaosDirector(Math.floor(random()*4294967296),chaosMode,field):null
- const save=()=>frames.push(runners.map(({x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble,sinkDepth})=>({x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble,sinkDepth})))
+ const save=()=>frames.push(runners.map(({species,x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble,sinkDepth})=>({species,x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble,sinkDepth})))
  if(record)save()
  for(const h of runners){
   h.form=random()*1.65-.825

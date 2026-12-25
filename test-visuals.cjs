@@ -11,7 +11,7 @@ class Material{constructor(options){Object.assign(this,options)}}
 class Texture{constructor(canvas){this.canvas=canvas;this.repeat={set:(x,y)=>{this.x=x;this.y=y}}}}
 const T={Mesh,Points:Mesh,PlaneGeometry:Geo,BufferGeometry:Geo,BufferAttribute:Attr,Float32BufferAttribute:Attr,MeshStandardMaterial:Material,MeshBasicMaterial:Material,ShaderMaterial:Material,CanvasTexture:Texture,RepeatWrapping:'repeat',SRGBColorSpace:'srgb',DoubleSide:2,DynamicDrawUsage:35048}
 const document={createElement:()=>({getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},strokeRect(){},fillRect(){},fillText(){},save(){},restore(){},translate(){},rotate(){},quadraticCurveTo(){},fill(){},createRadialGradient:(...args)=>{assert.equal(args.length,6);return {addColorStop(){}}}})})}
-eval(['field','race','chaos','jockey','venue','scenery','dust'].map(read).join('\n')+`
+eval(['field','race','chaos','jockey','venue','scenery','costume','dust'].map(read).join('\n')+`
 assert.equal(venueHash(1,2,3),venueHash(1,2,3))
 const trees=woodlandLayout();assert.deepEqual(trees,woodlandLayout());assert(trees.length>150&&trees.length<=226)
 assert(trees.every(o=>Number.isFinite(o.x+o.z+o.scale)&&o.scale>0))
