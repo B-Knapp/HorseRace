@@ -2,12 +2,22 @@
 Usage: python build_race_jockeys.py
 Requires numpy, scipy, Pillow and Blender on PATH. No external downloads.
 """
-import copy, gzip, io, json, shutil, struct, subprocess, tempfile
+import argparse, copy, gzip, io, json, shutil, struct, subprocess, tempfile
 from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 from PIL import Image
-ROOT=Path(__file__).resolve().parent; ASSETS=ROOT/'assets/human-lab';OUT=ROOT/'assets/race-jockeys';OUT.mkdir(exist_ok=True)
+ROOT=Path(__file__).resolve().parent; ASSETS=ROOT/'assets/human-lab'
+parser=argparse.ArgumentParser()
+parser.add_argument('--equipment',help='Frog Guy jockey equipment ZIP')
+parser.add_argument('--body',help='Original Human Wardrobe Evaluation ZIP')
+args=parser.parse_args()
+equipment=None
+if args.equipment:
+    from fit_jockey_equipment import Equipment
+    assert args.body, '--body required for skin transfer'
+    equipment=Equipment(args.equipment,args.body)
+OUT=ROOT/('assets/equipped-jockeys' if equipment else 'assets/race-jockeys');OUT.mkdir(exist_ok=True)
 DT={5120:'i1',5121:'u1',5122:'<i2',5123:'<u2',5125:'<u4',5126:'<f4'}
 NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
 def unpack(manifest):
@@ -60,6 +70,7 @@ def bake(sex,path):
         for mesh in g['meshes']:
             name=mesh['name']
             if group==0 and name not in ['Body','Eyebrows','Eyelashes','Eyes','Cloth_boots']:continue
+            if equipment and name in ['Cloth_boots','JockeyBreeches','JockeyBootShaft']:continue
             prims=[]
             for p in mesh['primitives']:
                 a=p['attributes'];base=arr(g,b,a['POSITION']);ids=arr(g,b,p['indices']).reshape(-1,3)
@@ -78,6 +89,7 @@ def bake(sex,path):
                 if name=='Body':skinmesh=pos
             if prims:
                 i=len(out['meshes']);out['meshes'].append({'name':name,'primitives':prims});out['nodes'][53]['children'].append(len(out['nodes']));out['nodes'].append({'mesh':i,'skin':0,'name':name})
+    if equipment:equipment.append(out,w,write,view)
     buf.extend(b'\0'*((-len(buf))%4));out['buffers']=[{'byteLength':len(buf)}]
     js=json.dumps(out,separators=(',',':')).encode();js+=b' '*((-len(js))%4)
     path.write_bytes(struct.pack('<4sII',b'glTF',2,28+len(js)+len(buf))+struct.pack('<I4s',len(js),b'JSON')+js+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
@@ -91,7 +103,7 @@ from pathlib import Path
 source,target=sys.argv[sys.argv.index('--')+1:]
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=source)
-ratios={'Body':.39,'Eyebrows':.7,'Eyelashes':.55,'Eyes':.46,'Cloth_boots':.49,'JockeyTunic':.40,'JockeyBreeches':.48,'JockeyBootShaft':.68,'JockeyGloves':.31}
+ratios={'Body':.39,'Eyebrows':.7,'Eyelashes':.55,'Eyes':.46,'Cloth_boots':.49,'JockeyTunic':.40,'JockeyBreeches':.48,'JockeyBootShaft':.68,'JockeyGloves':.31,'FittedBreeches':.66,'FittedBoots':.58,'RaceHelmet':.46,'RaceGoggles':.50}
 for obj in list(bpy.context.scene.objects):
  if obj.type!='MESH':continue
  ratio=ratios.get(obj.name,1)
@@ -103,7 +115,7 @@ for obj in list(bpy.context.scene.objects):
  bpy.ops.object.modifier_apply(modifier=mod.name);obj.select_set(False)
 bpy.ops.export_scene.gltf(filepath=target,export_format='GLB',export_yup=True,export_animations=False,export_skins=True,export_all_influences=False,export_apply=False)
 """
-manifest={'version':1,'models':{}}
+manifest={'version':2 if equipment else 1,'models':{}}
 for p in OUT.glob('*.gzpart'):p.unlink()
 with tempfile.TemporaryDirectory() as directory:
     path=Path(directory);script=path/'decimate.py';script.write_text(DECIMATE)
@@ -112,7 +124,7 @@ with tempfile.TemporaryDirectory() as directory:
         subprocess.run(['blender','-b','-t','2','--python',str(script),'--',str(raw),str(reduced)],check=True,stdout=subprocess.DEVNULL)
         packed=reduced.read_bytes();l=struct.unpack_from('<I',packed,12)[0];g=json.loads(packed[20:20+l]);tri=sum(g['accessors'][p['indices']]['count']//3 for m in g['meshes'] for p in m['primitives'])
         assert len(g['skins'][0]['joints'])>=53, len(g['skins'][0]['joints'])
-        assert tri<15000,tri
+        assert tri<(17000 if equipment else 15000),tri
         assert not any('targets' in p for m in g['meshes'] for p in m['primitives'])
         compressed=gzip.compress(packed,compresslevel=9,mtime=0);parts=[]
         for i,start in enumerate(range(0,len(compressed),192*1024)):
@@ -120,4 +132,4 @@ with tempfile.TemporaryDirectory() as directory:
         manifest['models'][sex]={'parts':parts,'bytes':len(packed),'compressedBytes':len(compressed),'triangles':tri,'headBounds':head}
         print(sex,tri,'triangles',len(compressed),'compressed bytes',flush=True)
 (OUT/'manifest.json').write_text(json.dumps(manifest,separators=(',',':')))
-(OUT/'README.md').write_text('Baked and reduced derivatives of the Human Lab CC0 body and fitted racing kit. See ../human-lab/asset_licenses.json and CC0-1.0.txt for supplied provenance. Regenerate with build_race_jockeys.py. No morph targets or upstream program code are shipped in the race asset.\n')
+(OUT/'README.md').write_text('Fitted and reduced wardrobe from Punkduck Horse Riding Set (CC BY 4.0) and Goggles (CC BY 3.0). See CREDITS.md. Regenerate using build_race_jockeys.py --equipment ZIP --body ZIP. Existing CC0 body and racing silk assets retained.\n' if equipment else 'Baked and reduced derivatives of the Human Lab CC0 body and fitted racing kit. See ../human-lab/asset_licenses.json and CC0-1.0.txt for supplied provenance. Regenerate with build_race_jockeys.py. No morph targets or upstream program code are shipped in the race asset.\n')

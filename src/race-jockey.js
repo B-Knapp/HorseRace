@@ -1,9 +1,11 @@
 // High-detail human lab characters, baked to compact race assets. All decisions here
 // are visual-only: the race seed, ratings, timing, and incident frames are unchanged.
 async function loadFittedJockeys(T,GLTFLoader){
- if(new URLSearchParams(location.search).get('jockey')==='classic')return null
- const dir='./assets/race-jockeys/',version='0.13.2'
+ const mode=new URLSearchParams(location.search).get('jockey')
+ if(mode==='classic')return null
  const req=async url=>{const r=await fetch(url);if(!r.ok)throw Error('Race jockey asset '+r.status+': '+url);return r}
+ const load=async(equipped)=>{
+ const dir=equipped?'./assets/equipped-jockeys/':'./assets/race-jockeys/',version=equipped?'0.13.3':'0.13.2'
  const [manifest,kit]=await Promise.all([(await req(dir+'manifest.json?v='+version)).json(),import('./jockey-kit.js?v=0.13.2')])
  const pairs=await Promise.all(['male','female'].map(async sex=>{
   const meta=manifest.models[sex]
@@ -13,7 +15,10 @@ async function loadFittedJockeys(T,GLTFLoader){
   const model=await new GLTFLoader().parseAsync(bytes,'')
   return [sex,{scene:model.scene,meta}]
  }))
- return {models:Object.fromEntries(pairs),kit,templates:new Map()}
+ return {models:Object.fromEntries(pairs),kit,equipped,templates:new Map()}
+ }
+ if(mode==='previous')return load(false)
+ try{return await load(true)}catch(error){console.warn('New equipment unavailable; using previous fitted wardrobe',error);return load(false)}
 }
 function raceJockeyBoneName(name){
  const aliases={Pelvis:'pelvis',SpineLow:'spine_01',SpineMid:'spine_02',Spine:'spine_03',Neck:'neck_01',Head:'head'}
@@ -50,14 +55,17 @@ function createFittedRider(T,id,asset){
    if(n==='JockeySilk'){mat.color.set(0xffffff);mat.map=texture.texture;mat.needsUpdate=true}
    if(n==='JockeyTrim')mat.color.set(accent)
    if(n==='JockeyBreeches')mat.color.setHex(0xf1eee5)
-   if(n==='JockeyLeather'||n==='JockeyBootRim'||n==='JockeyGloves')mat.color.setHex(0x22252b)
+   if((n==='JockeyLeather'&&!set.equipped)||n==='JockeyBootRim'||n==='JockeyGloves')mat.color.setHex(0x22252b)
+   if(n==='JockeyHelmetSilk')mat.color.set(colors[id])
    if(n==='Cloth_boots')mat.color.setHex(0x22252b).multiplyScalar(2)
   })
+  if(!set.equipped){
   const wear=set.kit.makeJockeyHeadwear({lowDetail:true})
   wear.helmet.name='RaceHelmet';wear.goggles.name='RaceGoggles';wear.group.name='RaceHeadwear'
   wear.updateColors(colors[id],accent)
   const rotation=head.getWorldQuaternion(new T.Quaternion()).invert().multiply(holder.getWorldQuaternion(new T.Quaternion()))
   wear.fit(V(),rotation,source.meta.headBounds);head.add(wear.group)
+  }else if(!model.getObjectByName('RaceHelmet')||!model.getObjectByName('RaceGoggles'))throw Error('Equipped jockey accessories missing')
   set.templates.set(id,holder)
  }
  const model=asset.clone(set.templates.get(id))

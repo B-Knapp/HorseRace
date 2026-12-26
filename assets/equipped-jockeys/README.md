@@ -1,0 +1,1 @@
+Fitted and reduced wardrobe from Punkduck Horse Riding Set (CC BY 4.0) and Goggles (CC BY 3.0). See CREDITS.md. Regenerate using build_race_jockeys.py --equipment ZIP --body ZIP. Existing CC0 body and racing silk assets retained.

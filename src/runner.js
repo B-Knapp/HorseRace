@@ -10,7 +10,7 @@ async function loadRunner(){
  const fittedJockeys=await fittedPromise
  const result={T,data,jockey,cow,camel,donkey,reindeer,stag,rhino,buffalo,clone,fittedJockeys}
  if(fittedJockeys)try{createFittedRider(T,0,result);createFittedRider(T,1,result)}catch(error){console.warn('Fitted jockey setup failed; retaining classic rigs',error);result.fittedJockeys=null}
- const label=document.getElementById('jockeyBuild');if(label)label.textContent=result.fittedJockeys?'Fitted male/female jockeys':'Classic jockeys'
+ const label=document.getElementById('jockeyBuild');if(label)label.textContent=result.fittedJockeys?(result.fittedJockeys.equipped?'Fitted jockeys · textured equipment':'Fitted male/female jockeys'):'Classic jockeys'
  return result
 }
 
