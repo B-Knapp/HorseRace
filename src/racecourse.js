@@ -102,7 +102,7 @@ function courseSeatLayout(){
  }
  return seats
 }
-function addRacecourseStructures(T,s,part,assets){
+function addRacecourseStructures(T,s,part,assets,detailedCrowd=false){
  const white=0xe4e2d6,cream=0xe4dac5,green=0x385951,steel=0x58706c,asphalt=0x969994,concrete=0xb8b5a8,glass=0x365b66
  const p=(color,x,y,z,a,b,d,rotation=0,round=false)=>part(s,color,x,y,z,a,b,d,rotation,round)
  const z0=R+36.5,roofZ=R+46,back=R+55
@@ -135,7 +135,7 @@ function addRacecourseStructures(T,s,part,assets){
  }
  const coats=[0x415a6b,0x9a584c,0xd3cbb4,0x56756b,0x7d7060,0xdad9d1,0x374753,0xa6a39c,0x474548]
  const skins=[0x9d6d4d,0xc38f68,0xe6bda0,0xb57c5a],hair=[0x524335,0x786551,0x302d2b,0xbbaa94]
- for(const seat of courseSeatLayout()){
+ if(!detailedCrowd)for(const seat of courseSeatLayout()){
   if(!seat.occupied)continue
   const {x,y,z,shade,coat,skin}=seat
   const color=coats[Math.floor(coat*coats.length)],head=skins[Math.floor(skin*skins.length)]

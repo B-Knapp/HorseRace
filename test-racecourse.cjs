@@ -27,8 +27,8 @@ for(const path of Object.values(courseTextureFiles)){
  assert(b.length<128*1024)
 }
 const index=fs.readFileSync('index.html','utf8')
-assert(index.includes('src/racecourse.js?v=0.14.0'))
-assert(index.includes('ITRF 0.14.0-dev'))
+assert(index.includes('src/racecourse.js?v=0.14.1'))
+assert(index.includes('ITRF 0.14.1-dev'))
 assert(index.includes('assets/racecourse/credits.html'))
 console.log('Racecourse: deterministic seating, track boundaries, tree clearance, texture budgets, cache version OK')
 `)
