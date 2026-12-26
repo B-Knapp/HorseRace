@@ -19,6 +19,7 @@ async function loadRaceTack(T,GLTFLoader){
 // heads use a bitless halter rather than stretching horse-shaped leather.
 const raceTackFits={
  horse:{s:[1,1,1.06],belly:[.36,.66],head:[1.04,1.10,1.23],bit:[0,.005,.085]},
+ akhal:{s:[.93,.94,.97],belly:[.33,.63],head:[.94,.91,1.04],bit:[0,.005,.08]},
  donkey:{s:[.88,.98,1.12],belly:[.36,.59],head:[.83,1.13,1.38],bit:[0,.005,.095]},
  camel:{s:[.96,1.02,1.03],belly:[.37,.75],halter:[.37,.21,.115,.075]},
  cow:{s:[1.05,1.15,1.20],belly:[.42,.76],halter:[.58,.57,.30,.085]},

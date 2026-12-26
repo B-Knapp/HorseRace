@@ -6,10 +6,12 @@ async function loadRunner(){
  const unpack=async encoded=>{const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));return new GLTFLoader().parseAsync(await new Response(stream).arrayBuffer(),'')}
  const tackPromise=typeof loadRaceTack==='function'?loadRaceTack(T,GLTFLoader).catch(error=>{console.warn('New racing tack unavailable; using classic',error);return null}):Promise.resolve(null)
  const fittedPromise=typeof loadFittedJockeys==='function'?loadFittedJockeys(T,GLTFLoader).catch(error=>{console.warn('Fitted jockeys unavailable; retaining classic rigs',error);return null}):Promise.resolve(null)
+ const akhalPromise=typeof loadAkhalHorse==='function'?loadAkhalHorse(T,GLTFLoader).catch(error=>{console.warn('Akhal-Teke unavailable; using Quaternius',error);return null}):Promise.resolve(null)
  const [data,jockey]=await Promise.all([unpack(runnerData),unpack(jockeyData)])
  const [cow,camel,donkey,reindeer,stag,rhino,buffalo]=await Promise.all([typeof cowAssetPath==='string'?new GLTFLoader().loadAsync(cowAssetPath):null,typeof camelAssetPath==='string'?new GLTFLoader().loadAsync(camelAssetPath):null,typeof donkeyAssetPath==='string'?new GLTFLoader().loadAsync(donkeyAssetPath):null,typeof reindeerAssetPath==='string'?new GLTFLoader().loadAsync(reindeerAssetPath):null,typeof stagAssetPath==='string'?new GLTFLoader().loadAsync(stagAssetPath):null,typeof rhinoAssetPath==='string'?new GLTFLoader().loadAsync(rhinoAssetPath):null,typeof buffaloAssetPath==='string'?new GLTFLoader().loadAsync(buffaloAssetPath):null])
- const [fittedJockeys,tack]=await Promise.all([fittedPromise,tackPromise])
- const result={T,data,jockey,cow,camel,donkey,reindeer,stag,rhino,buffalo,clone,fittedJockeys,tack}
+ const [fittedJockeys,tack,akhal]=await Promise.all([fittedPromise,tackPromise,akhalPromise])
+ const result={T,data,jockey,cow,camel,donkey,reindeer,stag,rhino,buffalo,clone,fittedJockeys,tack,akhal}
+ const horseLabel=document.getElementById('horseBuild');if(horseLabel)horseLabel.textContent=akhal?'Akhal-Teke by Animal Animator · CC BY 4.0':'Horse by Quaternius · CC0'
  if(fittedJockeys)try{createFittedRider(T,0,result);createFittedRider(T,1,result)}catch(error){console.warn('Fitted jockey setup failed; retaining classic rigs',error);result.fittedJockeys=null}
  const label=document.getElementById('jockeyBuild');if(label)label.textContent=result.fittedJockeys?(result.fittedJockeys.equipped?'Fitted jockeys · textured equipment':'Fitted male/female jockeys'):'Classic jockeys'
  const tackLabel=document.getElementById('tackBuild');if(tackLabel)tackLabel.textContent=tack?'Fitted racing tack':'Classic tack'
@@ -101,17 +103,18 @@ function makeJockeyWardrobe(T,jockey){
 function makeStable(T,scene,part,asset){
  const coats=[0x914427,0x372626,0xc0733b,0xd8d6ca,0x63331e,0x292932,0xbd9261,0x785544]
  const create=(id,species)=>{
-  const isCostume=species==='costume',isCow=species==='cow',isCamel=species==='camel',isDonkey=species==='donkey',isReindeer=species==='reindeer',isStag=species==='stag',isRhino=species==='rhino',isBuffalo=species==='buffalo',isDeer=isReindeer||isStag,isHeavy=isRhino||isBuffalo,alternate=isCow||isCamel||isDonkey||isDeer||isHeavy,runnerAsset=isCow?asset.cow:isCamel?asset.camel:isDonkey?asset.donkey:isReindeer?asset.reindeer:isStag?asset.stag:isRhino?asset.rhino:isBuffalo?asset.buffalo:asset.data
+  const isCostume=species==='costume',isCow=species==='cow',isCamel=species==='camel',isDonkey=species==='donkey',isReindeer=species==='reindeer',isStag=species==='stag',isRhino=species==='rhino',isBuffalo=species==='buffalo',isDeer=isReindeer||isStag,isHeavy=isRhino||isBuffalo,alternate=isCow||isCamel||isDonkey||isDeer||isHeavy,isAkhal=species==='horse'&&!!asset.akhal,visualSpecies=isAkhal?'akhal':species,runnerAsset=isCow?asset.cow:isCamel?asset.camel:isDonkey?asset.donkey:isReindeer?asset.reindeer:isStag?asset.stag:isRhino?asset.rhino:isBuffalo?asset.buffalo:isAkhal?asset.akhal:asset.data
   const costume=isCostume?makeCostumeModel(T):null
   const root=new T.Group(),model=costume?costume.model:asset.clone(runnerAsset.scene)
   const horseRig=new T.Group()
   scene.add(root);root.add(horseRig);horseRig.add(model)
-  model.rotation.y=isCostume?0:Math.PI/2;model.scale.setScalar(isCostume?1:isCow?1.7:isCamel?1:isDonkey?1.10:isReindeer?1.50:isStag?1.10:isRhino?.88:isBuffalo?1.02:.48);model.position.y=.039
+  model.rotation.y=isCostume?0:Math.PI/2;model.scale.setScalar(isAkhal?AKHAL_SCALE:isCostume?1:isCow?1.7:isCamel?1:isDonkey?1.10:isReindeer?1.50:isStag?1.10:isRhino?.88:isBuffalo?1.02:.48);model.position.y=.039
   const accent=[0xffefd2,0xffffff,0xb06837,0x99928b,0xead7b7,0xe1dfd4,0xcfa571,0xfff6eb]
   model.traverse(o=>{
    if(!o.isMesh)return
    o.frustumCulled=false
    const m=o.material=o.material.clone()
+   if(isAkhal){applyAkhalCoat(T,m,id);return}
    if(alternate||isCostume)return
    if(m.name==='Main')m.color.setHex(coats[id])
    if(m.name==='Main_Light')m.color.setHex(accent[id])
@@ -119,9 +122,10 @@ function makeStable(T,scene,part,asset){
    if(m.name==='Hooves'&&id%3===1)m.color.setHex(0x635844)
   })
   const mixer=new T.AnimationMixer(model)
-  const actions=(isCostume?[]:runnerAsset.animations).map(clip=>[clip.name.split('|').pop(),mixer.clipAction(clip).play()])
-  const boneByName=name=>model.getObjectByName(name)||(alternate?model.getObjectByName(T.PropertyBinding.sanitizeNodeName(name)):null)
-  const back=boneByName(isCow?'DEF-spine.007':isCamel?'spine2':'Torso2'),head=boneByName(isCow?'DEF-jaw.002':isCamel?'jaw':isDonkey||isDeer||isHeavy||isCostume?'Mouth':'Head')
+  const actions=(isCostume?[]:runnerAsset.animations).map(clip=>[isAkhal?AKHAL_GAIT[clip.name]:clip.name.split('|').pop(),mixer.clipAction(clip).play()])
+  if(isAkhal){for(const [name,action] of actions){action.time=0;action.setEffectiveWeight(name==='Idle'?1:0)}mixer.update(0)}
+  const boneByName=name=>model.getObjectByName(name)||((alternate||isAkhal)?model.getObjectByName(T.PropertyBinding.sanitizeNodeName(name)):null)
+  const back=boneByName(isAkhal?AKHAL_BONES.back:isCow?'DEF-spine.007':isCamel?'spine2':'Torso2'),head=boneByName(isAkhal?AKHAL_BONES.head:isCow?'DEF-jaw.002':isCamel?'jaw':isDonkey||isDeer||isHeavy||isCostume?'Mouth':'Head')
   if(!back||!head)throw Error('Missing runner saddle or mouth attachment')
   const saddle=new T.Group();let jockey
   try{jockey=asset.jockey?createRiggedJockey(T,part,id,asset):createJockey(T,part,id)}catch(error){
@@ -152,22 +156,23 @@ function makeStable(T,scene,part,asset){
   const local=bone=>root.worldToLocal(bone.getWorldPosition(new T.Vector3()))
   root.updateMatrixWorld(true)
   const restBack=back.getWorldQuaternion(new T.Quaternion()).invert()
-  const point=isDonkey||isDeer||isHeavy||isCostume?new T.Vector3():head.worldToLocal(root.localToWorld(new T.Vector3(...(isCow?[1.45,1.08,0]:isCamel?[1.40,1.81,0]:[1.607,1.696,0]))))
-  const skull=boneByName(isCow?'DEF-spine.018':isCamel?'head':'Head')||(isCostume?head.parent:head)
+  const point=isAkhal?head.worldToLocal(root.localToWorld(local(boneByName(AKHAL_BONES.muzzle)).add(new T.Vector3(-.07,.03,0)))):isDonkey||isDeer||isHeavy||isCostume?new T.Vector3():head.worldToLocal(root.localToWorld(new T.Vector3(...(isCow?[1.45,1.08,0]:isCamel?[1.40,1.81,0]:[1.607,1.696,0]))))
+  const skull=boneByName(isAkhal?AKHAL_BONES.skull:isCow?'DEF-spine.018':isCamel?'head':'Head')||(isCostume?head.parent:head)
   const restSkull=root.getWorldQuaternion(new T.Quaternion()).invert().multiply(skull.getWorldQuaternion(new T.Quaternion())).invert()
   const restMouth=root.worldToLocal(head.localToWorld(point.clone()))
   const headDirection=local(skull).sub(restMouth)
   let racingTack=null
   if(asset.tack&&jockey.contacts){
-   try{racingTack=createRaceTack(T,asset.tack,id,species,saddle,root,headDirection)
+   try{racingTack=createRaceTack(T,asset.tack,id,visualSpecies,saddle,root,headDirection)
     classicSaddle.visible=false;leather.visible=false;jockey.setExternalTack(true)
    }catch(error){console.warn('Tack fitting failed; using classic saddle',species,error);const label=document.getElementById('tackBuild');if(label)label.textContent='Fitted tack + classic fallback'}
   }
-  const floorSkin=[];if(alternate)model.traverse(o=>{if(o.isSkinnedMesh)floorSkin.push({mesh:o,step:isCamel||isDonkey||isDeer||isHeavy?Math.max(1,Math.floor(o.geometry.attributes.position.count/1400)):1})})
+  const floorSkin=[];if(alternate||isAkhal)model.traverse(o=>{if(o.isSkinnedMesh)floorSkin.push({mesh:o,step:isAkhal?Math.max(1,Math.floor(o.geometry.attributes.position.count/320)):isCamel||isDonkey||isDeer||isHeavy?Math.max(1,Math.floor(o.geometry.attributes.position.count/1400)):1})})
   function pose(h,stride,time=0){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
    const m=runnerMotion(h,id,time)
-   m.bootFit=jockeyBootFits[species]
+   m.bootFit=jockeyBootFits[visualSpecies]
+   if(isAkhal){m.mountWidth=.44;m.bounce*=.75;m.lean=Math.min(m.lean,1.02)}
    // Reindeer antlers sweep backwards: stay more upright and keep the hands lower.
    if(isCostume){m.mountWidth=.46;m.lean=Math.min(m.lean,.82);m.bounce*=.7}
    if(isRhino){m.mountWidth=.52;m.lean=Math.min(m.lean,.80);m.bounce*=.65;m.pitch*=.64}
@@ -176,12 +181,13 @@ function makeStable(T,scene,part,asset){
    shadow.visible=!h.loopVisual&&!(h.sinkDepth>0);shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall;shadow.position.y=.035-(h.air||0)
    for(const [name,action] of actions){
     const d=action.getClip().duration
+    if(isAkhal){const sample=akhalGaitSample(name,d,m,time,id);action.time=sample.time;action.setEffectiveWeight(sample.weight);continue}
     const fraction=name==='Idle'?time/d+id*.173:m.phase/(2*Math.PI)
     action.time=name==='Death'?d*Math.min(.999999,m.fall):d*((fraction%1+1)%1)
     action.setEffectiveWeight((m.weights[name]||0)+(alternate&&name==='Idle'?(m.weights.Death||0)+(m.weights.Idle_HitReact_Left||0):0))
    }
-   const cowFall=alternate||isCostume?motionEase(0,1,m.fall):0
-   horseRig.rotation.set((alternate||isCostume?m.roll-Math.PI*.5*cowFall:m.roll)+(h.wobble||0),0,m.pitch)
+   const cowFall=alternate||isCostume||isAkhal?motionEase(0,1,m.fall):0
+   horseRig.rotation.set((alternate||isCostume||isAkhal?m.roll-Math.PI*.5*cowFall:m.roll)+(h.wobble||0),0,m.pitch)
    // Rear around the hind feet, rather than pitching the horse through the turf.
    const pivot=.85
    horseRig.position.set(m.rear?pivot*(Math.cos(m.pitch)-1):0,
@@ -192,7 +198,7 @@ function makeStable(T,scene,part,asset){
    if(m.rear>.001){
     const worldAxis=new T.Vector3(0,0,1).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
     for(const side of ['L','R'])for(const [name,angle] of [['FrontUpperLeg',.48],['FrontLowerLeg',-1.15]]){
-     const bone=boneByName(isCow?(name==='FrontUpperLeg'?'DEF-front_thigh.':'DEF-front_shin.')+side:isCamel?(name==='FrontUpperLeg'?'frontUpr.':'frontLwr.')+side:name+'.'+side)
+     const bone=boneByName(isAkhal?(name==='FrontUpperLeg'?'DEF-humerus.':'DEF-radius.')+side:isCow?(name==='FrontUpperLeg'?'DEF-front_thigh.':'DEF-front_shin.')+side:isCamel?(name==='FrontUpperLeg'?'frontUpr.':'frontLwr.')+side:name+'.'+side)
      if(!bone)continue
      const axis=worldAxis.clone().applyQuaternion(bone.parent.getWorldQuaternion(new T.Quaternion()).invert())
      bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,angle*m.rear))
@@ -204,9 +210,9 @@ function makeStable(T,scene,part,asset){
    // in the saddle frame while sampling its skinned mesh for ground contact.
    const localBack=root.getWorldQuaternion(new T.Quaternion()).invert().multiply(back.getWorldQuaternion(new T.Quaternion()))
    const bodyDelta=localBack.multiply(restBack)
-   saddle.quaternion.identity().slerp(bodyDelta,Math.max(m.rear,motionEase(0,.25,m.fall),alternate||isCostume?.65:0))
+   saddle.quaternion.identity().slerp(bodyDelta,Math.max(m.rear,motionEase(0,.25,m.fall),isAkhal?.78:alternate||isCostume?.65:0))
    let hump=-Infinity
-   if(alternate&&!h.sinkDepth){
+   if((alternate||isAkhal&&(m.fall>.001||m.rear>.001||Math.abs(m.pitch)>.1||Math.abs(m.roll)>.08))&&!h.sinkDepth){
     let floor=Infinity;const v=new T.Vector3(),offset=new T.Vector3(),anchor=back.getWorldPosition(new T.Vector3())
     const inverseSaddle=root.getWorldQuaternion(new T.Quaternion()).multiply(saddle.quaternion).invert()
     for(const {mesh,step} of floorSkin)for(let i=0;i<mesh.geometry.attributes.position.count;i+=step){
@@ -216,7 +222,7 @@ function makeStable(T,scene,part,asset){
     if(Number.isFinite(floor)&&floor<.022){horseRig.position.y+=.022-floor;root.updateMatrixWorld(true)}
    }
    const camelSeat=Number.isFinite(hump)?clamp(hump+(isStag||isHeavy?.018:.045),.02,.51):.13
-   saddle.position.copy(local(back)).add(new T.Vector3(...(isCostume?[0,.07,0]:isCow?[-.13,.41,0]:isCamel?[-.035,camelSeat,0]:isDonkey?[-.08,camelSeat,0]:isReindeer?[-.28,camelSeat,0]:isStag?[-.40,camelSeat,0]:isRhino?[-.10,camelSeat,0]:isBuffalo?[-.18,camelSeat,0]:[-.131,.35,0])).applyQuaternion(saddle.quaternion))
+   saddle.position.copy(local(back)).add(new T.Vector3(...(isAkhal?AKHAL_SEAT:isCostume?[0,.07,0]:isCow?[-.13,.41,0]:isCamel?[-.035,camelSeat,0]:isDonkey?[-.08,camelSeat,0]:isReindeer?[-.28,camelSeat,0]:isStag?[-.40,camelSeat,0]:isRhino?[-.10,camelSeat,0]:isBuffalo?[-.18,camelSeat,0]:[-.131,.35,0])).applyQuaternion(saddle.quaternion))
    const mouth=head.localToWorld(point.clone())
    leather.position.copy(root.worldToLocal(mouth.clone()))
    saddle.updateWorldMatrix(true,false)

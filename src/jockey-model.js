@@ -22,7 +22,7 @@ function jockeyGroundStep(cycle,run,side){
 // Boot clearance measured in saddle metres, using the animal body AND the
 // outer edge of the fitted cloth. Broad mounts carry shorter stirrup leathers.
 const jockeyBootFits={
- horse:{width:.48,y:-.37},cow:{width:.53,y:-.30},camel:{width:.47,y:-.36},
+ horse:{width:.48,y:-.37},akhal:{width:.44,y:-.37},cow:{width:.53,y:-.30},camel:{width:.47,y:-.36},
  donkey:{width:.50,y:-.33},reindeer:{width:.50,y:-.33},stag:{width:.47,y:-.36},
  rhino:{width:.62,y:-.18},buffalo:{width:.64,y:-.17},costume:{width:.62,y:-.19}
 }

@@ -2,9 +2,10 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {unzipSync} from 'three/addons/libs/fflate.module.js';
 
-const $=id=>document.getElementById(id), stage=$('stage'), status=$('status'), loader=new GLTFLoader();
+const $=id=>document.getElementById(id), stage=$('stage'), status=$('status'), loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(36,1,.02,120);
 const renderer=new T.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=T.SRGBColorSpace;
@@ -69,10 +70,11 @@ function selectClip(part,preferred){
  const i=model.data.animations.findIndex(a=>preferred?.test(a.name));select.value=String(i>=0?i:model.clips?0:-1);
  $(part?'yaw2':'yaw1').value=String(model.turn);
 }
+function clipPeriod(model,clip){return clip?(model?.title.startsWith('Akhal-Teke')&&/^(Run_Gallop|Trot)$/.test(clip.name)?clip.duration/4:clip.duration):1;}
 function activeYaw(part){return +$(part?'yaw2':'yaw1').value*Math.PI/180;}
 function meta(part){
  const m=activeModel(part),clip=activeClip(part);if(!m)return '';
- return m.description+'\n'+fmt(m.triangles)+' tris · '+m.bones+' bones · '+m.clips+' clips\n'+(clip?clip.duration.toFixed(3)+' s native clip':'No animation provided');
+ return m.description+'\n'+fmt(m.triangles)+' tris · '+m.bones+' bones · '+m.clips+' clips\n'+(clip?clip.duration.toFixed(3)+' s native clip'+(clipPeriod(m,clip)<clip.duration?' · '+clipPeriod(m,clip).toFixed(3)+' s stride':''):'No animation provided');
 }
 function clearActors(){
  for(const a of actors){a.mixer.stopAllAction();a.holder.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose();});}
@@ -151,7 +153,7 @@ function rebuild({refit=true}={}){
   const index=n===2&&i===1?1:0,actor=createActor(activeModel(index),activeClip(index),index,i,n);
   actor.holder.position.set(n===8?(i%4-1.5)*spacing:n===2?(i-.5)*spacing:0,0,n===8?(Math.floor(i/4)-.5)*3.05:0);actors.push(actor);
  }
- duration=actors[0].clip?.duration||1;span=n===8?spacing*4:n===2?spacing*2:spacing;height=$('rider').checked?3.0:2.4;
+ duration=clipPeriod(actors[0].model,actors[0].clip);span=n===8?spacing*4:n===2?spacing*2:spacing;height=$('rider').checked?3.0:2.4;
  $('stats1').textContent=meta(0);$('stats2').textContent=meta(1);
  $('tris').textContent=fmt(actors.reduce((s,a)=>s+a.model.triangles,0))+' horse triangles';
  $('fit').hidden=!$('rider').checked;
@@ -223,7 +225,7 @@ function draw(now){
   const rate=+$('speed').value,dt=Math.min(.1,(now-last)/1000);last=now;
   if(playing){elapsed+=dt*rate;phase=(phase+dt*rate/duration)%1;}
   for(const [i,a] of actors.entries()){
-   const offset=actors.length===8?i*.127:0,seconds=a.clip?.duration||1;
+   const offset=actors.length===8?i*.127:0,seconds=clipPeriod(a.model,a.clip);
    const p=($('sync').checked?(phase+offset):(elapsed/seconds+offset))%1;
    if(a.clip)a.mixer.setTime(p*seconds);
    if(a.jockey){
@@ -242,12 +244,13 @@ function draw(now){
 }
 async function start(){
  fitCamera();
- const results=await Promise.allSettled([loader.parseAsync(await unpack(runnerData),''),loader.loadAsync('assets/horse-lab/santesteban.glb?v=2.0')]);
+ const results=await Promise.allSettled([loader.parseAsync(await unpack(runnerData),''),loader.loadAsync('assets/horse-lab/santesteban.glb?v=2.0'),loader.loadAsync('assets/akhal/akhal-race.glb?v=0.15.0')]);
  const available=[];
- if(results[0].status==='fulfilled')available.push(addModel(results[0].value,'Quaternius • Current race horse','Current game model · CC0'));
+ if(results[0].status==='fulfilled')available.push(addModel(results[0].value,'Quaternius • Classic race horse','Original game model · CC0'));
  if(results[1].status==='fulfilled')available.push(addModel(results[1].value,'Jurczyk / Santesteban','Realistic candidate · walk only · CC BY 4.0'));
+ let akhal=-1;if(results[2].status==='fulfilled'){akhal=addModel(results[2].value,'Akhal-Teke • Racing model','Optimized Animal Animator model · CC BY 4.0');available.push(akhal)}
  $('loading').hidden=true;
- if(available.length){$('model').value=String(available[0]);$('other').value=String(available[1]??available[0]);if(available.length<2)$('layout').value='single';selectClip(0,/walk/i);selectClip(1,/walk/i);rebuild();}
+ if(available.length){$('model').value=String(available[0]);$('other').value=String(akhal>=0?akhal:(available[1]??available[0]));if(available.length<2)$('layout').value='single';selectClip(0,akhal>=0?/gallop/i:/walk/i);selectClip(1,akhal>=0?/gallop/i:/walk/i);rebuild();}
  if(results.some(r=>r.status==='rejected'))setStatus('Some bundled models failed to load • use Import GLB / ZIP');
  requestAnimationFrame(draw);
 }

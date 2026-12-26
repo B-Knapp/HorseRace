@@ -4,7 +4,7 @@ eval(['race','jockey','runner-motion','jockey-incidents','jockey-model'].map(rea
 // Conservative body/tack envelopes in the mounted boot zone, measured from
 // the provided rest meshes and their fitted saddlecloth cross sections.
 // Higher stirrups on the widest mounts avoid the widest lower belly.
-const envelopes={horse:.393,cow:.444,camel:.381,donkey:.414,reindeer:.414,stag:.381,rhino:.53,buffalo:.55,costume:.53}
+const envelopes={horse:.393,akhal:.36,cow:.444,camel:.381,donkey:.414,reindeer:.414,stag:.381,rhino:.53,buffalo:.55,costume:.53}
 let count=0,smallest=Infinity
 for(const [species,fit] of Object.entries(jockeyBootFits)){
  assert(fit.width-envelopes[species]>=.075,species+' ankle: boot/iron radius + clearance')
