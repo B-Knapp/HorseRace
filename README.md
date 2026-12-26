@@ -218,3 +218,8 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 ## 0.15.4 – Parade-first broadcast
 
 - Show the parade from the first pre-race frame, including player setup, odds calculation and hot-seat betting. Pricing no longer restarts the parade, and switching to the oval overview does not relocate the field to the gate. The gate is revealed only after the final bet or pass, followed by the existing race start sequence.
+
+## 0.16.0 – Zorro & Zorro / Mounted Police
+
+- Two original pre-race costume sets: black Spanish-style hats, open eye masks, dark rider clothing and red-edged capes for horse and jockey; or navy police uniform, peaked cap, badge and saddle-mounted red/blue lightbar. Lights alternate gently using recorded presentation time, with no screen-wide flashing.
+- Both paired costumes select ordinary horses only, preserving the existing 20% chance of one wardrobe entrant and leaving the top hat available to every racer. No impact on race simulation, prices, settlement or incident selection. Preview links put the outfit on the earliest eligible horse in gate order. Force the matching outfit with `?costume=zorro` or `?costume=police` (use `?costume=none` to opt out). Accessories persist during parade, gate, races, falls, replays, photo finish and winner enclosure.

@@ -80,7 +80,7 @@ async function init3(asset){
  const horses=makeStable(T,s,part,asset)
  const dust=makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s)
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
- function placeRecorded(active,h,i,time){
+ function placeRecorded(active,h,i,time,wardrobeTime=time){
   active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
   const [x,z,yaw]=track(h.x-1.85,h.y)
   const loop=loopPose(race,i,time),depth=h.sinkDepth||0
@@ -88,7 +88,7 @@ async function init3(asset){
   const plunge=clamp(depth/4.8,0,1),offset=loop?.offset||plunge*.95
   active.root.position.set(x+offset*Math.cos(yaw),(loop?.height??h.air??0)-depth,z-offset*Math.sin(yaw))
   active.root.rotation.set(0,yaw-clamp(Math.atan2(h.lateralSpeed||0,Math.max(4,h.v)), -.43,.43),loop?.angle||(-1.1*Math.sin(plunge*Math.PI*.5)),'YXZ')
-  active.pose(loop?{...h,loopVisual:true,air:loop.height}:h,field[i].stride,time)
+  active.pose(loop?{...h,loopVisual:true,air:loop.height}:h,field[i].stride,time,wardrobeTime)
  }
  const photoMoved=new Set()
  photoController=makePhotoFinish(T,r,photoScene,(recording,time)=>{
@@ -151,7 +151,7 @@ async function init3(asset){
    root.position.set(presentation.x,0,presentation.z);root.rotation.y=presentation.yaw
    pose({...motionPreview(0,presentation.seconds,field[i].stride),celebrate:presentation.celebrate},field[i].stride,presentation.seconds)
    if(!presentation.mounted)active.hideRider()
-  }else placeRecorded(active,frame[i],i,phase===0?performance.now()/1000:t)
+  }else placeRecorded(active,frame[i],i,t,remaining>0?(GATE_PRESENTATION_MS-remaining)/1000:t)
  })
  $('angle').disabled=phase===3||presentation?.kind==='enclosure'
  $('angle').textContent=overview?'Broadcast':'Oval view'

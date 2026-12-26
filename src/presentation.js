@@ -13,7 +13,7 @@ function paradeAt(field,ms){
  const span=ordered.length*PARADE_SPACING,wrap=offset=>((offset+span/2)%span+span)%span-span/2
  const positions=field.map(h=>({x:PARADE_X+wrap(travel-h.gate*PARADE_SPACING-PARADE_SPACING/2),z:PARADE_Z,yaw:0,speed:PARADE_SPEED,cycle:seconds*PARADE_SPEED*2*Math.PI/(paradeStrides[h.species]||paradeStrides.horse)}))
  const featured=ordered[slot],p=positions[featured.id]
- return {id:featured.id,slot,x:p.x,z:p.z,seconds,progress,positions,species:featured.species,tallWardrobe:!!featured.costume}
+ return {id:featured.id,slot,x:p.x,z:p.z,seconds,progress,positions,species:featured.species,tallWardrobe:featured.costume==='hat'}
 }
 // A fixed trackside pedestal pans with the featured entrant. The lens is
 // adjusted slowly for distance and runner height, not moved through the air.
@@ -32,7 +32,7 @@ function enclosureAt(race,field,seconds){
  if(!race?.rank?.length)return null
  const winner=race.rank[0],h=race.frames.at(-1)[winner.id],mounted=(h.riderBlend||0)<.15&&h.riderState==='Mounted'
  const age=Math.max(0,seconds),celebrate=mounted?motionEase(.35,.85,age%5.5)*(1-motionEase(2.5,3.5,age%5.5)):0
- return {id:winner.id,x:ENCLOSURE_X,z:ENCLOSURE_Z,yaw:-.13,seconds:age,mounted,celebrate,tallWardrobe:mounted&&!!field[winner.id].costume}
+ return {id:winner.id,x:ENCLOSURE_X,z:ENCLOSURE_Z,yaw:-.13,seconds:age,mounted,celebrate,tallWardrobe:mounted&&field[winner.id].costume==='hat'}
 }
 function presentationCamera(cam,scene,T,presentation){
  if(!scene.fog)scene.fog=new T.Fog(0xc1d8de,100,410)

@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id),names=['Sir Reginald','Long Geoffrey','Damp Biscuit','Colin','Minor Inconvenience','Office Hours','Velvet Hammer','The Incident'],colors=['#dc3349','#206bea','#edac0c','#1da276','#984cdc','#e65e20','#178ba3','#be478b']
 const styles=['Front runner','Stalker','Closer','Rail hugger','Bully','Nervous','Opportunist','Wildcard']
 // Costumes are selected once with the field, never by the timed incident director.
-const costumeDefinitions=Object.freeze({hat:{category:'Costumes',label:'Enormous top hat'}})
+const costumeDefinitions=Object.freeze({hat:{category:'Costumes',label:'Enormous top hat'},zorro:{category:'Costumes',label:'Zorro & Zorro',species:'horse'},police:{category:'Costumes',label:'Mounted Police',species:'horse'}})
 const COSTUME_CHANCE=.20
 const costumeLabel=key=>costumeDefinitions[key]?.label||''
 function costumePreview(search=typeof location==='undefined'?'':location.search){
@@ -18,11 +18,12 @@ function assignWardrobe(field,mode=costumePreview()){
   seed=Math.imul(seed^Math.floor(value*1e6),16777619)>>>0
  }
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- const keys=Object.keys(costumeDefinitions),forced=Object.hasOwn(costumeDefinitions,mode)
+ const eligible=key=>field.filter(h=>!costumeDefinitions[key].species||h.species===costumeDefinitions[key].species)
+ const keys=Object.keys(costumeDefinitions).filter(key=>eligible(key).length),forced=keys.includes(mode)
  const wardrobe=field.map(()=>null)
  if(field.length&&mode!=='none'&&(forced||random()<COSTUME_CHANCE)){
   const key=forced?mode:keys[Math.floor(random()*keys.length)]
-  wardrobe[Math.floor(random()*field.length)]=key
+  const candidates=eligible(key);if(candidates.length){const target=forced&&key!=='hat'?candidates.slice().sort((a,b)=>a.gate-b.gate)[0]:candidates[Math.floor(random()*candidates.length)];wardrobe[target.id]=key}
  }
  return field.map((h,i)=>({...h,costume:wardrobe[i]}))
 }

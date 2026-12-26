@@ -76,7 +76,7 @@ function createJockey(T,part,id){
 // Wardrobe props are children of the actual head bone, not transient scene
 // props. This keeps the hat on a dismounted jockey and inside the photo scene.
 function makeJockeyWardrobe(T,jockey){
- const props=new Map()
+ const props=new Map(),outfits=new Map();let selected=null,activeKey=null
  const head=jockey.bones?.Head||jockey.helmet
  function build(key){
   if(!head||key!=='hat')return null
@@ -94,10 +94,17 @@ function makeJockeyWardrobe(T,jockey){
   head.add(g);props.set(key,g);return g
  }
  return {equip(key){
-  const prop=key?(props.get(key)||build(key)):null
+  if(key===activeKey)return
+  selected?.show(false);selected=null;activeKey=key
+  const prop=key==='hat'?(props.get(key)||build(key)):null
   for(const g of props.values())g.visible=g===prop
-  if(jockey.racingHelmet)jockey.racingHelmet.visible=!prop
- }}
+  if(key==='zorro'||key==='police'){
+   if(!outfits.has(key))outfits.set(key,createJockeyCostume(T,jockey,key))
+   selected=outfits.get(key);selected?.show(true)
+  }
+  if(jockey.racingHelmet)jockey.racingHelmet.visible=!(prop||selected)
+  const goggles=jockey.rider?.getObjectByName?.('RaceGoggles');if(goggles)goggles.visible=!selected
+ },update(m,time){selected?.update(m,time)}}
 }
 
 function makeStable(T,scene,part,asset){
@@ -159,6 +166,9 @@ function makeStable(T,scene,part,asset){
   const point=isAkhal?head.worldToLocal(root.localToWorld(local(boneByName(AKHAL_BONES.muzzle)).add(new T.Vector3(-.07,.03,0)))):isDonkey||isDeer||isHeavy||isCostume?new T.Vector3():head.worldToLocal(root.localToWorld(new T.Vector3(...(isCow?[1.45,1.08,0]:isCamel?[1.40,1.81,0]:[1.607,1.696,0]))))
   const skull=boneByName(isAkhal?AKHAL_BONES.skull:isCow?'DEF-spine.018':isCamel?'head':'Head')||(isCostume?head.parent:head)
   const restSkull=root.getWorldQuaternion(new T.Quaternion()).invert().multiply(skull.getWorldQuaternion(new T.Quaternion())).invert()
+  // Mount-specific props use the skull's actual rest-space eye locations.
+  const skullOrigin=local(skull),eyePoints=isAkhal?['DEF-eyeL','DEF-eyeR'].map(n=>local(boneByName(n)).sub(skullOrigin).clone()):[-1,1].map(side=>new T.Vector3(.20,-.16,side*.135))
+  const horseWardrobe=species==='horse'?makeHorseWardrobe(T,{root,saddle,skull,restSkull,eyes:eyePoints,akhal:isAkhal}):null
   const restMouth=root.worldToLocal(head.localToWorld(point.clone()))
   const headDirection=local(skull).sub(restMouth)
   let racingTack=null
@@ -168,7 +178,7 @@ function makeStable(T,scene,part,asset){
    }catch(error){console.warn('Tack fitting failed; using classic saddle',species,error);const label=document.getElementById('tackBuild');if(label)label.textContent='Fitted tack + classic fallback'}
   }
   const floorSkin=[];if(alternate||isAkhal)model.traverse(o=>{if(o.isSkinnedMesh)floorSkin.push({mesh:o,step:isAkhal?Math.max(1,Math.floor(o.geometry.attributes.position.count/320)):isCamel||isDonkey||isDeer||isHeavy?Math.max(1,Math.floor(o.geometry.attributes.position.count/1400)):1})})
-  function pose(h,stride,time=0){
+  function pose(h,stride,time=0,wardrobeTime=time){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
    const m=runnerMotion(h,id,time)
    m.bootFit=jockeyBootFits[visualSpecies]
@@ -263,6 +273,7 @@ function makeStable(T,scene,part,asset){
     m.mountPose={...mount,roll:0,hip:[0,0,0],target:s=>{const target=mount.target(s);for(const k of ['ankle','wrist','kneePole','elbowPole'])target[k]=localTarget(target[k]);return target}}
    }
    jockey.pose(m,riderRoot.worldToLocal(mouth.clone()))
+   wardrobe.update(m,wardrobeTime);horseWardrobe?.update(wardrobeTime)
    const contact=jockeyGroundContact(state,progress)
    if(contact>0&&jockey.lowestPoint){
     const low=jockey.lowestPoint();if(Number.isFinite(low)){riderRoot.position.y+=clamp(.026-low,-.45,.38)*contact;riderRoot.updateMatrixWorld(true)}
@@ -273,7 +284,7 @@ function makeStable(T,scene,part,asset){
    }
    riderShadowRoot.visible=root.visible&&blend>.70;riderShadowRoot.position.set(riderRoot.position.x,0,riderRoot.position.z);riderShadow.scale.set(1,1+1.1*m.freeGround,1)
   }
-  return {root,pose,jockey,saddle,setCostume:key=>wardrobe.equip(key),photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
+  return {root,pose,jockey,saddle,setCostume:key=>{wardrobe.equip(key);horseWardrobe?.equip(key)},photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
  }
  return names.map((_,id)=>{
   const variants={horse:create(id,'horse')}
