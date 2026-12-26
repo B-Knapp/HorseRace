@@ -1,0 +1,1 @@
+Baked and reduced derivatives of the Human Lab CC0 body and fitted racing kit. See ../human-lab/asset_licenses.json and CC0-1.0.txt for supplied provenance. Regenerate with build_race_jockeys.py. No morph targets or upstream program code are shipped in the race asset.

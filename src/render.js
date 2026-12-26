@@ -29,7 +29,7 @@ function flat(xs,lead,t,frame){
 }
 function init3(asset){
  const T=asset.T,s=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,650),r=new T.WebGLRenderer({antialias:true})
- r.setPixelRatio(Math.min(devicePixelRatio,2));s.background=new T.Color(0xb6d6e6);s.fog=new T.Fog(0xc1d8de,100,410)
+ r.setPixelRatio(Math.min(devicePixelRatio,asset.fittedJockeys?1.5:2));s.background=new T.Color(0xb6d6e6);s.fog=new T.Fog(0xc1d8de,100,410)
  const hemi=new T.HemisphereLight(0xe6f1ff,0x85966e,1.45);hemi.layers.enable(1);s.add(hemi)
  let sun=new T.DirectionalLight(0xfff0d7,1.95);sun.position.set(-8,13,6);sun.layers.enable(1);s.add(sun)
  const cube=new T.BoxGeometry(),oval=new T.SphereGeometry(.5,10,7),mats={}

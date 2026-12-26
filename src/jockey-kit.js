@@ -18,39 +18,42 @@ function surface(parent,rows,cols,fn,material){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();return mesh(parent,g,material)
 }
 /** Headwear is built in rest-world axes relative to the head bone, then fitted to each morphed head. */
-export function makeJockeyHeadwear(){
+export function makeJockeyHeadwear({lowDetail=false}={}){
+ const headSphere=lowDetail?new T.SphereGeometry(1,12,8):sphere;
+ const headRounded=(parent,material,p,s)=>mesh(parent,headSphere,material,V(...p),V(...s));
+ const headTube=(parent,points,radius,material,segments=24)=>mesh(parent,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>V(...p))),lowDetail?Math.min(segments,8):segments,radius,lowDetail?5:8,false),material);
  const group=new T.Group(),helmet=new T.Group(),goggles=new T.Group();group.add(helmet,goggles);
  const shell=mat(0x962c3d,.32),trim=mat(0xeee4d6,.53),black=mat(0x242327,.48),strap=mat(0x2e2d32,.8);
  shell.side=T.DoubleSide;trim.side=T.DoubleSide;black.side=T.DoubleSide;
  // A fitted, smooth skullcap with a short curved peak.
- surface(helmet,24,64,(v,u)=>{
+ surface(helmet,lowDetail?10:24,lowDetail?28:64,(v,u)=>{
   const theta=u*Math.PI*2,phi=v*Math.PI/2;
   const x=.083*Math.cos(theta)*Math.cos(phi),z=.008+.106*Math.sin(theta)*Math.cos(phi);
   const rim=.062+.007*Math.sin(theta);
   return [x,rim+.113*Math.sin(phi),z]
  },shell);
- const piping=mesh(helmet,new T.TorusGeometry(1,.035,8,64),trim,V(0,.063,.008),V(.083,.106,.083));piping.rotation.x=Math.PI/2;
- surface(helmet,5,40,(v,u)=>{
+ const piping=mesh(helmet,new T.TorusGeometry(1,.035,lowDetail?5:8,lowDetail?28:64),trim,V(0,.063,.008),V(.083,.106,.083));piping.rotation.x=Math.PI/2;
+ surface(helmet,lowDetail?3:5,lowDetail?16:40,(v,u)=>{
   const a=(u-.5)*Math.PI*.93;
   const q=.091+v*(.044*Math.cos(a)+.009);
   return [Math.sin(a)*q*.90,.055-.012*v+.006*Math.cos(a),.012+Math.cos(a)*q]
  },black);
  // The cap's small silk-covered central button and two straps.
- rounded(helmet,shell,[0,.174,.008],[.012,.006,.012]);
+ headRounded(helmet,shell,[0,.174,.008],[.012,.006,.012]);
  for(const side of [-1,1]){
-  tube(helmet,[[side*.076,.066,.012],[side*.077,.028,.005],[side*.059,-.018,.027],[side*.042,-.063,.063],[side*.010,-.078,.075]],.0048,strap);
-  rounded(helmet,trim,[side*.048,-.025,.047],[.007,.012,.007]);
+  headTube(helmet,[[side*.076,.066,.012],[side*.077,.028,.005],[side*.059,-.018,.027],[side*.042,-.063,.063],[side*.010,-.078,.075]],.0048,strap);
+  headRounded(helmet,trim,[side*.048,-.025,.047],[.007,.012,.007]);
  }
- tube(helmet,[[-.014,-.077,.075],[0,-.080,.075],[.014,-.077,.075]],.0048,strap,8);
+ headTube(helmet,[[-.014,-.077,.075],[0,-.080,.075],[.014,-.077,.075]],.0048,strap,8);
  const lensMat=new T.MeshStandardMaterial({color:0x849cab,roughness:.19,metalness:.17,transparent:true,opacity:.78});
  for(const side of [-1,1]){
   const lensGroup=new T.Group();lensGroup.position.set(side*.032,.039,.097);lensGroup.rotation.y=side*.12;goggles.add(lensGroup);
-  rounded(lensGroup,black,[0,0,0],[.0315,.019,.009]);
-  rounded(lensGroup,lensMat,[0,0,.007],[.0275,.0158,.007]);
-  tube(goggles,[[side*.060,.039,.099],[side*.077,.041,.047],[side*.080,.048,-.006],[side*.067,.055,-.071]],.0045,strap);
+  headRounded(lensGroup,black,[0,0,0],[.0315,.019,.009]);
+  headRounded(lensGroup,lensMat,[0,0,.007],[.0275,.0158,.007]);
+  headTube(goggles,[[side*.060,.039,.099],[side*.077,.041,.047],[side*.080,.048,-.006],[side*.067,.055,-.071]],.0045,strap);
  }
- tube(goggles,[[-.007,.039,.103],[0,.042,.104],[.007,.039,.103]],.004,black,6);
- tube(goggles,[[-.067,.055,-.071],[0,.057,-.091],[.067,.055,-.071]],.0045,strap,20);
+ headTube(goggles,[[-.007,.039,.103],[0,.042,.104],[.007,.039,.103]],.004,black,6);
+ headTube(goggles,[[-.067,.055,-.071],[0,.057,-.091],[.067,.055,-.071]],.0045,strap,20);
  function updateColors(primary,accent){shell.color.set(primary);trim.color.set(accent)}
  function fit(headPosition,headRotation,headBounds){
   group.position.copy(headPosition);group.quaternion.copy(headRotation);

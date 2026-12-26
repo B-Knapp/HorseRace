@@ -38,10 +38,12 @@ function jockeyTargets(m,side,mouth){
   rein:f<.35&&!released&&celebration<.32,stirrup:f<.25&&!released}
 }
 function createRiggedJockey(T,part,id,asset){
- const rider=new T.Group(),model=asset.clone(asset.jockey.scene);rider.add(model)
+ const rider=new T.Group(),fitted=asset.fittedJockeys?createFittedRider(T,id,asset):null
+ const model=fitted?.model||asset.clone(asset.jockey.scene);rider.add(model)
  const skin=[0xcb8660,0x915634,0xe2aa81,0xb57550][id%4],silk=new T.Color(colors[id])
  model.traverse(o=>{
   if(!o.isMesh)return;o.frustumCulled=false
+  if(fitted)return // fitted templates already share lane-specific materials
   const mat=o.material=o.material.clone()
   if(mat.name==='Silk')mat.color.copy(silk)
   if(mat.name==='SilkAccent')mat.color.setHex([0xf9e6b8,0xe7eaf0,0x29292e,0xe7e9d8,0xf2aa5b,0xf7f2cc,0xeffbf3,0xe8bed8][id])
@@ -54,12 +56,30 @@ function createRiggedJockey(T,part,id,asset){
  rider.updateMatrixWorld(true)
  const roomRot=()=>rider.getWorldQuaternion(Q())
  const point=name=>rider.worldToLocal(bones[name].getWorldPosition(V()))
- for(const name of ['Pelvis','Spine','Neck','Head',...['L','R'].flatMap(s=>['Thigh_','Shin_','Foot_','UpperArm_','Forearm_','Hand_'].map(n=>n+s))]){
-  const b=bones[name]=model.getObjectByName(name);if(!b?.isBone)throw new Error('Missing jockey bone: '+name)
+ for(const name of ['Pelvis','Spine','Neck','Head',...(fitted?['SpineLow','SpineMid']:[]),...['L','R'].flatMap(s=>['Thigh_','Shin_','Foot_','UpperArm_','Forearm_','Hand_'].map(n=>n+s))]){
+  const b=bones[name]=fitted?fitted.lookup(name):model.getObjectByName(name);if(!b?.isBone)throw new Error('Missing jockey bone: '+name)
   rest[name]={q:roomRot().invert().multiply(b.getWorldQuaternion(Q())),p:point(name)}
  }
  for(const s of ['L','R'])for(const [a,b] of [['Thigh_','Shin_'],['Shin_','Foot_'],['UpperArm_','Forearm_'],['Forearm_','Hand_']]){
   const r=rest[a+s],d=rest[b+s].p.clone().sub(r.p);r.len=d.length();r.dir=d.normalize()
+ }
+ // Precompute a local bend axis for each finger from the fitted hand's rest
+ // palm orientation. Restore the rest quaternion each draw before curling.
+ const fingers={}
+ if(fitted)for(const [i,side] of ['L','R'].entries()){
+  const suffix=i===0?'r':'l'
+  const finger=(d,j)=>model.getObjectByName(d+'_0'+j+'_'+suffix)
+  const pos=b=>rider.worldToLocal(b.getWorldPosition(V()))
+  const middle=finger('middle',1),index=finger('index',1),pinky=finger('pinky',1)
+  if(!middle||!index||!pinky)continue
+  const palm=pos(middle).sub(rest['Hand_'+side].p).cross(pos(index).sub(pos(pinky))).normalize().multiplyScalar(suffix==='l'?1:-1)
+  fingers[side]=[]
+  for(const digit of ['index','middle','ring','pinky'])for(let j=1;j<=3;j++){
+   const b=finger(digit,j),prev=finger(digit,Math.max(1,j-1)),next=finger(digit,Math.min(3,j+1))
+   if(!b||!prev||!next)continue
+   const axis=pos(next).sub(pos(prev)).normalize().cross(palm).normalize().applyQuaternion(roomRot().invert().multiply(b.getWorldQuaternion(Q())).invert())
+   fingers[side].push({b,axis,q:b.quaternion.clone(),angle:[.75,1,.48][j-1]})
+  }
  }
  function rotate(name,delta){
   const b=bones[name]
@@ -92,9 +112,10 @@ function createRiggedJockey(T,part,id,asset){
   pelvis.position.copy(pelvis.parent.worldToLocal(rider.localToWorld(hip.clone())))
   pelvis.updateWorldMatrix(false,true)
   rotate('Pelvis',rad(roll*.55,0,-lean*.20))
+  if(fitted){rotate('SpineLow',rad(roll*.35,0,-lean*.35));rotate('SpineMid',rad(roll*.70,0,-lean*.72))}
   rotate('Spine',rad(roll,0,-lean))
-  rotate('Neck',rad(roll*.35,0,-lean*.44))
-  rotate('Head',rad(-roll*.5,headYaw,-.16*lean+headPitch))
+  rotate('Neck',rad(roll*.35,0,-lean*(fitted?.64:.44)))
+  rotate('Head',rad(-roll*.5,headYaw,-(fitted?.32:.16)*lean+headPitch))
   for(const [i,s] of ['L','R'].entries()){
    const side=i===0?1:-1,target=jockeyTargets(m,side,mouth)
    if(authored){const key=authored.target(side),w=authored.weight;for(const k of ['ankle','wrist','kneePole','elbowPole'])target[k]=target[k].map((v,i)=>motionMix(v,key[k][i],w));target.roll=motionMix(target.roll,key.roll,w);if(w>.35){target.rein=key.rein;target.stirrup=key.stirrup}}
@@ -103,9 +124,14 @@ function createRiggedJockey(T,part,id,asset){
    const wrist=limb('UpperArm_'+s,'Forearm_'+s,'Hand_'+s,target.wrist,target.elbowPole)
    // Fists extend along the forearm, without changing arm length.
    const fore=point('Forearm_'+s),direction=wrist.clone().sub(fore).normalize()
-   const ref=V(.035,-.087,0).normalize()
+   const ref=fitted?rest['Hand_'+s].p.clone().sub(rest['Forearm_'+s].p).normalize():V(.035,-.087,0).normalize()
    rotate('Hand_'+s,Q().setFromUnitVectors(ref,direction))
-   const grip=wrist.clone().addScaledVector(direction,.038),bit=V(mouth.x,mouth.y,mouth.z+side*.115)
+   if(fitted)for(const finger of fingers[s]||[]){
+    finger.b.quaternion.copy(finger.q)
+    const closed=target.rein?1:run*.5
+    if(closed)finger.b.quaternion.multiply(Q().setFromAxisAngle(finger.axis,finger.angle*closed))
+   }
+   const grip=wrist.clone().addScaledVector(direction,fitted?.052:.038),bit=V(mouth.x,mouth.y,mouth.z+side*.115)
    const wide=(m.mountWidth||.365)>.40
    const guide=grip.clone().lerp(bit,.48)
    // Route rhino reins along the outside of the high shoulder instead of straight through it.
@@ -121,8 +147,8 @@ function createRiggedJockey(T,part,id,asset){
  // Skin-aware ground contact, only evaluated during a fall or getting up.
  function lowestPoint(){
   rider.updateMatrixWorld(true);let min=Infinity;const v=V();
-  for(const mesh of skinMeshes){const count=mesh.geometry.attributes.position.count;for(let i=0;i<count;i++){mesh.getVertexPosition(i,v);v.applyMatrix4(mesh.matrixWorld);min=Math.min(min,v.y)}}
+  for(const mesh of skinMeshes){const count=mesh.geometry.attributes.position.count;for(let i=0,step=fitted?Math.max(1,Math.floor(count/400)):1;i<count;i+=step){mesh.getVertexPosition(i,v);v.applyMatrix4(mesh.matrixWorld);min=Math.min(min,v.y)}}
   return min
  }
- return {rider,pose,rigged:true,bones,rest,lowestPoint}
+ return {rider,pose,rigged:true,bones,rest,lowestPoint,fitted:!!fitted,racingHelmet:fitted?.helmet}
 }

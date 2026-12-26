@@ -4,9 +4,14 @@ async function loadRunner(){
   import('three'),import('three/addons/loaders/GLTFLoader.js'),import('three/addons/utils/SkeletonUtils.js')
  ])
  const unpack=async encoded=>{const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));return new GLTFLoader().parseAsync(await new Response(stream).arrayBuffer(),'')}
+ const fittedPromise=typeof loadFittedJockeys==='function'?loadFittedJockeys(T,GLTFLoader).catch(error=>{console.warn('Fitted jockeys unavailable; retaining classic rigs',error);return null}):Promise.resolve(null)
  const [data,jockey]=await Promise.all([unpack(runnerData),unpack(jockeyData)])
  const [cow,camel,donkey,reindeer,stag,rhino,buffalo]=await Promise.all([typeof cowAssetPath==='string'?new GLTFLoader().loadAsync(cowAssetPath):null,typeof camelAssetPath==='string'?new GLTFLoader().loadAsync(camelAssetPath):null,typeof donkeyAssetPath==='string'?new GLTFLoader().loadAsync(donkeyAssetPath):null,typeof reindeerAssetPath==='string'?new GLTFLoader().loadAsync(reindeerAssetPath):null,typeof stagAssetPath==='string'?new GLTFLoader().loadAsync(stagAssetPath):null,typeof rhinoAssetPath==='string'?new GLTFLoader().loadAsync(rhinoAssetPath):null,typeof buffaloAssetPath==='string'?new GLTFLoader().loadAsync(buffaloAssetPath):null])
- return {T,data,jockey,cow,camel,donkey,reindeer,stag,rhino,buffalo,clone}
+ const fittedJockeys=await fittedPromise
+ const result={T,data,jockey,cow,camel,donkey,reindeer,stag,rhino,buffalo,clone,fittedJockeys}
+ if(fittedJockeys)try{createFittedRider(T,0,result);createFittedRider(T,1,result)}catch(error){console.warn('Fitted jockey setup failed; retaining classic rigs',error);result.fittedJockeys=null}
+ const label=document.getElementById('jockeyBuild');if(label)label.textContent=result.fittedJockeys?'Fitted male/female jockeys':'Classic jockeys'
+ return result
 }
 
 function createJockey(T,part,id){
@@ -87,6 +92,7 @@ function makeJockeyWardrobe(T,jockey){
  return {equip(key){
   const prop=key?(props.get(key)||build(key)):null
   for(const g of props.values())g.visible=g===prop
+  if(jockey.racingHelmet)jockey.racingHelmet.visible=!prop
  }}
 }
 
@@ -115,7 +121,13 @@ function makeStable(T,scene,part,asset){
   const boneByName=name=>model.getObjectByName(name)||(alternate?model.getObjectByName(T.PropertyBinding.sanitizeNodeName(name)):null)
   const back=boneByName(isCow?'DEF-spine.007':isCamel?'spine2':'Torso2'),head=boneByName(isCow?'DEF-jaw.002':isCamel?'jaw':isDonkey||isDeer||isHeavy||isCostume?'Mouth':'Head')
   if(!back||!head)throw Error('Missing runner saddle or mouth attachment')
-  const saddle=new T.Group(),jockey=asset.jockey?createRiggedJockey(T,part,id,asset):createJockey(T,part,id)
+  const saddle=new T.Group();let jockey
+  try{jockey=asset.jockey?createRiggedJockey(T,part,id,asset):createJockey(T,part,id)}catch(error){
+   if(!asset.fittedJockeys)throw error
+   console.warn('Fitted jockey failed for lane '+(id+1)+'; using classic rig',error)
+   jockey=createRiggedJockey(T,part,id,{...asset,fittedJockeys:null})
+   const label=document.getElementById('jockeyBuild');if(label)label.textContent='Fitted jockeys + classic fallback'
+  }
   const wardrobe=makeJockeyWardrobe(T,jockey)
   root.add(saddle);const riderRoot=new T.Group();scene.add(riderRoot);riderRoot.add(jockey.rider)
   part(saddle,0x32221d,0,.008,0,.7,.134,isCostume?.81:isHeavy?(isBuffalo?.98:.90):.628,0,true)
