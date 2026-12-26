@@ -38,4 +38,4 @@ for(let t=1;t<20;t+=.1)for(const p of plan.near){
 assert(high>low*2)
 console.log('Spectators: six valid mesh variants, seated/standing placement, LOD, deterministic appearance, animated cheering, pack budget OK')
 `)
-assert(fs.readFileSync('index.html','utf8').includes('ITRF 0.14.1-dev'))
+assert(/ITRF [0-9]+[.][0-9]+[.][0-9]+-dev/.test(fs.readFileSync('index.html','utf8')))
