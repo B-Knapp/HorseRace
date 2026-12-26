@@ -29,7 +29,7 @@ function renderStandings(frame,t,force=false){
  }).join('')
 }
 let theaterState=-1
-let shotPlan=[],currentShot={kind:'Start'},gateShot={kind:'Start'},winnerShot={kind:'Finish'},replayClip=null,replayShot=null,halfwaySplit=null,overview=false,broadcastPresentation=null,resultStart=0,photoController=null,paradeStart=0
+let shotPlan=[],currentShot={kind:'Start'},gateShot={kind:'Start'},winnerShot={kind:'Finish'},replayClip=null,replayShot=null,halfwaySplit=null,overview=false,broadcastPresentation=null,resultStart=0,photoController=null,paradeStart=performance.now()
 let session=null,activePlayer=-1,tickets=[],outcomes=[],num=0,field=createField(),choice=0,phase=0,start,race,draw3,ready=false,pricing=false
 const view=$('view'),ctx=view.getContext('2d')
 let storage;try{storage=window.localStorage}catch{}
@@ -85,7 +85,7 @@ function turn(){
  select(0);renderPlayers()
 }
 async function openRace(){
- num=session.raceNumber+1;phase=0;choice=0;market=0;field=createField();race=null;ready=false;pricing=true;overview=false;paradeStart=0
+ num=session.raceNumber+1;phase=0;choice=0;market=0;field=createField();race=null;ready=false;pricing=true;overview=false;paradeStart=performance.now()
  gateShot={kind:'Start'};winnerShot={kind:'Finish'};replayClip=replayShot=null;halfwaySplit=null;broadcastPresentation=null;photoController?.reset();$('photoPanel').hidden=true;$('photoButton').hidden=true
  tickets=session.players.map(p=>p.balance>0?undefined:null);outcomes=[];activePlayer=nextPlayer(session,tickets)
  $('stake').disabled=true;showStandings(false);$('skipBet').hidden=true
@@ -93,7 +93,7 @@ async function openRace(){
  $('card').innerHTML='';$('result').textContent='';$('go').textContent='Pricing…'
  $('heading').textContent='RACE '+num+' / BELLWEATHER PARK · 1200 M TURF'+(chaosPreview()?' · INCIDENT PREVIEW: '+chaosDefinitions[chaosPreview()].label.toUpperCase():'')+(costumeLabel(costumePreview())?' · COSTUME PREVIEW: '+costumeLabel(costumePreview()).toUpperCase():'')
  renderPlayers();marketUI(true);await price(field)
- ready=true;pricing=false;paradeStart=performance.now();$('newGame').disabled=false
+ ready=true;pricing=false;$('newGame').disabled=false
  if(activePlayer<0){$('go').textContent='New game';$('go').disabled=false;$('result').textContent='All players are out of credits. Start a new game.';return}
  turn()
 }
@@ -170,7 +170,9 @@ function recordedFrame(race,t){
 function tick(now){
  let frame=initial(field),t=0,remaining=0,parade=null
  broadcastPresentation=null
- if(phase===0&&ready&&activePlayer>=0&&!overview){parade=paradeAt(field,now-paradeStart);broadcastPresentation={kind:'parade',...parade}}
+ // The staged parade is the default throughout pre-race, including setup and
+ // odds calculation. Only the final bet/pass puts the runners in the gate.
+ if(phase===0){parade=paradeAt(field,now-paradeStart);broadcastPresentation={kind:'parade',...parade}}
  if(phase){
   const elapsed=Math.max(0,now-start)
   if(phase===1){
@@ -193,8 +195,8 @@ function tick(now){
  let xs=frame.map(h=>h.x),lead=Math.max(...xs)
  if(phase===1){const label=remaining?'At the gate…':'Racing…';if($('go').textContent!==label)$('go').textContent=label}
  currentShot=phase===3?replayShot:phase===2?winnerShot:phase===1&&!remaining?broadcastShot(shotPlan,t,lead):gateShot
- const graphics=broadcastInfo({phase,t,race,field,frame,number:num,remaining,clip:replayClip,shot:currentShot,split:halfwaySplit,parade,enclosure:broadcastPresentation?.kind==='enclosure'})
- if(overview&&phase!==3&&!broadcastPresentation)graphics.camera='Course overview'
+ const graphics=broadcastInfo({phase,t,race,field,frame,number:num,remaining,clip:replayClip,shot:currentShot,split:halfwaySplit,parade,pricing,bettingOpen:ready&&activePlayer>=0,enclosure:broadcastPresentation?.kind==='enclosure'})
+ if(overview&&phase!==3&&(!broadcastPresentation||broadcastPresentation.kind==='parade'))graphics.camera='Course overview'
  renderBroadcast(graphics)
  if(phase)renderStandings(frame,t)
  const h=frame[choice]

@@ -116,19 +116,29 @@ function makeElement(){return {getContext:()=>({}),replaceChildren(){},append(){
 let stored=JSON.stringify({raceNumber:0,players:[{name:'Ben',balance:10000},{name:'Guest',balance:10000}]})
 const window={localStorage:{getItem:()=>stored,setItem:(k,v)=>stored=v}}
 const requestAnimationFrame=()=>{}
-eval(['field','race','chaos','jockey','market','camera','runner-motion','standings','hotseat','broadcast','presentation'].map(read).join('\n')+'\n'+read('game').replace('await price(field)','field.forEach(h=>h.odds=[3,2,1.5])')+`
+// Hold pricing open to exercise the actual pre-race frames while odds are pending.
+let completePricing;const testPrice=field=>new Promise(resolve=>{completePricing=()=>{field.forEach(h=>h.odds=[3,2,1.5]);resolve()}})
+eval(['field','race','chaos','jockey','market','camera','runner-motion','standings','hotseat','broadcast','presentation'].map(read).join('\n')+'\n'+read('game').replace('await price(field)','await testPrice(field)')+`
 ;(async()=>{
  assert.equal(activePlayer,0);assert.equal(session.players[0].name,'Ben')
  let position=-1
  draw3=(xs,lead,t,frame)=>{assert(frame.every(h=>Number.isFinite(h.speed+h.riderX+h.riderBlend)));position=lead}
  const bettingStart=paradeStart
+ assert(pricing&&!ready);assert($('go').disabled)
+ tick(bettingStart+1250)
+ assert.equal($('tvStatus').textContent,'PRICING');assert.equal(broadcastPresentation.kind,'parade')
+ assert.equal(broadcastPresentation.slot,0);assert(!field.some(h=>h.odds));assert.equal(race,null)
+ tick(bettingStart+PARADE_SLOT_MS+1250);assert.equal(broadcastPresentation.slot,1)
+ completePricing();await Promise.resolve()
+ assert(ready&&!pricing);assert.equal(paradeStart,bettingStart)
+ tick(bettingStart+PARADE_SLOT_MS+1250);assert.equal($('tvStatus').textContent,'BETTING OPEN');assert.equal(broadcastPresentation.slot,1)
  tick(bettingStart+1250)
  assert.equal(position,0);assert.equal($('tvStatus').textContent,'BETTING OPEN');assert.equal(broadcastPresentation.positions.length,8)
  assert.equal($('card').hidden,false);assert.equal($('standings').hidden,true);assert.equal(race,null)
  const firstEntrant=broadcastPresentation.id
  tick(bettingStart+PARADE_MS*3+1250)
  assert.equal(broadcastPresentation.id,firstEntrant);assert.equal(phase,0);assert.equal(race,null)
- overview=true;tick(bettingStart+PARADE_MS*3+1250);assert.equal(broadcastPresentation,null)
+ overview=true;tick(bettingStart+PARADE_MS*3+1250);assert.equal(broadcastPresentation.id,firstEntrant);assert.equal($('tvCamera').textContent,'Course overview')
  overview=false;tick(bettingStart+PARADE_MS*3+1250);assert.equal(broadcastPresentation.id,firstEntrant)
  for(let m=0;m<3;m++){
   $('m'+m).onclick();assert.equal(market,m)
@@ -158,12 +168,18 @@ eval(['field','race','chaos','jockey','market','camera','runner-motion','standin
  $('go').onclick();assert.equal(phase,0);assert.equal($('card').hidden,false);assert.equal($('standings').hidden,true)
  assert.equal(activePlayer,0);assert.equal(session.raceNumber,1)
  assert.equal(session.players[1].name,'Guest');assert.deepEqual(session.players.map(p=>p.balance),balance)
+ const nextStart=paradeStart
+ assert(pricing&&!ready);tick(nextStart+750);assert.equal(broadcastPresentation.slot,0);assert.equal($('tvStatus').textContent,'PRICING')
+ completePricing();await Promise.resolve();assert.equal(paradeStart,nextStart)
  tick(paradeStart+PARADE_MS*2+750);assert.equal($('tvStatus').textContent,'BETTING OPEN');assert.equal(broadcastPresentation.slot,0)
  $('skipBet').onclick();assert.equal(activePlayer,1);assert.equal(tickets[0],null)
  tick(paradeStart+PARADE_MS*2+PARADE_SLOT_MS+1500);assert.equal(broadcastPresentation.slot,1)
  $('skipBet').onclick();assert.equal(activePlayer,-1);assert.equal(phase,1)
  tick(start+5);assert.equal($('tvStatus').textContent,'AT THE GATE');assert.equal(broadcastPresentation,null)
- console.log('Continuous pre-bet parade, hot-seat handoff, both bets/pass, immediate gate cut, standings, payouts, replay and next race passed')
+ // Even setup/no available bettor cannot show the gate before a race is committed.
+ phase=0;session=null;activePlayer=-1;ready=false;pricing=false;race=null;paradeStart=performance.now()
+ tick(paradeStart+500);assert.equal(broadcastPresentation.kind,'parade');assert.equal($('tvStatus').textContent,'PRE-RACE')
+ console.log('Parade during setup, pending pricing, hot-seat handoff, overview and next race; gate only after final bet/pass; standings, payouts and replay passed')
 })()
 `)
 

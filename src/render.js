@@ -9,9 +9,11 @@ function flat(xs,lead,t,frame){
  c.strokeStyle=size===25?'white':'#91bd59';c.lineWidth=size;c.stroke()
  }
  c.fillStyle='white';c.fillRect(54,R-12,2,24)
+ if(phase!==0){
  const gate=gateState(t),gateZ=R-18*gate.withdraw*1.8
  c.strokeStyle='#24453f';c.lineWidth=.75;c.strokeRect(50.7,gateZ-11.52,4.6,23.04)
  for(let i=1;i<8;i++){c.beginPath();c.moveTo(50.7,gateZ-11.52+i*2.88);c.lineTo(55.3,gateZ-11.52+i*2.88);c.stroke()}
+ }
  if((phase===1||phase===3)&&t>0)for(const e of activeChaos(race,t)){
   if(e.category==='Global'){const [x,z]=track(e.x);c.fillStyle=e.key==='wall'?'#a56040':'#dc9b46';c.fillRect(x-2,z-7,5,14)}
  }
@@ -117,7 +119,7 @@ async function init3(asset){
  inspectButton.onclick=()=>{inspect=!inspect;previewStart=performance.now();inspectButton.textContent=inspect?'Exit animation lab':'Animation lab'}
  let canvas=r.domElement;canvas.id='view';view.replaceWith(canvas)
  // Start the introductions from runner one when the 3D broadcast first becomes ready.
- if(phase===0&&ready&&activePlayer>=0)paradeStart=performance.now()
+ if(phase===0)paradeStart=performance.now()
  $('angle').hidden=false
  $('angle').onclick=()=>{overview=!overview;$('angle').textContent=overview?'Broadcast':'Oval view'}
  draw3=(xs,lead,t,frame,remaining)=>{
@@ -126,7 +128,7 @@ async function init3(asset){
  cam.aspect=w/h;cam.updateProjectionMatrix()
  const preview=inspect&&phase===0,presentation=broadcastPresentation
  $('broadcastScreen').classList.toggle('lab',preview)
- gate.pose(t,preview||presentation?.kind==='parade')
+ gate.pose(t,phase===0)
  inspectButton.hidden=phase!==0
  previewSelect.hidden=rateButton.hidden=!preview
  if(phase!==0)inspect=false
@@ -153,7 +155,7 @@ async function init3(asset){
  })
  $('angle').disabled=phase===3||presentation?.kind==='enclosure'
  $('angle').textContent=overview?'Broadcast':'Oval view'
- if(presentation&&!preview)presentationCamera(cam,s,T,presentation)
+ if(presentation&&!preview&&(!overview||presentation.kind!=='parade'))presentationCamera(cam,s,T,presentation)
  else editorialCamera(cam,s,T,frame,lead,overview&&phase!==3,false,currentShot)
  if(preview){
   const incident=+previewSelect.value>=16

@@ -34,14 +34,14 @@ function incidentReplayClip(race){
  const extended=special&&['ufo','milk','sheep','sinkhole','carrot','hounds','loop'].includes(special.key)
  return {kind:'Incident',id:event.id,eventTime:moment,label:Number.isFinite(firstFall)?'Falls into sinkhole':event.kind,chaosKey:event.chaosKey,focusX:event.focusX,from:Math.max(0,(Number.isFinite(firstFall)?firstFall:extended?special.start:moment)-1.1),to:Math.min(race.endTime,extended?Math.min(special.end,moment+(Number.isFinite(firstFall)?4.5:9.5)):moment+(special?3.8:2.25))}
 }
-function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,split,parade,enclosure=false}){
+function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,split,parade,pricing=false,bettingOpen=true,enclosure=false}){
  const stats=raceStandings(field,frame,race?.rank||[],t),leader=stats.rows.find(h=>!h.out)
  const finishers=stats.rows.filter(h=>h.time!==undefined),winner=finishers[0]
  const distance=Math.max(0,Math.ceil(DISTANCE-Math.max(0,...frame.map(h=>h.x))))
  const base={race:'RACE '+(number||1),clock:raceClock(t),clockLabel:'RACE TIME',status:'LIVE',section:'',headline:'',detail:'',rows:[],variant:'',camera:''}
  if(phase===0&&parade){
   const h=field[parade.id]
-  return {...base,status:'BETTING OPEN',clockLabel:'RUNNER',clock:String(parade.slot+1)+' / '+field.length,section:'PARADE OF RUNNERS',headline:h.name,detail:'Gate '+(h.gate+1)+' · '+h.style+(h.species==='horse'?'':h.name.includes('(')?'':' · '+h.species)+(h.costume?' · '+costumeLabel(h.costume):''),profile:{id:h.id,odds:h.odds||[]},variant:'parade',camera:''}
+  return {...base,status:pricing?'PRICING':bettingOpen?'BETTING OPEN':'PRE-RACE',clockLabel:'RUNNER',clock:String(parade.slot+1)+' / '+field.length,section:'PARADE OF RUNNERS',headline:h.name,detail:'Gate '+(h.gate+1)+' · '+h.style+(h.species==='horse'?'':h.name.includes('(')?'':' · '+h.species)+(h.costume?' · '+costumeLabel(h.costume):''),profile:{id:h.id,odds:h.odds||[]},variant:'parade',camera:''}
  }
  if(phase===0){return {...base,status:'PRE-RACE',clockLabel:'DISTANCE',clock:DISTANCE+' m',section:'BELLWEATHER PARK',headline:'1200 m · Turf',detail:'8 runners · Win / Place / Show',variant:'pre'} }
  if(phase===1&&remaining>0){

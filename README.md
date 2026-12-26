@@ -214,3 +214,7 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 ## 0.15.3 – Akhal-Teke saddlecloth fit
 
 - Refit the numbered cloth to the animated horse using a measured radial body envelope across 60 mounted poses, with a small clearance margin. The numbered overlay follows the fitted geometry and retains its original UVs. The saddle, rider and other species remain unchanged.
+
+## 0.15.4 – Parade-first broadcast
+
+- Show the parade from the first pre-race frame, including player setup, odds calculation and hot-seat betting. Pricing no longer restarts the parade, and switching to the oval overview does not relocate the field to the gate. The gate is revealed only after the final bet or pass, followed by the existing race start sequence.
