@@ -28,6 +28,27 @@ function assignWardrobe(field,mode=costumePreview()){
  return field.map((h,i)=>({...h,costume:wardrobe[i]}))
 }
 const exoticNames={cow:'The Incident (Cow)',camel:'Humphrey (Camel)',donkey:'Sir Brayington (Donkey)',reindeer:'Dasher? (Reindeer)',stag:'Antler Management (Stag)',rhino:'Point of Order (Rhino)',buffalo:'The Bureaucrat (Buffalo)',costume:'Definitely A Horse (Costume)'}
+// Stats belong to named identities, never to a gate, saddle number or species rating.
+const profileStats=Object.freeze({speed:'Speed',acceleration:'Acceleration',stamina:'Stamina',cornering:'Cornering',composure:'Composure',agility:'Agility',aggression:'Aggression',consistency:'Consistency'})
+function racerKey(r,id){return r.species==='horse'?'horse:'+names[id]:'animal:'+r.species}
+const profileKeys=()=>[...names.map(n=>'horse:'+n),...Object.keys(exoticNames).map(n=>'animal:'+n)]
+function shuffleProfileStyles(random){
+ const pool=styles.slice()
+ for(let i=pool.length-1;i>0;i--){const j=Math.min(i,Math.floor(random()*(i+1)));[pool[i],pool[j]]=[pool[j],pool[i]]}
+ return pool
+}
+function createProfiles(random=Math.random){
+ const result={};let deck=[]
+ for(const key of profileKeys()){
+  if(!deck.length)deck=shuffleProfileStyles(random)
+  const stats=Object.fromEntries(Object.keys(profileStats).map(k=>[k,20+Math.min(70,Math.floor(random()*71))]))
+  result[key]={style:deck.pop(),...stats,stride:6.5+random()*.9}
+ }
+ return result
+}
+function validProfiles(profiles){
+ return !!profiles&&profileKeys().every(k=>{const p=profiles[k];return p&&styles.includes(p.style)&&Number.isFinite(p.stride)&&p.stride>=6.5&&p.stride<=7.4&&Object.keys(profileStats).every(s=>Number.isInteger(p[s])&&p[s]>=20&&p[s]<=90)})
+}
 // Keep eight lanes and all existing ratings. Species is a visual roster assignment,
 // chosen once before pricing and never changed during a race or its replay.
 function chooseRoster(random=Math.random,available=[
@@ -53,12 +74,15 @@ function chooseRoster(random=Math.random,available=[
  }
  return roster
 }
-function createField(random=Math.random,wardrobeMode=costumePreview()){
+function createField(random=Math.random,wardrobeMode=costumePreview(),profiles=null){
  const roster=chooseRoster(random),gates=names.map((_,i)=>i)
  for(let i=7;i;i--){
   const j=Math.floor(random()*(i+1))
   ;[gates[i],gates[j]]=[gates[j],gates[i]]
  }
- return assignWardrobe(roster.map((r,id)=>({...r,id,gate:gates[id],style:styles[id],
-  rating:random()*.95,corner:random(),stride:6.5+random()*.9})),wardrobeMode)
+ const bank=validProfiles(profiles)?profiles:createProfiles(random)
+ return assignWardrobe(roster.map((r,id)=>{
+  const profileKey=racerKey(r,id),profile={...bank[profileKey]}
+  return {...r,id,gate:gates[id],profileKey,profile,style:profile.style,rating:.475+(profile.speed/100-.5)*1.65,corner:profile.cornering/100,stride:profile.stride}
+ }),wardrobeMode)
 }

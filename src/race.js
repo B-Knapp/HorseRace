@@ -16,7 +16,7 @@ function gateState(t){
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 function curve(x){x=((x%LAP)+LAP)%LAP;return (x>=20&&x<170)||(x>=320&&x<470)}
 function initial(field){
- return field.map(h=>({name:h.name,species:h.species,id:h.id,gate:h.gate,stride:h.stride,rating:h.rating,corner:h.corner,form:0,delay:0,kick:0,stumble:0,recover:0,noise:0,speed:0,x:0,y:(h.gate-3.5)*STALL_WIDTH,v:0,energy:100,
+ return field.map(h=>({name:h.name,species:h.species,id:h.id,gate:h.gate,stride:h.stride,rating:h.rating,corner:h.corner,style:h.style,accelerationStat:(h.profile?.acceleration??50)/100,staminaStat:(h.profile?.stamina??50)/100,composure:(h.profile?.composure??50)/100,agility:(h.profile?.agility??50)/100,aggression:(h.profile?.aggression??50)/100,consistency:(h.profile?.consistency??50)/100,form:0,delay:0,kick:0,stumble:0,recover:0,noise:0,speed:0,x:0,y:(h.gate-3.5)*STALL_WIDTH,v:0,energy:100,
   aim:(h.gate-3.5)*STALL_WIDTH,cycle:0,state:'Ready',time:0,travel:0,fallPose:0,rearPose:0,lateralSpeed:0,avoidId:-1,evading:false,riderState:'Mounted',riderAnim:0,riderPlan:null,riderBlend:0,riderHang:0,riderX:-1.85,riderY:(h.gate-3.5)*STALL_WIDTH,riderHeight:1.62,riderRoll:0,riderPitch:0,riderSpeed:0,riderCycle:0,riderSide:1,riderDir:1,air:0,wobble:0,sinkDepth:0}))
 }
 // Retired horses remain as stationary obstacles, including on the next lap.
@@ -101,8 +101,8 @@ function avoidHazard(h,pack){
 function steer(h,pack,target,t){
  const stalled=h.v<4&&pack.some(o=>o!==h&&isObstacle(o,h)&&o.v<4&&raceGap(h,o)>0&&raceGap(h,o)<10&&Math.abs(h.y-o.y)<1.65)
  if(!stalled&&t<(h.lineUntil||0)&&Math.abs(h.aim-h.y)>.16)return
- const step=h.id===5?1.8:1.52
- const preference=h.id===3?Math.max(-5.3,h.preferredLane-1.5):h.preferredLane
+ const step=h.style==='Nervous'?1.8:1.52
+ const preference=h.style==='Rail hugger'?Math.max(-5.3,h.preferredLane-1.5):h.preferredLane
  const horizon=2.3,referenceSpeed=Math.max(h.v,target-.6),nearby=[]
  // Reuse the same traffic forecast for every candidate line.
  for(const o of pack){
@@ -139,15 +139,15 @@ function steer(h,pack,target,t){
    if(Math.abs(g)<9&&Math.min(Math.abs(lane-o.y),Math.abs(lane-oFuture))<c+.28)pressure+=.25
   }
   if(unsafe)continue
-  const railWeight=h.id===3?.29:.115
+  const railWeight=h.style==='Rail hugger'?.29:.115
   let score=3.4*(speed-target)-shift*.30-Math.abs(lane-preference)*railWeight-pressure
   // Don't give up an open passing lane just to drift towards the rail.
   if(Math.abs(lane-h.aim)<.18)score+=.30
   if(stalled&&speed<5)score-=12
   // Stalkers favour a little drafting; nervous runners favour extra clearance.
-  if(h.id===1&&shift<.2&&speed>target-.4)score+=.28
-  if(h.id===5)score-=pressure*.7
-  if(h.id===4&&shift>0&&speed>target-.2)score+=.12
+  if(h.style==='Stalker'&&shift<.2&&speed>target-.4)score+=.28
+  if(h.style==='Nervous')score-=pressure*.7
+  if(shift>0&&speed>target-.2)score+=(h.style==='Bully'?.12:0)+((h.aggression??.5)-.5)*.18
   if(score>best){best=score;bestLane=lane}
  }
  if(Math.abs(bestLane-h.aim)>.3&&Math.abs(bestLane-h.y)>.25)h.lineUntil=t+Math.abs(bestLane-h.y)/1.9+.55
@@ -164,6 +164,17 @@ function advanceSinkRetirement(h,t,events){
   events.push({time:t,id:h.id,kind:'Retired',reason:'Sinkhole',chaosUid:h.sinkPlan.uid})
  }
 }
+// Tactical tendencies follow the enrolled racer, not their numerical identity.
+function stylePace(h,lead){
+ switch(h.style){
+  case 'Front runner':return h.x<540?1.1:-.7
+  case 'Closer':return h.x<700?-.85:1.45
+  case 'Stalker':return clamp((lead-h.x-5)*.18,-.55,.7)
+  case 'Opportunist':return h.x>850&&lead-h.x<25?.45:0
+  case 'Wildcard':return .45*Math.sin(h.x*.024+h.form*2)
+  default:return 0
+ }
+}
 function simulate(field,random=Math.random,record=true,chaosMode=undefined){
  const runners=initial(field),pack=runners.slice(),frames=[],events=[]
  // Always consume the same one seed, including cosmetic-only and normal races.
@@ -171,11 +182,11 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
  const save=()=>frames.push(runners.map(({species,x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble,sinkDepth})=>({species,x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble,sinkDepth})))
  if(record)save()
  for(const h of runners){
-  h.form=random()*1.65-.825
-  h.delay=.09+random()*.11
+  h.form=(random()*1.65-.825)*(1.30-.60*h.consistency)
+  h.delay=clamp(.09+random()*.11+(0.5-h.accelerationStat)*.10,.06,.199)
   h.kick=DISTANCE-170+random()*95
   h.preferredLane=clamp(h.y*.76-.25,-5.4,5.4);h.lineUntil=0;h.stumbleCooldown=0
-  h.stumble=random()<.025?70+random()*(DISTANCE-200):Infinity
+  h.stumble=random()<.025*(1.30-.60*h.agility)?70+random()*(DISTANCE-200):Infinity
   h.recover=0
  }
  for(let k=0;k<Hz*TIME_LIMIT;k++){
@@ -186,7 +197,7 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
   for(const h of pack)if(!h.sinkPlan)advanceJockey(h,t,pack,events)
   const hazards=detachedObstacles(pack),traffic=hazards.length?pack.concat(hazards):pack
   for(const h of pack){
-   if(k%Hz===0)h.noise=random()*1.2-.6
+   if(k%Hz===0)h.noise=(random()*1.2-.6)*(1.30-.60*h.consistency)
    h.air=h.wobble=0
    if(h.dnf)continue
    if(h.sinkPlan){
@@ -205,25 +216,24 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
    }
    if(special&&!h.physical){h.air=h.riderState==='Mounted'?special.air:0;h.wobble=special.wobble}
    if(!special&&!h.physical&&k%Hz===0&&h.x>35&&h.x<DISTANCE-45&&t> (h.incidentUntil||0)){
-    const roll=random()
+    const roll=random(),risk=1.30-.60*h.composure+(h.style==='Nervous'?.14:0)
+    const fall=.0018*risk,rear=.0045*risk,tantrum=.009*risk,panic=tantrum+.0095,wind=panic+.009,stumble=wind+.0025*(1.30-.60*h.agility)
     let kind='',duration=0
-    if(roll<.0018){
+    if(roll<fall){
      kind='Falling';h.physical={type:kind,start:t,down:1.25+random()*2,retire:random()<.28}
-    }else if(roll<.0045){
+    }else if(roll<rear){
      kind='Rearing';h.physical={type:kind,start:t}
-    }else if(roll<.009){kind='Temper tantrum';duration=1.4}
-    else if(roll<.0185){kind='Panic sprint';duration=2.5}
-    else if(roll<.0275){kind='Second wind';duration=2;h.energy=Math.min(100,h.energy+24)}
-    else if(roll<.0300&&t>=h.stumbleCooldown){kind='Stumbling';duration=.55;h.stumbleCooldown=t+8}
-    else if(roll>=.0300&&roll<.03085&&h.riderState==='Mounted'){kind='Jockey loses balance';duration=0}
+    }else if(roll<tantrum){kind='Temper tantrum';duration=1.4}
+    else if(roll<panic){kind='Panic sprint';duration=2.5}
+    else if(roll<wind){kind='Second wind';duration=2;h.energy=Math.min(100,h.energy+24)}
+    else if(roll<stumble&&t>=h.stumbleCooldown){kind='Stumbling';duration=.55;h.stumbleCooldown=t+8}
+    else if(roll>=stumble&&roll<stumble+.00085*risk&&h.riderState==='Mounted'){kind='Jockey loses balance';duration=0}
     if(kind){h.incident=kind;h.incidentUntil=t+duration;events.push({time:t,id:h.id,kind});if(['Falling','Rearing','Jockey loses balance'].includes(kind))startJockeyIncident(h,t,random,events,kind,pack)}
    }
    const physical=physicalState(h,t,runners,events)
    if(h.dnf)continue
    if(physical){h.aim=h.y;h.avoidId=-1;h.evading=false}
-   const pace=h.id===0?(h.x<540?1.1:-.7):
-    h.id===2?(h.x<700?-.85:1.45):
-    h.id===1?clamp((lead-h.x-5)*.18,-.55,.7):0
+   const pace=stylePace(h,lead)
    const sprint=h.x>h.kick&&h.energy>6
    const bend=curve(h.x)
    let target=16+h.form+h.rating+h.noise+pace+(sprint?2.1:0)
@@ -239,7 +249,7 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
     if(!avoidHazard(h,traffic)&&(k+h.id)%6===0)steer(h,traffic,target,t)
    }
    let draft=false,blocked=false
-   const sideSpeed=h.evading?3.25:!physical&&!waiting&&special?.drift?2.75:1.9
+   const sideSpeed=h.evading?3.25*(.86+.14*h.agility):!physical&&!waiting&&special?.drift?2.75:1.9*(.94+.12*h.agility)
    const aim=clamp(h.aim+(!physical&&!waiting?(special?.drift||0):0),-5.85,5.85)
    let y=h.y+clamp(aim-h.y,-dt*sideSpeed,dt*sideSpeed)
    for(const o of traffic){
@@ -266,7 +276,7 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
    if(t<h.recover)target*=.74
    if(waiting||physical)target=0
    const launching=t-h.delay<1.25&&h.x<13
-   const acceleration=physical?-Math.min(physical.brake,h.v/dt):clamp((target-h.v)*(launching?4.8:1.9),blocked?-10:-7,launching?21:Math.max(5.2,special?.accel||0))
+   const acceleration=physical?-Math.min(physical.brake,h.v/dt):clamp((target-h.v)*(launching?4.8:1.9),blocked?-10:-7,launching?21*(.92+.16*h.accelerationStat):Math.max(5.2*(.88+.24*h.accelerationStat),special?.accel||0))
    h.v=Math.max(0,h.v+acceleration*dt)
    const dy=y-h.y
    // Arcade banking assist offsets most of the extra distance on outer lines.
@@ -295,7 +305,7 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
    h.x+=dx;h.y=y;h.travel+=moved
    h.cycle+=(dx<0?-moved:moved)*2*Math.PI/h.stride
    if(special?.loopAngle){h.cycle+=dt*9*2*Math.PI/h.stride;h.speed=9}
-   const cost=1.075*(h.v/16)**3*(draft?.72:1)+(sprint?.95:0)
+   const cost=(1.075*(h.v/16)**3*(draft?.72:1)+(sprint?.95:0))*(1.20-.40*h.staminaStat)
    h.energy=clamp(h.energy+dt*(h.v<13?1.8:-cost),0,100)
    h.state=t<h.recover?'Stumbling':blocked?'Boxed in':dy>.001?'Moving out':dy<-.001?'Moving in':sprint?'Sprinting':draft?'Drafting':'Cruising'
    if(h.evading&&Math.abs(dy)>.001)h.state=dy>0?'Swerving out':'Swerving in'

@@ -11,6 +11,7 @@ function marketUI(locked){
 }
 let lastStatsTime=-Infinity,lastStatsPhase=-1
 function showStandings(show){
+ const profile=$('runnerProfile');if(profile)profile.hidden=true
  $('bettypes').hidden=show;$('card').hidden=show;$('stakeLabel').hidden=show;$('standings').hidden=!show
  lastStatsTime=-Infinity;lastStatsPhase=-1
 }
@@ -85,7 +86,7 @@ function turn(){
  select(0);renderPlayers()
 }
 async function openRace(){
- num=session.raceNumber+1;phase=0;choice=0;market=0;field=createField();race=null;ready=false;pricing=true;overview=false;paradeStart=performance.now()
+ num=session.raceNumber+1;phase=0;choice=0;market=0;field=createField(Math.random,costumePreview(),session.profiles);race=null;ready=false;pricing=true;overview=false;paradeStart=performance.now()
  gateShot={kind:'Start'};winnerShot={kind:'Finish'};replayClip=replayShot=null;halfwaySplit=null;broadcastPresentation=null;photoController?.reset();$('photoPanel').hidden=true;$('photoButton').hidden=true
  tickets=session.players.map(p=>p.balance>0?undefined:null);outcomes=[];activePlayer=nextPlayer(session,tickets)
  $('stake').disabled=true;showStandings(false);$('skipBet').hidden=true
@@ -101,6 +102,8 @@ function select(id){
  if(phase||!ready||activePlayer<0)return
  choice=id;marketUI(false)
  $('card').innerHTML=field.map(h=>'<button class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+' <small>G'+(h.gate+1)+' · '+h.style+(h.costume?' · '+costumeLabel(h.costume):'')+'</small><em>'+h.odds[market].toFixed(2)+'</em></button>').join('')
+ const panel=$('runnerProfile'),h=field[id]
+ if(panel&&h.profile){panel.hidden=false;panel.innerHTML='<strong>'+h.name+' · '+h.style+'</strong><div>'+Object.entries(profileStats).map(([key,label])=>'<span><small>'+label+'</small><b>'+h.profile[key]+'</b><i><i style="width:'+h.profile[key]+'%"></i></i></span>').join('')+'</div>'}
  $('ticket').textContent=markets[market]+' · '+field[id].name+' · Return '+fmt(Math.round(+$('stake').value*field[id].odds[market]))+' cr'
 }
 $('stake').oninput=()=>select(choice)

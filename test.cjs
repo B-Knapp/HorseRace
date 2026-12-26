@@ -39,7 +39,7 @@ steer(pursuer,[pursuer,slower,inside],18,10)
 assert(pursuer.aim>=clearance(pursuer,slower),'Pass into the open lane before braking')
 let seed=1223
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-let riderStates=new Set(),riderFalls=0,riderRemounts=0;let gates=Array(8).fill(0),byStyle=Array(8).fill(0),states=new Set(),min=99,changes=0,falls=0,rears=0,recovered=0,retired=0,covered=0,eligible=0,minLaunch=Infinity,launchTotal=0,swerveFrames=0,hazardClose=0,stumbleEvents=0,boxedFrames=0,racingFrames=0
+let riderStates=new Set(),riderFalls=0,riderRemounts=0;let gates=Array(8).fill(0),byStyle=Array(8).fill(0),byTactic=Object.fromEntries(styles.map(s=>[s,0])),states=new Set(),min=99,changes=0,falls=0,rears=0,recovered=0,retired=0,covered=0,eligible=0,minLaunch=Infinity,launchTotal=0,swerveFrames=0,hazardClose=0,stumbleEvents=0,boxedFrames=0,racingFrames=0
 for(let n=0;n<TRIALS;n++){
  const field=createField(random),before=seed
  const race=simulate(field,random),{rank,frames,events}=race
@@ -70,7 +70,7 @@ for(let n=0;n<TRIALS;n++){
   if(e.kind==='Recovering')recovered++
   if(e.kind==='Retired')retired++
  }
- gates[rank[0].gate]++;byStyle[rank[0].id]++
+ gates[rank[0].gate]++;byStyle[rank[0].id]++;byTactic[rank[0].style]++
  assert(rank.every((h,i)=>h.x>=DISTANCE&&h.time>0&&(!i||h.time>=rank[i-1].time)))
  let prev=-1
  for(const frame of frames){
@@ -96,7 +96,7 @@ for(let n=0;n<TRIALS;n++){
   if(frame[first].x>50&&frame[first].x<DISTANCE){if(prev!==-1&&prev!==first)changes++;prev=first}
  }
 }
-console.log({gates,byStyle,states,min,changes,falls,rears,recovered,retired,covered,eligible,minLaunch,meanLaunch:launchTotal/(TRIALS*8),swerveFrames,hazardClose,stumblesPerRace:stumbleEvents/TRIALS,boxedPct:100*boxedFrames/racingFrames})
+console.log({gates,byStyle,byTactic,states,min,changes,falls,rears,recovered,retired,covered,eligible,minLaunch,meanLaunch:launchTotal/(TRIALS*8),swerveFrames,hazardClose,stumblesPerRace:stumbleEvents/TRIALS,boxedPct:100*boxedFrames/racingFrames})
 assert(swerveFrames>0)
 assert(stumbleEvents/TRIALS<2.6)
 assert(boxedFrames/racingFrames<.01)
@@ -120,7 +120,7 @@ const requestAnimationFrame=()=>{}
 let completePricing;const testPrice=field=>new Promise(resolve=>{completePricing=()=>{field.forEach(h=>h.odds=[3,2,1.5]);resolve()}})
 eval(['field','race','chaos','jockey','market','camera','runner-motion','standings','hotseat','broadcast','presentation'].map(read).join('\n')+'\n'+read('game').replace('await price(field)','await testPrice(field)')+`
 ;(async()=>{
- assert.equal(activePlayer,0);assert.equal(session.players[0].name,'Ben')
+ assert.equal(activePlayer,0);assert.equal(session.players[0].name,'Ben');const originalProfiles=JSON.stringify(session.profiles);assert(validProfiles(session.profiles))
  let position=-1
  draw3=(xs,lead,t,frame)=>{assert(frame.every(h=>Number.isFinite(h.speed+h.riderX+h.riderBlend)));position=lead}
  const bettingStart=paradeStart
@@ -167,7 +167,7 @@ eval(['field','race','chaos','jockey','market','camera','runner-motion','standin
  assert.deepEqual(session.players.map(p=>p.balance),balance);assert.equal(phase,2)
  $('go').onclick();assert.equal(phase,0);assert.equal($('card').hidden,false);assert.equal($('standings').hidden,true)
  assert.equal(activePlayer,0);assert.equal(session.raceNumber,1)
- assert.equal(session.players[1].name,'Guest');assert.deepEqual(session.players.map(p=>p.balance),balance)
+ assert.equal(session.players[1].name,'Guest');assert.deepEqual(session.players.map(p=>p.balance),balance);assert.equal(JSON.stringify(session.profiles),originalProfiles);for(const h of field)assert.deepEqual(h.profile,session.profiles[h.profileKey])
  const nextStart=paradeStart
  assert(pricing&&!ready);tick(nextStart+750);assert.equal(broadcastPresentation.slot,0);assert.equal($('tvStatus').textContent,'PRICING')
  completePricing();await Promise.resolve();assert.equal(paradeStart,nextStart)

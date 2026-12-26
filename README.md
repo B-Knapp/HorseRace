@@ -223,3 +223,10 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 
 - Two original pre-race costume sets: black Spanish-style hats, open eye masks, dark rider clothing and red-edged capes for horse and jockey; or navy police uniform, peaked cap, badge and saddle-mounted red/blue lightbar. Lights alternate gently using recorded presentation time, with no screen-wide flashing.
 - Both paired costumes select ordinary horses only, preserving the existing 20% chance of one wardrobe entrant and leaving the top hat available to every racer. No impact on race simulation, prices, settlement or incident selection. Preview links put the outfit on the earliest eligible horse in gate order. Force the matching outfit with `?costume=zorro` or `?costume=police` (use `?costume=none` to opt out). Accessories persist during parade, gate, races, falls, replays, photo finish and winner enclosure.
+
+## 0.17.0 – Persistent randomized racer profiles
+
+- Generate a new session's eight horse and rotating animal profiles once: racing style, speed, acceleration, stamina, cornering, composure, agility, aggression, consistency and stride. All species use identical attribute ranges; identities retain their profiles when they return in another slot. Named horses draw from a shuffled deck of eight styles; exotic racers have their own randomized deck.
+- Racing tactics now use the style rather than a runner number. All eight attributes feed the existing simulation through bounded speed, launch, energy, cornering, incident risk, lateral agility, overtaking preference and race-day variation modifiers. Gate draws, form, incidents, wardrobe and odds remain race-specific. The fast pricing path and recorded playback use the same profile-driven simulation.
+- The currently selected runner's attributes are visible in betting. Existing local player saves automatically receive a set of profiles without losing player names, credits or race numbers; starting a new game rerolls them.
+- Run `node test-profiles.cjs` for persistence, migration, identity/slot invariance and pricing/playback parity checks.

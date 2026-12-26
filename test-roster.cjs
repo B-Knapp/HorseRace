@@ -83,9 +83,9 @@ for(let i=0;i<280;i++){
  assert(r.rank.length>=3);assert(!r.events.some(e=>e.time===TIME_LIMIT))
  wins[f[r.rank[0].id].species]++
 }
+console.log('280 mixed-field simulations', {entries,wins,rosters:[...mixes]})
 assert(mixes.size>=5)
 assert(wins.camel>0&&wins.cow>0&&wins.horse>0&&wins.donkey>0&&wins.reindeer>0&&wins.stag>0&&wins.rhino>0&&wins.costume>0)
 if(buffaloEnabled)assert(wins.buffalo>0)
 else{assert.equal(entries.buffalo,0);assert.equal(wins.buffalo,0)}
-console.log('280 mixed-field simulations', {entries,wins,rosters:[...mixes]})
 `)
