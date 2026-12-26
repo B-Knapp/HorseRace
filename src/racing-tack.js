@@ -29,7 +29,7 @@ const raceTackFits={
  costume:{s:[1.07,1.08,1.55],belly:[.52,.59],halter:[.36,.24,.19,.15]}
 }
 function createRaceTack(T,asset,id,species,saddle,root,headDirection){
- const fit=raceTackFits[species],V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),Y=V(0,1,0)
+ const fit=raceTackFits[species],bootFit=jockeyBootFits[species],V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),Y=V(0,1,0)
  const set=new T.Group(),bridle=new T.Group(),loose=new T.Group()
  const leather=new T.MeshStandardMaterial({color:0x372820,roughness:.76}),metal=new T.MeshStandardMaterial({color:0xb4b3ae,roughness:.32,metalness:.7})
  const instantiate=name=>asset.templates[name].clone(true)
@@ -101,7 +101,7 @@ function createRaceTack(T,asset,id,species,saddle,root,headDirection){
   const fromSaddle=p=>root.worldToLocal(saddle.localToWorld(p)),fromRider=p=>root.worldToLocal(riderRoot.localToWorld(p.clone()))
   for(const [i,{s,iron,rein,strap}] of sides.entries()){
    const hand=contacts.find(c=>c.side===s),attached=hand?.stirrup
-   const buckle=fromSaddle(V(.045,-.045,s*width*.86)),park=fromSaddle(V(.085,-.43,s*(width+.035)))
+   const buckle=fromSaddle(V(.045,-.045,s*width*.86)),park=fromSaddle(V(.165,bootFit.y-.055,s*bootFit.width))
    const ankle=attached?fromRider(hand.foot):park
    iron.position.copy(ankle);iron.quaternion.copy(attached?root.getWorldQuaternion(Q()).invert().multiply(riderRoot.getWorldQuaternion(Q())).multiply(hand.footDelta):saddle.quaternion)
    const ringTop=V(0,.129,0).applyQuaternion(iron.quaternion).add(iron.position)

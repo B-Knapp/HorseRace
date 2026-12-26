@@ -19,13 +19,38 @@ function jockeyGroundStep(cycle,run,side){
  const q=(p-stance)/(1-stance),e=q*q*(3-2*q)
  return {x:length*(e-.5),lift:(.09+.19*speed)*Math.sin(Math.PI*q),roll:.10*Math.sin(Math.PI*q)-.16*(1-q)}
 }
+// Boot clearance measured in saddle metres, using the animal body AND the
+// outer edge of the fitted cloth. Broad mounts carry shorter stirrup leathers.
+const jockeyBootFits={
+ horse:{width:.48,y:-.37},cow:{width:.53,y:-.30},camel:{width:.47,y:-.36},
+ donkey:{width:.50,y:-.33},reindeer:{width:.50,y:-.33},stag:{width:.47,y:-.36},
+ rhino:{width:.62,y:-.18},buffalo:{width:.64,y:-.17},costume:{width:.62,y:-.19}
+}
+function jockeyMountedFoot(m,side){
+ const stance=m.bootFit?.width||m.mountWidth||.365
+ const height=m.bootFit?.y??(-.40+(stance-.365)*.48)
+ return [.09-.10*(m.pull||0),height+.035*m.run,stance*side]
+}
+// IK normally clamps an unreachable foot along the hip-to-toe ray, pulling
+// the boot back into the flank. Preserve lateral clearance and shorten the
+// stirrup vertically before solving; only reduce width if physically impossible.
+function jockeyClearMountedReach(start,foot,upper,lower){
+ const end=foot.slice(),reach=upper+lower-.015
+ const lateral=end[2]-start[2]
+ const horizontal=Math.sqrt(Math.max(0,reach*reach-lateral*lateral))
+ const dx=end[0]-start[0]
+ if(Math.abs(dx)>horizontal*.88)end[0]=start[0]+Math.sign(dx)*horizontal*.88
+ const maxDrop=Math.sqrt(Math.max(0,reach*reach-lateral*lateral-(end[0]-start[0])**2))
+ end[1]=Math.max(end[1],start[1]-maxDrop)
+ return end
+}
 function jockeyTargets(m,side,mouth){
  const f=clamp(m.free||0,0,1),run=m.freeRun||0,ground=m.freeGround||0,hang=m.hang||0
  const step=jockeyGroundStep(m.freeCycle||0,run,side)
  const mix=(a,b)=>a.map((v,i)=>motionMix(v,b[i],f))
  const released=hang>.35&&side===(m.hangSide||1)
- const stance=m.mountWidth||.365
- const footMounted=[.09-.10*(m.pull||0),-.40+.035*m.run+(stance-.365)*.48,stance*side]
+ const stance=m.bootFit?.width||m.mountWidth||.365
+ const footMounted=jockeyMountedFoot(m,side)
  if(released){footMounted[0]-=.13*hang;footMounted[1]+=.20*hang;footMounted[2]+=.20*side*hang}
  const footGround=[step.x*run+.16*ground,-.692+step.lift*run+.33*ground,.123*side+.10*ground*side]
  const handMounted=[Math.min(.63,Math.max(.30,m.grip+.10*(mouth.x-.85))),m.handY+.08*(mouth.y-.2),.164*side+.022*m.sway]
@@ -121,6 +146,9 @@ function createRiggedJockey(T,part,id,asset){
   for(const [i,s] of ['L','R'].entries()){
    const side=i===0?1:-1,target=jockeyTargets(m,side,mouth)
    if(authored){const key=authored.target(side),w=authored.weight;for(const k of ['ankle','wrist','kneePole','elbowPole'])target[k]=target[k].map((v,i)=>motionMix(v,key[k][i],w));target.roll=motionMix(target.roll,key.roll,w);if(w>.35){target.rein=key.rein;target.stirrup=key.stirrup}}
+   if(m.bootFit&&target.stirrup&&f<.05&&!authored){
+    target.ankle=jockeyClearMountedReach(point('Thigh_'+s).toArray(),target.ankle,rest['Thigh_'+s].len,rest['Shin_'+s].len)
+   }
    const ankle=limb('Thigh_'+s,'Shin_'+s,'Foot_'+s,target.ankle,target.kneePole)
    rotate('Foot_'+s,rad(0,side*.06,target.roll))
    const wrist=limb('UpperArm_'+s,'Forearm_'+s,'Hand_'+s,target.wrist,target.elbowPole)

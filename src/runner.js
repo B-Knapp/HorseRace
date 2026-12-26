@@ -167,6 +167,7 @@ function makeStable(T,scene,part,asset){
   function pose(h,stride,time=0){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
    const m=runnerMotion(h,id,time)
+   m.bootFit=jockeyBootFits[species]
    // Reindeer antlers sweep backwards: stay more upright and keep the hands lower.
    if(isCostume){m.mountWidth=.46;m.lean=Math.min(m.lean,.82);m.bounce*=.7}
    if(isRhino){m.mountWidth=.52;m.lean=Math.min(m.lean,.80);m.bounce*=.65;m.pitch*=.64}
@@ -234,7 +235,7 @@ function makeStable(T,scene,part,asset){
     riderRoot.position.lerp(freePosition,blend)
     riderRoot.quaternion.slerp(freeQuat,blend)
     if(state==='Remounting'){
-     mount=jockeyMountProfile(progress,side,saddlePos.y,m.mountWidth)
+     mount=jockeyMountProfile(progress,side,saddlePos.y,m.mountWidth,m.bootFit)
      const goal=saddle.localToWorld(new T.Vector3(...mount.root))
      const goalQuat=saddleQuat.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(mount.roll,mount.yaw,0,'YXZ')))
      const contact=motionEase(0,.18,progress)
