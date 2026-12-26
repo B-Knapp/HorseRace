@@ -1,12 +1,13 @@
 // Original modular incident catalog. Only the simulator consumes random numbers;
 // render, replay, audio and broadcast all read the same recorded incidents.
+const CHAOS_CATEGORIES=Object.freeze(['Global','Singular','Cosmetic','Costumes'])
 const chaosDefinitions=Object.freeze({
  marbles:{category:'Global',label:'Marbles on the track',duration:19,priority:5,zone:26},
  wall:{category:'Global',label:'Mysterious painted tunnel',duration:19,priority:5,zone:1},
  rockets:{category:'Singular',label:'Rocket boosters',duration:5.5,priority:5,outcomes:['Full thrust','Sputtering engine','Erratic thrust']},
  boot:{category:'Singular',label:'Giant boot',duration:4.8,leadIn:1.55,priority:5,outcomes:['Spectacular kick','Glancing kick','Small shove']},
  piano:{category:'Singular',label:'Falling piano',duration:4.3,priority:5,outcomes:['Piano bonk','Narrow escape','Glancing blow']},
- hat:{category:'Cosmetic',label:'Enormous top hat',duration:10,priority:4},
+ ...costumeDefinitions,
  ufo:{category:'Singular',label:'Unidentified flying object',duration:9,priority:6,leadIn:1.6,outcomes:['Abducted and returned','Alien turbo charge','Rejected specimen']},
  milk:{category:'Singular',label:'Unexpected milking break',duration:10,priority:6,leadIn:2.1,species:'cow',outcomes:['Full milk pail','Interrupted milking','Rested and refreshed']},
  sheep:{category:'Global',label:'Sheep crossing',duration:20,priority:6,zone:4,leadIn:1.2},
@@ -19,16 +20,18 @@ const chaosDefinitions=Object.freeze({
 const CHAOS_SLOTS=[{trigger:175,zone:210},{trigger:300},{trigger:520,zone:555},{trigger:765,zone:800},{trigger:930}]
 function chaosPreview(){
  const key=typeof location==='undefined'?'':new URLSearchParams(location.search).get('incident')
- return key&&Object.hasOwn(chaosDefinitions,key)?key:null
+ return isRaceIncident(key)?key:null
 }
+// Costumes live in the catalog for discoverability but never occupy a timed slot.
+function isRaceIncident(key){return Object.hasOwn(chaosDefinitions,key)&&CHAOS_CATEGORIES.slice(0,3).includes(chaosDefinitions[key].category)}
 // Independent random stream: adding a cosmetic incident cannot change race physics.
 function chaosRng(seed){let s=seed>>>0;return ()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)}
 function chaosSchedule(random,mode,roster=[]){
- const globals=['marbles','wall','sheep','sinkhole'],singles=Object.keys(chaosDefinitions).filter(k=>chaosDefinitions[k].category!=='Global'&&(!chaosDefinitions[k].species||roster.some(h=>h.species===chaosDefinitions[k].species)))
+ const globals=['marbles','wall','sheep','sinkhole'],singles=Object.keys(chaosDefinitions).filter(k=>isRaceIncident(k)&&chaosDefinitions[k].category!=='Global'&&(!chaosDefinitions[k].species||roster.some(h=>h.species===chaosDefinitions[k].species)))
  const pick=a=>a.splice(Math.floor(random()*a.length),1)[0]
  let keys=[],tier='ordinary'
  if(mode==='none')return {tier,items:[]}
- if(Object.hasOwn(chaosDefinitions,mode))return {tier:'preview',items:[{key:mode,trigger:175,...(chaosDefinitions[mode].category==='Global'?{x:210}:{})}]}
+ if(isRaceIncident(mode))return {tier:'preview',items:[{key:mode,trigger:175,...(chaosDefinitions[mode].category==='Global'?{x:210}:{})}]}
  else{
   const r=random()
   if(r<.20)return {tier,items:[]}

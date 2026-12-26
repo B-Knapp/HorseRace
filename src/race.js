@@ -312,5 +312,5 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
  }
  for(const h of pack)if(!h.time&&!h.dnf){h.dnf=true;h.state='Retired';h.speed=h.v=h.lateralSpeed=0;events.push({time:TIME_LIMIT,id:h.id,kind:'Retired'})}
  if(record&&events.some(e=>e.time===TIME_LIMIT))save()
- return {rank:pack.filter(h=>!h.dnf).sort((a,b)=>a.time-b.time),retired:pack.filter(h=>h.dnf),events,frames,incidents:chaos?.incidents||[],chaosTier:chaos?.tier||'ordinary',endTime:Math.max(...pack.map(h=>h.time||0),...events.map(e=>e.time),0)}
+ return {costumes:field.map(h=>h.costume??null),rank:pack.filter(h=>!h.dnf).sort((a,b)=>a.time-b.time),retired:pack.filter(h=>h.dnf),events,frames,incidents:chaos?.incidents||[],chaosTier:chaos?.tier||'ordinary',endTime:Math.max(...pack.map(h=>h.time||0),...events.map(e=>e.time),0)}
 }

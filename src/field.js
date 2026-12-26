@@ -1,5 +1,31 @@
 const $=id=>document.getElementById(id),names=['Sir Reginald','Long Geoffrey','Damp Biscuit','Colin','Minor Inconvenience','Office Hours','Velvet Hammer','The Incident'],colors=['#dc3349','#206bea','#edac0c','#1da276','#984cdc','#e65e20','#178ba3','#be478b']
 const styles=['Front runner','Stalker','Closer','Rail hugger','Bully','Nervous','Opportunist','Wildcard']
+// Costumes are selected once with the field, never by the timed incident director.
+const costumeDefinitions=Object.freeze({hat:{category:'Costumes',label:'Enormous top hat'}})
+const COSTUME_CHANCE=.20
+const costumeLabel=key=>costumeDefinitions[key]?.label||''
+function costumePreview(search=typeof location==='undefined'?'':location.search){
+ const params=new URLSearchParams(search),key=params.get('costume')
+ if(key==='none'||Object.hasOwn(costumeDefinitions,key))return key
+ const legacy=params.get('incident')
+ return Object.hasOwn(costumeDefinitions,legacy)?legacy:null
+}
+function assignWardrobe(field,mode=costumePreview()){
+ // Hash the already-created roster into its own stream. No extra draws from
+ // the field or physics RNG, and the same field always has the same wardrobe.
+ let seed=0x6c8e9cf5
+ for(const h of field)for(const value of [h.id,h.gate,h.rating,h.corner,h.stride]){
+  seed=Math.imul(seed^Math.floor(value*1e6),16777619)>>>0
+ }
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const keys=Object.keys(costumeDefinitions),forced=Object.hasOwn(costumeDefinitions,mode)
+ const wardrobe=field.map(()=>null)
+ if(field.length&&mode!=='none'&&(forced||random()<COSTUME_CHANCE)){
+  const key=forced?mode:keys[Math.floor(random()*keys.length)]
+  wardrobe[Math.floor(random()*field.length)]=key
+ }
+ return field.map((h,i)=>({...h,costume:wardrobe[i]}))
+}
 const exoticNames={cow:'The Incident (Cow)',camel:'Humphrey (Camel)',donkey:'Sir Brayington (Donkey)',reindeer:'Dasher? (Reindeer)',stag:'Antler Management (Stag)',rhino:'Point of Order (Rhino)',buffalo:'The Bureaucrat (Buffalo)',costume:'Definitely A Horse (Costume)'}
 // Keep eight lanes and all existing ratings. Species is a visual roster assignment,
 // chosen once before pricing and never changed during a race or its replay.
@@ -26,12 +52,12 @@ function chooseRoster(random=Math.random,available=[
  }
  return roster
 }
-function createField(random=Math.random){
+function createField(random=Math.random,wardrobeMode=costumePreview()){
  const roster=chooseRoster(random),gates=names.map((_,i)=>i)
  for(let i=7;i;i--){
   const j=Math.floor(random()*(i+1))
   ;[gates[i],gates[j]]=[gates[j],gates[i]]
  }
- return roster.map((r,id)=>({...r,id,gate:gates[id],style:styles[id],
-  rating:random()*.95,corner:random(),stride:6.5+random()*.9}))
+ return assignWardrobe(roster.map((r,id)=>({...r,id,gate:gates[id],style:styles[id],
+  rating:random()*.95,corner:random(),stride:6.5+random()*.9})),wardrobeMode)
 }

@@ -150,12 +150,6 @@ function makeChaosVisuals(T,scene){
    for(const side of [-1,1])mesh(g,new T.TorusGeometry(3.5,.13,10,72),steel,0,3.5,side*.87)
    for(let i=0;i<44;i++){const a=2*Math.PI*i/44,b=box(g,i%3?lane:rail,3.5*Math.sin(a),3.5*(1-Math.cos(a)),0,.53,.12,1.85);b.rotation.z=a}
    for(const side of [-1,1]){box(g,steel,-.25,.17,side*1.1,5.7,.30,.17);const brace=box(g,steel,-2.0,1.42,side*1.05,.13,2.9,.15);brace.rotation.z=-.47}
-  }else if(key==='hat'){
-   const silk=mat(0x20212b,{roughness:.85}),band=mat(0xb52d38,{roughness:.78})
-   cyl(g,silk,0,.05,0,.50,.50,.09)
-   cyl(g,silk,0,.46,0,.31,.27,.79)
-   cyl(g,band,0,.18,0,.29,.29,.17)
-   cyl(g,silk,0,.86,0,.34,.34,.075)
   }
   scene.add(g);g.visible=false;return {g,flame,smoke,keys,actors,attendant,handle,pail,beam,lights,carrot}
  }
@@ -245,12 +239,6 @@ function makeChaosVisuals(T,scene){
    }else if(e.key==='loop'){
     place(g,(e.impactX??h.x)-1.85,e.impactLane??h.y)
     const opening=motionEase(0,1.1,age),closing=motionEase(6.6,8,age);g.position.y=-7*(1-opening+closing)
-   }else if(e.key==='hat'){
-    const head=n?.jockey?.bones?.Head||n?.jockey?.helmet
-    if(!head||h.riderBlend>.5){g.visible=false;continue}
-    head.getWorldPosition(v);head.getWorldQuaternion(q)
-    const rest=n.jockey.rest?.Head?.q;if(rest)q.multiply(rest.clone().invert())
-    g.position.copy(v).add(offset.set(0,.20,0).applyQuaternion(q));g.quaternion.copy(q);g.scale.setScalar(.8+.2*motionEase(0,.25,age))
    }
   }
  }}

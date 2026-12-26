@@ -64,6 +64,32 @@ function createJockey(T,part,id){
  return {rider,pose,helmet}
 }
 
+// Wardrobe props are children of the actual head bone, not transient scene
+// props. This keeps the hat on a dismounted jockey and inside the photo scene.
+function makeJockeyWardrobe(T,jockey){
+ const props=new Map()
+ const head=jockey.bones?.Head||jockey.helmet
+ function build(key){
+  if(!head||key!=='hat')return null
+  const g=new T.Group(),silk=new T.MeshStandardMaterial({color:0x20212b,roughness:.85}),band=new T.MeshStandardMaterial({color:0xb52d38,roughness:.78})
+  const cylinder=(material,y,r1,r2,height)=>{
+   const mesh=new T.Mesh(new T.CylinderGeometry(r1,r2,height,24),material)
+   mesh.position.y=y;g.add(mesh)
+  }
+  cylinder(silk,.05,.50,.50,.09);cylinder(silk,.46,.31,.27,.79)
+  cylinder(band,.18,.29,.29,.17);cylinder(silk,.86,.34,.34,.075)
+  const rest=jockey.rest?.Head?.q
+  if(rest)g.quaternion.copy(rest).invert()
+  g.position.set(0,.20,0).applyQuaternion(g.quaternion)
+  g.traverse(o=>o.layers.enable(1))
+  head.add(g);props.set(key,g);return g
+ }
+ return {equip(key){
+  const prop=key?(props.get(key)||build(key)):null
+  for(const g of props.values())g.visible=g===prop
+ }}
+}
+
 function makeStable(T,scene,part,asset){
  const coats=[0x914427,0x372626,0xc0733b,0xd8d6ca,0x63331e,0x292932,0xbd9261,0x785544]
  const create=(id,species)=>{
@@ -90,6 +116,7 @@ function makeStable(T,scene,part,asset){
   const back=boneByName(isCow?'DEF-spine.007':isCamel?'spine2':'Torso2'),head=boneByName(isCow?'DEF-jaw.002':isCamel?'jaw':isDonkey||isDeer||isHeavy||isCostume?'Mouth':'Head')
   if(!back||!head)throw Error('Missing runner saddle or mouth attachment')
   const saddle=new T.Group(),jockey=asset.jockey?createRiggedJockey(T,part,id,asset):createJockey(T,part,id)
+  const wardrobe=makeJockeyWardrobe(T,jockey)
   root.add(saddle);const riderRoot=new T.Group();scene.add(riderRoot);riderRoot.add(jockey.rider)
   part(saddle,0x32221d,0,.008,0,.7,.134,isCostume?.81:isHeavy?(isBuffalo?.98:.90):.628,0,true)
   const parkedTack=new T.Group();saddle.add(parkedTack);parkedTack.visible=false
@@ -206,7 +233,7 @@ function makeStable(T,scene,part,asset){
    }
    riderShadowRoot.visible=root.visible&&blend>.70;riderShadowRoot.position.set(riderRoot.position.x,0,riderRoot.position.z);riderShadow.scale.set(1,1+1.1*m.freeGround,1)
   }
-  return {root,pose,jockey,saddle,photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
+  return {root,pose,jockey,saddle,setCostume:key=>wardrobe.equip(key),photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
  }
  return names.map((_,id)=>{
   const variants={horse:create(id,'horse')}

@@ -11,20 +11,21 @@ function paradeAt(field,ms){
  const wrap=offset=>((offset+span/2)%span+span)%span-span/2
  const x=PARADE_X+travel-slot*PARADE_SPACING-next*PARADE_SPACING
  const positions=field.map(h=>({x:PARADE_X+wrap(travel-h.gate*PARADE_SPACING),z:PARADE_Z,yaw:0,speed:PARADE_SPEED,cycle:seconds*PARADE_SPEED*2*Math.PI/h.stride}))
- return {id:ordered[slot].id,slot,x,z:PARADE_Z,seconds,positions}
+ return {id:ordered[slot].id,slot,x,z:PARADE_Z,seconds,positions,tallWardrobe:field.some(h=>h.costume)}
 }
 function enclosureAt(race,field,seconds){
  if(!race?.rank?.length)return null
  const winner=race.rank[0],h=race.frames.at(-1)[winner.id],mounted=(h.riderBlend||0)<.15&&h.riderState==='Mounted'
  const age=Math.max(0,seconds),celebrate=mounted?motionEase(.35,.85,age%5.5)*(1-motionEase(2.5,3.5,age%5.5)):0
- return {id:winner.id,x:ENCLOSURE_X,z:ENCLOSURE_Z,yaw:-.13,seconds:age,mounted,celebrate}
+ return {id:winner.id,x:ENCLOSURE_X,z:ENCLOSURE_Z,yaw:-.13,seconds:age,mounted,celebrate,tallWardrobe:mounted&&!!field[winner.id].costume}
 }
 function presentationCamera(cam,scene,T,presentation){
  if(!scene.fog)scene.fog=new T.Fog(0xc1d8de,100,410)
  const parade=presentation.kind==='parade'
  const cx=parade?PARADE_X+1.5:ENCLOSURE_X+3.7,cz=parade?PARADE_Z+8.8:ENCLOSURE_Z+9.4,cy=parade?2.5:2.85
- cam.position.set(cx,cy,cz);cam.lookAt(presentation.x,parade?1.55:1.55,presentation.z)
- const distance=Math.hypot(cx-presentation.x,cz-presentation.z,cy-1.55),width=parade?7.4:8.9
+ const targetY=presentation.tallWardrobe?1.86:1.55
+ cam.position.set(cx,cy,cz);cam.lookAt(presentation.x,targetY,presentation.z)
+ const distance=Math.hypot(cx-presentation.x,cz-presentation.z,cy-targetY),width=presentation.tallWardrobe?(parade?8.8:9.5):parade?7.4:8.9
  cam.fov=clamp(2*Math.atan(width/(2*Math.max(.5,cam.aspect)*distance))*180/Math.PI,23,78);cam.updateProjectionMatrix()
 }
 // Physical infield paddock and winner's enclosure; no object enters a racing lane.

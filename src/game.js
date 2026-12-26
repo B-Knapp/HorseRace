@@ -91,7 +91,7 @@ async function openRace(){
  $('stake').disabled=true;showStandings(false);$('skipBet').hidden=true
  $('go').disabled=true;$('replay').hidden=$('incidentReplay').hidden=$('skipReplay').hidden=true;$('newGame').disabled=true
  $('card').innerHTML='';$('result').textContent='';$('go').textContent='Pricing…'
- $('heading').textContent='RACE '+num+' / BELLWEATHER PARK · 1200 M TURF'+(chaosPreview()?' · INCIDENT PREVIEW: '+chaosDefinitions[chaosPreview()].label.toUpperCase():'')
+ $('heading').textContent='RACE '+num+' / BELLWEATHER PARK · 1200 M TURF'+(chaosPreview()?' · INCIDENT PREVIEW: '+chaosDefinitions[chaosPreview()].label.toUpperCase():'')+(costumeLabel(costumePreview())?' · COSTUME PREVIEW: '+costumeLabel(costumePreview()).toUpperCase():'')
  renderPlayers();marketUI(true);await price(field)
  ready=true;pricing=false;paradeStart=performance.now();$('newGame').disabled=false
  if(activePlayer<0){$('go').textContent='New game';$('go').disabled=false;$('result').textContent='All players are out of credits. Start a new game.';return}
@@ -100,7 +100,7 @@ async function openRace(){
 function select(id){
  if(phase||!ready||activePlayer<0)return
  choice=id;marketUI(false)
- $('card').innerHTML=field.map(h=>'<button class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+' <small>G'+(h.gate+1)+' · '+h.style+'</small><em>'+h.odds[market].toFixed(2)+'</em></button>').join('')
+ $('card').innerHTML=field.map(h=>'<button class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+' <small>G'+(h.gate+1)+' · '+h.style+(h.costume?' · '+costumeLabel(h.costume):'')+'</small><em>'+h.odds[market].toFixed(2)+'</em></button>').join('')
  $('ticket').textContent=markets[market]+' · '+field[id].name+' · Return '+fmt(Math.round(+$('stake').value*field[id].odds[market]))+' cr'
 }
 $('stake').oninput=()=>select(choice)

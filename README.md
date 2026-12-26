@@ -190,3 +190,9 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 - The regular numbered saddle, jockey/reins, race incidents, parade, replay, photo finish and winner's enclosure work through the existing runner interface. The costume rotates among the normal exotic slots with the same ratings and odds calculation; buffalo remains disabled.
 - Use `?animal=costume` to guarantee a costume entrant. The two performers stay inside their costume for ordinary falls and recoveries; separation and costume-specific incidents are future possibilities.
 - `node test-costume.cjs` verifies deterministic step phases and human knee geometry; `node test-roster.cjs` also checks costume rotation and wins in mixed fields.
+
+## 0.12.3 — Costumes before the race
+- Added the fourth category, **Costumes**, alongside Global, Singular and Cosmetic. Enormous top hat is now a wardrobe item, never a timed event, mid-race camera cue or sound effect.
+- Wardrobe is assigned once before pricing and parade (20% of regular fields receive one randomly selected costumed jockey). It does not consume the field/physics random stream or change ratings, odds, race results, incident eligibility or camera decisions. The selected costume is also stored in the race recording and remains attached to the actual rider, including falls, remounts, finish replay, slit-scan photo and the mounted winner's enclosure.
+- Use `?costume=hat` for a guaranteed top hat, `?costume=none` to disable random wardrobe, or the old `?incident=hat` link (now a wardrobe preview). `?animal=costume` still selects the two-person pantomime horse. Costume previews can be combined with incident or animal previews.
+- `node test-wardrobe.cjs` checks the fourth category, assignment without RNG draws, persistent recorded selections, physical isolation, head attachment and the photo layer. The twelve timed incidents retain their existing outcomes.

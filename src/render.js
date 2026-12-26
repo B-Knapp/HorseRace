@@ -74,6 +74,7 @@ function init3(asset){
  const dust=makeHoofDust(T,s),crowd=makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s)
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
  function placeRecorded(active,h,i,time){
+  active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
   const [x,z,yaw]=track(h.x-1.85,h.y)
   const loop=loopPose(race,i,time),depth=h.sinkDepth||0
   if(depth>=4.8){active.hide();return}
@@ -127,6 +128,7 @@ function init3(asset){
   const active=variants[field[i].species]||variants.horse
   for(const variant of Object.values(variants))if(variant!==active)variant.hide()
   const {root,pose}=active
+  active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
   root.visible=preview?choice===i:presentation?.kind==='enclosure'?presentation.id===i:true
   if(!root.visible){active.hide();return}
   if(preview){
@@ -149,7 +151,8 @@ function init3(asset){
  if(preview){
   const incident=+previewSelect.value>=16
   cam.fov=incident?33:32;cam.updateProjectionMatrix()
-  cam.position.set(incident?-.1:.7,2.25,Math.max(incident?6.3:5.6,(incident?8.8:7.6)/cam.aspect));cam.lookAt(incident?-.48:0,incident?1.13:['camel','reindeer','stag'].includes(field[choice].species)?1.65:1.35,incident?.45:0)
+  const tall=!!field[choice].costume
+  cam.position.set(incident?-.1:.7,tall?2.65:2.25,Math.max(tall?7.3:incident?6.3:5.6,(tall?9.4:incident?8.8:7.6)/cam.aspect));cam.lookAt(incident?-.48:0,incident?1.13:tall?1.90:['camel','reindeer','stag'].includes(field[choice].species)?1.65:1.35,incident?.45:0)
  }
  chaosVisuals.draw((phase===1||phase===3)&&!remaining&&!preview?race:null,t,frame,horses.map((variants,i)=>variants[field[i].species]||variants.horse))
  const excitement=phase===2?.95:phase===1&&!remaining&&DISTANCE-lead<100?.88:phase===1?.32:.12

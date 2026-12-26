@@ -41,7 +41,7 @@ function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,sp
  const base={race:'RACE '+(number||1),clock:raceClock(t),clockLabel:'RACE TIME',status:'LIVE',section:'',headline:'',detail:'',rows:[],variant:'',camera:''}
  if(phase===0&&parade){
   const h=field[parade.id]
-  return {...base,status:'BETTING OPEN',clockLabel:'RUNNER',clock:String(parade.slot+1)+' / 8',section:'PARADE OF RUNNERS',headline:'#'+(h.id+1)+' '+h.name,detail:'Gate '+(h.gate+1)+' · '+h.style,rows:[{id:h.id,name:h.species==='horse'?'Horse':h.species[0].toUpperCase()+h.species.slice(1),caption:'Gate '+(h.gate+1),value:h.odds?'Win '+h.odds[0].toFixed(2):''}],variant:'intro',camera:'Parade ring'}
+  return {...base,status:'BETTING OPEN',clockLabel:'RUNNER',clock:String(parade.slot+1)+' / 8',section:'PARADE OF RUNNERS',headline:'#'+(h.id+1)+' '+h.name,detail:'Gate '+(h.gate+1)+' · '+h.style+(h.costume?' · '+costumeLabel(h.costume):''),rows:[{id:h.id,name:h.species==='horse'?'Horse':h.species[0].toUpperCase()+h.species.slice(1),caption:'Gate '+(h.gate+1),value:h.odds?'Win '+h.odds[0].toFixed(2):''}],variant:'intro',camera:'Parade ring'}
  }
  if(phase===0){return {...base,status:'PRE-RACE',clockLabel:'DISTANCE',clock:DISTANCE+' m',section:'BELLWEATHER PARK',headline:'1200 m · Turf',detail:'8 runners · Win / Place / Show',variant:'pre'} }
  if(phase===1&&remaining>0){

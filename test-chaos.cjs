@@ -1,12 +1,15 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),read=n=>fs.readFileSync('src/'+n+'.js','utf8')
 eval(['field','race','chaos','jockey','standings','camera','broadcast'].map(read).join('\n')+`
 const rng=chaosRng(333),f=createField(rng);f[7].species='cow';f[7].name='Test Cow'
-const plain=simulate(f,chaosRng(99),true,'none'),hat=simulate(f,chaosRng(99),true,'hat')
-assert.deepEqual(plain.rank,hat.rank,'Cosmetics cannot change the result')
-assert.deepEqual(plain.frames,hat.frames,'Cosmetics cannot change physics')
-assert.equal(hat.incidents.length,1)
+const plain=simulate(assignWardrobe(f,'none'),chaosRng(99),true,null),hat=simulate(assignWardrobe(f,'hat'),chaosRng(99),true,null)
+assert.deepEqual(plain.rank,hat.rank,'Costumes cannot change the result')
+assert.deepEqual(plain.frames,hat.frames,'Costumes cannot change physics')
+assert.deepEqual(plain.events,hat.events,'Costumes do not add timed events')
+assert.deepEqual(plain.incidents,hat.incidents,'Costumes cannot change incident scheduling or outcomes')
+assert.equal(hat.costumes.filter(k=>k==='hat').length,1)
+assert.equal(plain.costumes.filter(Boolean).length,0)
 const results={};let totalSinkRetirements=0,totalSinkEscapes=0
-for(const key of Object.keys(chaosDefinitions)){
+for(const key of Object.keys(chaosDefinitions).filter(isRaceIncident)){
  const outcomes=new Set(),winners=new Set();let changed=0
  for(let i=0;i<10;i++){
   const seed=13001+i*79,recorded=simulate(f,chaosRng(seed),true,key),fast=simulate(f,chaosRng(seed),false,key)
@@ -17,7 +20,7 @@ for(const key of Object.keys(chaosDefinitions)){
   if(e.outcome)outcomes.add(e.outcome);winners.add(recorded.rank[0].id)
   assert.equal(activeChaos(recorded,e.start-.01).length,0);assert.equal(activeChaos(recorded,e.start+.05).length,1)
   assert.equal(activeChaos(recorded,e.end+.01).length,0)
-  if(key!=='hat')assert.notDeepEqual(recorded.frames,simulate(f,chaosRng(seed),true,'none').frames)
+  assert.notDeepEqual(recorded.frames,simulate(f,chaosRng(seed),true,'none').frames)
   if(key==='boot'){
    assert(recorded.frames.some(frame=>frame[e.target].air>.3))
    const h=recorded.frames[Math.round(e.impact*Hz)][e.target]
@@ -67,12 +70,11 @@ for(const key of Object.keys(chaosDefinitions)){
   for(const frame of recorded.frames)for(const h of frame){assert(Number.isFinite(h.x+h.y+h.v+h.air+h.wobble));assert(h.air>=0&&h.air<=8.01);assert(h.sinkDepth>=0&&h.sinkDepth<=4.8);assert(Math.abs(h.y)<=5.86)}
  }
  if(chaosDefinitions[key].outcomes)assert(outcomes.size>=2)
- if(key==='hat')assert.equal(changed,0)
  results[key]={outcomes:[...outcomes],changedWinner:changed,winners:[...winners]}
 }
-let counts={};for(let i=0;i<10000;i++){const p=chaosSchedule(chaosRng(56011+i*10007));counts[p.tier]=(counts[p.tier]||0)+1}
+let counts={};for(let i=0;i<10000;i++){const p=chaosSchedule(chaosRng(56011+i*10007));counts[p.tier]=(counts[p.tier]||0)+1;assert(!p.items.some(e=>e.key==='hat'))}
 for(let i=0;i<1000;i++){const p=chaosSchedule(chaosRng(73021+i*19213),null,f.filter(h=>h.species!=='cow'));assert(!p.items.some(e=>e.key==='milk'))}
 assert(totalSinkRetirements>0&&totalSinkEscapes>0);console.log('Sinkhole retirements:',totalSinkRetirements,'escapes:',totalSinkEscapes)
-console.log('All thirteen forced incident previews:',results,'Race variety distribution:',counts)
-console.log('Recorded vs fast, cosmetic isolation, timing, randomized outcomes, camera anticipation, replay and bounded motion passed')
+console.log('All twelve forced incident previews:',results,'Race variety distribution:',counts)
+console.log('Recorded vs fast, costume isolation, timing, randomized outcomes, camera anticipation, replay and bounded motion passed')
 `)
