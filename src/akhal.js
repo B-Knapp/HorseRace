@@ -2,8 +2,9 @@
 // Source + processing and licensing: assets/akhal/CREDITS.md
 const AKHAL_ASSET='./assets/akhal/akhal-race.glb?v=0.15.0'
 const AKHAL_SCALE=1.10
-const AKHAL_BONES={back:'DEF-spine_02',head:'DEF-jaw',skull:'DEF-head',muzzle:'DEF-muzzle'}
-const AKHAL_SEAT=[-.18,.25,0]
+const AKHAL_BONES={back:'DEF-spine_03',head:'DEF-jaw',skull:'DEF-head',muzzle:'DEF-muzzle'}
+// Anchor immediately behind the withers rather than over the hindquarters.
+const AKHAL_SEAT=[-.06,.255,0], AKHAL_SEAT_PITCH=.24
 const AKHAL_GAIT={Chewing:'Idle',Trot:'Walk',Run_Gallop:'Gallop'}
 async function loadAkhalHorse(T,GLTFLoader){
  if(new URLSearchParams(location.search).get('horse')==='classic')return null

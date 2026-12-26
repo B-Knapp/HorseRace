@@ -206,3 +206,7 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 - Each of the eight runners receives a nine-second introduction in gate order (72 seconds per full loop). A stationary, ground-level camera tracks one runner from a forward three-quarter angle towards a side view, then cuts to the next; the lens adapts to larger species and costumes. The presentation uses separate walking strides, wider spacing and a longer infield paddock lane.
 - Compact runner-number, name, style, gate and Win/Place/Show prices remain synchronized with the camera. The first 3D parade begins at runner one even if models finish loading after odds. The parade loops during betting (including hot-seat handoff); the final bet or pass still cuts straight to the gate. No race physics, odds calculation or race camera protocol changes.
 - Akhal-Teke has no source walking clip, so its existing slowed trot is still the parade gait. Run `node test-broadcast.cjs`, `node test-wardrobe.cjs`, and `node test.cjs` for regression coverage.
+
+## 0.15.2 – Akhal-Teke racing saddle fit
+
+- Moved the mounted saddle, cloth, girth and jockey about 0.50 m forward to the anterior spine joint, immediately behind the shoulder. The saddle follows the measured slope of the back; the jockey retains the existing riding posture. Existing IK, rein/stirrup contacts and remount targets follow the updated mount, with no change to other species or race mechanics.

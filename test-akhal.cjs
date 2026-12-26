@@ -12,8 +12,9 @@ for(const [name,duration] of [['Chewing',9.4],['Run_Gallop',2],['Trot',2.9333333
  const c=g.animations.find(a=>a.name===name);assert(c&&c.channels.length>200)
  assert(Math.abs(Math.max(...c.samplers.map(s=>g.accessors[s.input].max[0]))-duration)<.001)
 }
-for(const n of ['DEF-spine_02','DEF-jaw','DEF-head','DEF-muzzle','DEF-humerus.L','DEF-radius.R'])assert(g.nodes.some(x=>x.name===n),n)
+for(const n of ['DEF-spine_03','DEF-scapula.L','DEF-jaw','DEF-head','DEF-muzzle','DEF-humerus.L','DEF-radius.R'])assert(g.nodes.some(x=>x.name===n),n)
 eval(fs.readFileSync('src/akhal.js','utf8')+'\n'+fs.readFileSync('src/runner-motion.js','utf8')+`
+assert.equal(AKHAL_BONES.back,'DEF-spine_03');assert(AKHAL_SEAT[0]>-.1&&AKHAL_SEAT[0]<.01);assert(AKHAL_SEAT_PITCH>0&&AKHAL_SEAT_PITCH<.35);
 for(const state of ['Cruising','Ready','Stumbling','Falling','Rearing','Finished']){
  const m=runnerMotion({state,speed:state==='Cruising'?16:state==='Ready'?0:6,cycle:1.5,fallPose:state==='Falling'?.7:0,rearPose:state==='Rearing'?.5:0},0,1)
  const values=[['Idle',9.4],['Walk',2.9333333],['Gallop',2]].map(([n,d])=>akhalGaitSample(n,d,m,1,0))

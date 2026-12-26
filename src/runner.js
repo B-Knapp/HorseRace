@@ -223,6 +223,8 @@ function makeStable(T,scene,part,asset){
    }
    const camelSeat=Number.isFinite(hump)?clamp(hump+(isStag||isHeavy?.018:.045),.02,.51):.13
    saddle.position.copy(local(back)).add(new T.Vector3(...(isAkhal?AKHAL_SEAT:isCostume?[0,.07,0]:isCow?[-.13,.41,0]:isCamel?[-.035,camelSeat,0]:isDonkey?[-.08,camelSeat,0]:isReindeer?[-.28,camelSeat,0]:isStag?[-.40,camelSeat,0]:isRhino?[-.10,camelSeat,0]:isBuffalo?[-.18,camelSeat,0]:[-.131,.35,0])).applyQuaternion(saddle.quaternion))
+   // The Akhal back rises toward the withers: pitch the fitted saddle along that surface.
+   if(isAkhal)saddle.rotateZ(AKHAL_SEAT_PITCH)
    const mouth=head.localToWorld(point.clone())
    leather.position.copy(root.worldToLocal(mouth.clone()))
    saddle.updateWorldMatrix(true,false)
@@ -230,7 +232,9 @@ function makeStable(T,scene,part,asset){
    const progress=clamp(h.riderAnim||0,0,1),state=h.riderState||'Mounted'
    riderRoot.visible=root.visible
    const saddlePos=saddle.getWorldPosition(new T.Vector3()),saddleQuat=saddle.getWorldQuaternion(new T.Quaternion())
-   riderRoot.position.copy(saddlePos);riderRoot.quaternion.copy(saddleQuat)
+   // Tack follows the sloping back, but the mounted rider retains the original upright body frame.
+   const riderQuat=isAkhal?saddleQuat.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-AKHAL_SEAT_PITCH)):saddleQuat
+   riderRoot.position.copy(saddlePos);riderRoot.quaternion.copy(riderQuat)
    riderRoot.position.add(new T.Vector3(-.10*hang,-.08*hang,.25*side*hang).applyQuaternion(riderRoot.quaternion))
    riderRoot.quaternion.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-.65*side*hang))
    let mount=null
@@ -242,8 +246,8 @@ function makeStable(T,scene,part,asset){
     riderRoot.quaternion.slerp(freeQuat,blend)
     if(state==='Remounting'){
      mount=jockeyMountProfile(progress,side,saddlePos.y,m.mountWidth,m.bootFit)
-     const goal=saddle.localToWorld(new T.Vector3(...mount.root))
-     const goalQuat=saddleQuat.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(mount.roll,mount.yaw,0,'YXZ')))
+     const goal=new T.Vector3(...mount.root).applyQuaternion(riderQuat).add(saddlePos)
+     const goalQuat=riderQuat.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(mount.roll,mount.yaw,0,'YXZ')))
      const contact=motionEase(0,.18,progress)
      riderRoot.position.copy(freePosition).lerp(goal,contact)
      const groundQuat=new T.Quaternion().setFromEuler(new T.Euler(0,yaw,0,'YXZ'))
@@ -255,7 +259,7 @@ function makeStable(T,scene,part,asset){
    parkedTack.visible=blend>.25||state==='Remounting'
    riderRoot.updateMatrixWorld(true)
    if(mount){
-    const localTarget=v=>riderRoot.worldToLocal(saddle.localToWorld(new T.Vector3(...v))).toArray()
+    const localTarget=v=>riderRoot.worldToLocal(new T.Vector3(...v).applyQuaternion(riderQuat).add(saddlePos)).toArray()
     m.mountPose={...mount,roll:0,hip:[0,0,0],target:s=>{const target=mount.target(s);for(const k of ['ankle','wrist','kneePole','elbowPole'])target[k]=localTarget(target[k]);return target}}
    }
    jockey.pose(m,riderRoot.worldToLocal(mouth.clone()))
