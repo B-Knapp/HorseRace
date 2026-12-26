@@ -9,9 +9,11 @@ function marketUI(locked){
  })
  $('mode').textContent=markets[market].toUpperCase()+' MARKET • DECIMAL ODDS'
 }
-let lastStatsTime=-Infinity,lastStatsPhase=-1
+let lastStatsTime=-Infinity,lastStatsPhase=-1,profileExpanded=false
 function showStandings(show){
- const profile=$('runnerProfile');if(profile)profile.hidden=true
+ profileExpanded=false
+ const profile=$('runnerProfile'),toggle=$('profileToggle');if(profile)profile.hidden=true
+ if(toggle){toggle.hidden=true;toggle.textContent='Show stats & attributes';toggle.setAttribute('aria-expanded','false')}
  $('bettypes').hidden=show;$('card').hidden=show;$('stakeLabel').hidden=show;$('standings').hidden=!show
  lastStatsTime=-Infinity;lastStatsPhase=-1
 }
@@ -102,10 +104,20 @@ function select(id){
  if(phase||!ready||activePlayer<0)return
  choice=id;marketUI(false)
  $('card').innerHTML=field.map(h=>'<button class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+' <small>G'+(h.gate+1)+' · '+h.style+(h.costume?' · '+costumeLabel(h.costume):'')+'</small><em>'+h.odds[market].toFixed(2)+'</em></button>').join('')
- const panel=$('runnerProfile'),h=field[id]
- if(panel&&h.profile){panel.hidden=false;panel.innerHTML='<strong>'+h.name+' · '+h.style+'</strong><div>'+Object.entries(profileStats).map(([key,label])=>'<span><small>'+label+'</small><b>'+h.profile[key]+'</b><i><i style="width:'+h.profile[key]+'%"></i></i></span>').join('')+'</div>'}
+ renderRunnerProfile()
  $('ticket').textContent=markets[market]+' · '+field[id].name+' · Return '+fmt(Math.round(+$('stake').value*field[id].odds[market]))+' cr'
 }
+function renderRunnerProfile(){
+ const panel=$('runnerProfile'),toggle=$('profileToggle'),h=field[choice]
+ if(!panel||!toggle)return
+ const available=phase===0&&ready&&activePlayer>=0&&!!h?.profile
+ const expanded=available&&profileExpanded
+ toggle.hidden=!available;toggle.textContent=expanded?'Hide stats & attributes':'Show stats & attributes'
+ toggle.setAttribute('aria-expanded',String(expanded));panel.hidden=!expanded
+ if(expanded)panel.innerHTML='<strong>'+h.name+' · '+h.style+'</strong><div>'+Object.entries(profileStats).map(([key,label])=>'<span><small>'+label+'</small><b>'+h.profile[key]+'</b><i><i style="width:'+h.profile[key]+'%"></i></i></span>').join('')+'</div>'
+}
+const profileToggle=$('profileToggle')
+if(profileToggle)profileToggle.onclick=()=>{if(phase===0&&ready&&activePlayer>=0){profileExpanded=!profileExpanded;renderRunnerProfile()}}
 $('stake').oninput=()=>select(choice)
 function lockBet(skip=false){
  if(phase||!ready||activePlayer<0)return

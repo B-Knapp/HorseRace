@@ -230,3 +230,7 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 - Racing tactics now use the style rather than a runner number. All eight attributes feed the existing simulation through bounded speed, launch, energy, cornering, incident risk, lateral agility, overtaking preference and race-day variation modifiers. Gate draws, form, incidents, wardrobe and odds remain race-specific. The fast pricing path and recorded playback use the same profile-driven simulation.
 - The currently selected runner's attributes are visible in betting. Existing local player saves automatically receive a set of profiles without losing player names, credits or race numbers; starting a new game rerolls them.
 - Run `node test-profiles.cjs` for persistence, migration, identity/slot invariance and pricing/playback parity checks.
+
+## 0.17.1 – Collapsible racer attributes
+
+- The betting attributes panel starts collapsed. Show/hide it with one button; selecting another entrant keeps the current visibility state. It resets closed for each new race and never replaces live race standings.
