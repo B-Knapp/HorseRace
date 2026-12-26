@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import {makeJockeyHeadwear,makeSilkTexture,makeLabTack} from './jockey-kit.js?v=0.13.1';
 
 const $=id=>document.getElementById(id);
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z), Q=()=>new T.Quaternion();
@@ -21,7 +22,8 @@ const grid=new T.GridHelper(20,40,0xabb9a8,0x8d9d8c);grid.position.y=.002;grid.m
 new ResizeObserver(()=>{const w=$('stage').clientWidth,h=$('stage').clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}).observe($('stage'));
 const actor=new T.Group();scene.add(actor);
 const loader=new GLTFLoader();
-let data,model,bones={},meshes=[],shapeGeometry=[],skeleton,helper,hat,horse,horseMixer,horseActions={},rest={},baseRot={},basePos={},mode='idle',sex='male',playing=true,time=0,ready=false,leg=1,arm=1,hip0=V(),horseBack=1.28,horseCenter=0;
+let data,kitData,model,bones={},meshes=[],shapeGeometry=[],skeleton,helper,hat,headwear,tack,horse,horseMixer,horseActions={},horseSaddleBone,horseHead,horseRestQ,horseSeat=V(0,1.28,0),bitRest=[],rest={},baseRot={},basePos={},mode='idle',sex='male',outfitType='silks',playing=true,time=0,ready=false,leg=1,arm=1,hip0=V(),horseBack=1.28,horseCenter=0,headBounds={width:.167,height:.145,depth:.194},skinBody,casualSkinIndex,jockeySkinIndex;
+const silkTexture=makeSilkTexture();
 const names=['pelvis','spine_01','spine_02','spine_03','neck_01','head',...['l','r'].flatMap(s=>['thigh_','calf_','foot_','ball_','upperarm_','lowerarm_','hand_'].map(n=>n+s))];
 function fit(view='three-quarter'){
  const mounted=['ride','fall','rise','mount','sequence'].includes(mode),target=V(0,mounted?1.22:.87,0);
@@ -33,18 +35,30 @@ function fit(view='three-quarter'){
 function labelMode(){return $('motion').selectedOptions[0].textContent.toUpperCase()}
 fit();
 async function fetchOk(url){const r=await fetch(url);if(!r.ok)throw new Error(url+' returned '+r.status);return r}
+async function loadPack(root,manifest){
+ const meta=await (await fetchOk(root+manifest)).json();
+ const chunks=await Promise.all(meta.parts.map(async p=>(await fetchOk(root+p)).arrayBuffer()));
+ const stream=new Blob(chunks).stream().pipeThrough(new DecompressionStream('gzip'));
+ const raw=await new Response(stream).arrayBuffer();if(raw.byteLength!==meta.bytes)throw Error('Incomplete wardrobe download');
+ return [meta,await loader.parseAsync(raw,'')];
+}
 async function load(){
  const root='assets/human-lab/';
- data=await (await fetchOk(root+'wardrobe.json?v=0.13.0')).json();
- const chunks=await Promise.all(data.parts.map(async p=>(await fetchOk(root+p)).arrayBuffer()));
- const stream=new Blob(chunks).stream().pipeThrough(new DecompressionStream('gzip'));
- const raw=await new Response(stream).arrayBuffer();if(raw.byteLength!==data.bytes)throw Error('Incomplete wardrobe download');
- const asset=await loader.parseAsync(raw,'');model=asset.scene;actor.add(model);model.updateWorldMatrix(true,true);
+ const [[meta,asset],[km,kit]]=await Promise.all([loadPack(root,'wardrobe.json?v=0.13.0'),loadPack(root,'jockey-kit.json?v=0.13.1')]);
+ data=meta;kitData=km;model=asset.scene;actor.add(model);model.updateWorldMatrix(true,true);
  model.traverse(o=>{
   if(o.isBone){bones[o.name]=o;baseRot[o.name]=o.quaternion.clone();basePos[o.name]=o.position.clone()}
   if(o.isSkinnedMesh){meshes.push(o);skeleton??=o.skeleton;o.frustumCulled=false;o.castShadow=true;o.receiveShadow=true;o.material=o.material.clone()}
  });
  if(Object.keys(bones).length!==53||!names.every(n=>bones[n]))throw Error('Character skeleton incomplete');
+ // The kit has precisely the same joint order and bind transforms as the base.
+ // Detach its garment meshes from the export-only armature and bind to our one live skeleton.
+ kit.scene.updateMatrixWorld(true,true);
+ const kitMeshes=[];kit.scene.traverse(o=>{if(o.isSkinnedMesh)kitMeshes.push(o)});
+ for(const o of kitMeshes){
+  if(o.skeleton.bones.length!==skeleton.bones.length||!o.skeleton.bones.every((b,i)=>b.name===skeleton.bones[i].name))throw Error('Jockey kit skeleton mismatch');
+  model.attach(o);o.userData.jockeyKit=true;o.frustumCulled=false;o.castShadow=true;o.receiveShadow=true;o.material=o.material.clone();meshes.push(o);
+ }
  // GLTFLoader creates SkinnedMesh primitives per material; use a common skeleton.
  for(const m of meshes){
    if(m.skeleton!==skeleton)m.bind(skeleton,m.bindMatrix);
@@ -56,6 +70,16 @@ async function load(){
     source[key]={base:Float32Array.from(base.array),targets:(geo.morphAttributes[key]||[]).map(a=>Float32Array.from(a.array))};
    }
    shapeGeometry.push({mesh:m,source,names:{...m.morphTargetDictionary}});
+   if(m.material.name==='Skin'){
+    skinBody=m;casualSkinIndex=geo.index;
+    const p=source.position.base,ix=geo.index.array,kept=[];
+    for(let i=0;i<ix.length;i+=3){
+     const vertices=[ix[i],ix[i+1],ix[i+2]];
+     // The fitted racing shell covers arms, hands, legs and torso; keep the exposed neck/head.
+     if(vertices.every(j=>p[j*3+1]>1.378&&Math.abs(p[j*3])<.23))kept.push(...vertices)
+    }
+    jockeySkinIndex=new T.Uint16BufferAttribute(kept,1);
+   }
    geo.morphAttributes={};m.morphTargetInfluences=undefined;m.morphTargetDictionary=undefined;
   }
  helper=new T.SkeletonHelper(model);helper.material.depthTest=false;helper.material.transparent=true;helper.renderOrder=8;helper.visible=false;scene.add(helper);
@@ -66,8 +90,8 @@ async function load(){
  function cylinder(r1,r2,h,y,mat){const m=new T.Mesh(new T.CylinderGeometry(r1,r2,h,32),mat);m.position.y=y;m.castShadow=true;hat.add(m)}
  cylinder(.113,.12,.025,0,black);cylinder(.083,.087,.14,.075,black);cylinder(.088,.088,.035,.027,band);
  scene.add(hat);hat.visible=false;
- const tri=meshes.reduce((n,o)=>n+(o.geometry.index?.count??o.geometry.attributes.position.count)/3,0);
- $('stats').textContent='53 joints · '+Math.round(tri).toLocaleString()+' triangles · '+(data.compressedBytes/1e6).toFixed(2)+' MB wardrobe download';
+ headwear=makeJockeyHeadwear();scene.add(headwear.group);headwear.group.visible=false;
+ tack=makeLabTack(scene);tack.root.visible=false;
  ready=true;applyShape();applyColors();$('loading').hidden=true;for(const id of ['seek','play','prev','next'])$(id).disabled=false;
  // Horse comes from the already-published CC0 runner asset, with no race code involved.
  try{
@@ -79,11 +103,12 @@ async function load(){
   h.scene.scale.setScalar(.48);h.scene.position.y=.039;
   horse.updateWorldMatrix(true,true);
   // The Quaternius horse faces +Z in the source; the race rotates it to +X.
-  const saddleBone=h.scene.getObjectByName('Torso2');
-  if(saddleBone){const p=saddleBone.getWorldPosition(V());horseBack=p.y+.35;horseCenter=p.z-.131}
-  else{horseBack=1.20;horseCenter=-.075}
-  // A simple saddle reference makes the seating position visible.
-  const saddle=new T.Mesh(new T.BoxGeometry(.52,.12,.63),new T.MeshStandardMaterial({color:0x41281d,roughness:.85}));saddle.position.set(0,horseBack,horseCenter);saddle.castShadow=true;horse.add(saddle);
+  horseSaddleBone=h.scene.getObjectByName('Torso2');
+  horseHead=h.scene.getObjectByName('Head');
+  if(horseSaddleBone){horseRestQ=horseSaddleBone.getWorldQuaternion(Q());horseSeat=horseSaddleBone.getWorldPosition(V()).add(V(0,.35,-.131))}
+  else horseSeat=V(0,1.20,-.075);
+  horseBack=horseSeat.y;horseCenter=horseSeat.z;
+  if(horseHead)bitRest=[-1,1].map(s=>horseHead.worldToLocal(V(s*.105,1.696,1.607)));
   horse.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
   horseMixer=new T.AnimationMixer(h.scene);for(const clip of h.animations){const name=clip.name.split('|').pop();horseActions[name]=horseMixer.clipAction(clip).play()}
   horse.visible=false;
@@ -121,6 +146,9 @@ function applyShape(){
  }
  actor.updateMatrixWorld(true);skeleton.calculateInverses();skeleton.update();
  rest={};for(const [n,b] of Object.entries(bones)){rest[n]={p:b.getWorldPosition(V()),q:b.getWorldQuaternion(Q()),local:b.position.clone(),localQ:b.quaternion.clone()}}
+ const head=rest.head.p,body=skinBody.geometry.attributes.position;let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity,maxY=-Infinity;
+ for(let i=0;i<body.count;i++){const x=body.getX(i),y=body.getY(i),z=body.getZ(i);if(y<head.y+.025)continue;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);maxY=Math.max(maxY,y)}
+ headBounds={width:clamp(maxX-minX,.135,.205),height:clamp(maxY-head.y,.12,.19),depth:clamp(maxZ-minZ,.16,.23)};
  hip0=rest.pelvis.p.clone();leg=rest.thigh_l.p.distanceTo(rest.calf_l.p)+rest.calf_l.p.distanceTo(rest.foot_l.p);arm=rest.upperarm_l.p.distanceTo(rest.lowerarm_l.p)+rest.lowerarm_l.p.distanceTo(rest.hand_l.p);
  for(const s of ['l','r'])for(const [a,b] of [['thigh_','calf_'],['calf_','foot_'],['upperarm_','lowerarm_'],['lowerarm_','hand_']]){
   const r=rest[a+s];r.dir=rest[b+s].p.clone().sub(r.p);r.len=r.dir.length();r.dir.normalize();
@@ -129,14 +157,26 @@ function applyShape(){
 function colorFor(m,value,gain=1){m.color.set(value).multiplyScalar(gain);}
 function applyColors(){
  if(!ready)return;
+ const racing=outfitType==='silks',primary=$('shirt').value,accent=$('accent').value,pants=$('pants').value,boots=$('boots').value;
+ silkTexture.paint(primary,accent,$('pattern').value);
+ headwear.updateColors(primary,accent);
  for(const m of meshes){
-  const mat=m.material;
-  if(mat.name==='Skin')colorFor(mat,$('skin').value,1.61);
-  if(mat.name==='Cloth_shirt')colorFor(mat,$('shirt').value,2);
-  if(mat.name==='Cloth_jeans')colorFor(mat,$('pants').value,2);
-  if(mat.name==='Cloth_boots')colorFor(mat,$('boots').value,2);
+  const mat=m.material,n=mat.name;
+  if(n==='Skin'){colorFor(mat,$('skin').value,1.61);const index=racing?jockeySkinIndex:casualSkinIndex;if(m.geometry.index!==index)m.geometry.setIndex(index)}
+  if(n==='Cloth_shirt'){m.visible=!racing;colorFor(mat,primary,2)}
+  if(n==='Cloth_jeans'){m.visible=!racing;colorFor(mat,pants,2)}
+  if(n==='Cloth_boots')colorFor(mat,boots,2);
+  if(m.userData.jockeyKit){
+   m.visible=racing;
+   if(n==='JockeySilk'){mat.color.set(0xffffff);if(mat.map!==silkTexture.texture){mat.map=silkTexture.texture;mat.needsUpdate=true}}
+   if(n==='JockeyTrim')mat.color.set(accent);
+   if(n==='JockeyBreeches')mat.color.set(pants);
+   if(n==='JockeyLeather'||n==='JockeyBootRim'||n==='JockeyGloves')mat.color.set(boots);
+  }
   mat.wireframe=$('wire').checked;
  }
+ const tri=meshes.filter(o=>o.visible).reduce((n,o)=>n+(o.geometry.index?.count??o.geometry.attributes.position.count)/3,0);
+ $('stats').textContent='53 joints · '+Math.round(tri).toLocaleString()+' visible triangles · '+((data.compressedBytes+kitData.compressedBytes)/1e6).toFixed(2)+' MB wardrobe download';
 }
 function world(name){return bones[name].getWorldPosition(V())}
 function rotate(name,delta){const b=bones[name];b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(delta).multiply(rest[name].q));b.updateWorldMatrix(false,true)}
@@ -214,7 +254,19 @@ function current(){
 }
 function draw(){
  if(!ready)return;
- const [kind,p]=current();const m=frame(kind,p);
+ const [kind,p]=current();
+ if(horse){
+  horse.visible=['ride','fall','rise','mount'].includes(kind);
+  const moving=kind==='ride';
+  for(const [n,a] of Object.entries(horseActions))a.setEffectiveWeight(n===(moving?'Gallop':'Idle')?1:0);
+  horseMixer.setTime(moving?p*.76:0);horse.updateMatrixWorld(true);
+  if(horseSaddleBone){
+   const q=horseSaddleBone.getWorldQuaternion(Q()).multiply(horseRestQ.clone().invert());
+   horseSeat=horseSaddleBone.getWorldPosition(V()).add(V(0,.35,-.131).applyQuaternion(q));tack.place(horseSeat,q);
+  }else tack.place(horseSeat,Q());
+  horseBack=horseSeat.y;horseCenter=horseSeat.z;
+ }
+ const m=frame(kind,p);
  actor.position.set(0,0,0);actor.quaternion.identity();
  for(const [n,b] of Object.entries(bones)){b.position.copy(rest[n].local);b.quaternion.copy(rest[n].localQ)}
  actor.updateMatrixWorld(true);
@@ -233,40 +285,62 @@ function draw(){
   const fore=world('hand_'+s).sub(world('lowerarm_'+s)).normalize();
   const handRef=rest['hand_'+s].p.clone().sub(rest['lowerarm_'+s].p).normalize();
   rotate('hand_'+s,Q().setFromUnitVectors(handRef,fore));
-  // Curl the fingers in the mounted and running poses (using local bone axes).
-  if(['ride','run','mount'].includes(kind))for(const digit of ['index','middle','ring','pinky'])for(const j of ['01','02','03']){
-    const b=bones[digit+'_'+j+'_'+s];if(b)b.quaternion.multiply(Q().setFromAxisAngle(Z,s==='l'?-.32:.32));
+  // Curl each finger about a palm-relative bend axis, not arbitrary world Z.
+  if(['ride','run','mount'].includes(kind)){
+   const direction=rest['middle_01_'+s].p.clone().sub(rest['hand_'+s].p);
+   const across=rest['index_01_'+s].p.clone().sub(rest['pinky_01_'+s].p);
+   const palm=direction.clone().cross(across).normalize().multiplyScalar(s==='l'?1:-1);
+   for(const digit of ['index','middle','ring','pinky'])for(let j=1;j<=3;j++){
+    const key=digit+'_0'+j+'_'+s,b=bones[key];
+    const prev=rest[digit+'_0'+Math.max(1,j-1)+'_'+s],next=rest[digit+'_0'+Math.min(3,j+1)+'_'+s];
+    if(!b||!prev||!next)continue;
+    const segment=next.p.clone().sub(prev.p).normalize();
+    const axis=segment.cross(palm).normalize().applyQuaternion(rest[key].q.clone().invert());
+    b.quaternion.multiply(Q().setFromAxisAngle(axis,[.75,1.0,.48][j-1]));
+   }
   }
  }
  actor.quaternion.copy(euler(m.rootPitch,m.yaw,m.rootRoll));actor.position.copy(V(...m.hip).sub(hip.clone().applyQuaternion(actor.quaternion)));actor.updateMatrixWorld(true);skeleton.update();
  // Use the feet for walking contact, while fall/rise use sampled skin vertices to stay above the floor.
  if(['idle','walk','run','rise'].includes(kind)||(kind==='fall'&&p>.62)){
-  let min=Infinity;const v=V();for(const mesh of meshes){const n=mesh.geometry.attributes.position.count;const step=kind==='rise'||kind==='fall'?17:29;for(let i=0;i<n;i+=step){mesh.getVertexPosition(i,v);v.applyMatrix4(mesh.matrixWorld);min=Math.min(min,v.y)}}
+  let min=Infinity;const v=V();for(const mesh of meshes){if(!mesh.visible)continue;const n=mesh.geometry.attributes.position.count;const step=kind==='rise'||kind==='fall'?17:29;for(let i=0;i<n;i+=step){mesh.getVertexPosition(i,v);v.applyMatrix4(mesh.matrixWorld);min=Math.min(min,v.y)}}
   if(min<.012||kind==='idle'||kind==='walk'||kind==='run')actor.position.y+=.012-min;
   actor.updateMatrixWorld(true);
  }
- if(hat){hat.visible=$('hat').checked;const head=bones.head;hat.quaternion.copy(head.getWorldQuaternion(Q()).multiply(rest.head.q.clone().invert()));hat.position.copy(head.getWorldPosition(V()).add(V(0,.155,0).applyQuaternion(hat.quaternion)))}
- helper.visible=$('bones').checked;
- if(horse){
-  horse.visible=['ride','fall','rise','mount'].includes(kind);
-  const moving=kind==='ride';
-  for(const [n,a] of Object.entries(horseActions)){a.setEffectiveWeight(n===(moving?'Gallop':'Idle')?1:0)}
-  horseMixer.setTime(moving?p*.76:0);
+ const head=bones.head,headRotation=head.getWorldQuaternion(Q()).multiply(rest.head.q.clone().invert());
+ if(hat){hat.visible=$('hat').checked;hat.quaternion.copy(headRotation);hat.position.copy(head.getWorldPosition(V()).add(V(0,headBounds.height+.005,0).applyQuaternion(hat.quaternion)))}
+ if(headwear){
+  headwear.group.visible=outfitType==='silks';
+  headwear.helmet.visible=$('helmet').checked&&!$('hat').checked;
+  headwear.goggles.visible=$('goggles').checked;
+  headwear.fit(head.getWorldPosition(V()),headRotation,headBounds);
  }
+ helper.visible=$('bones').checked;
+ if(tack){
+  const sideName=s=>s>0?'l':'r';
+  const foot=s=>world('foot_'+sideName(s));
+  const hand=s=>world('hand_'+sideName(s));
+  const footRotation=s=>bones['foot_'+sideName(s)].getWorldQuaternion(Q()).multiply(rest['foot_'+sideName(s)].q.clone().invert());
+  const grip=s=>{const n=sideName(s),h=hand(s);return h.addScaledVector(h.clone().sub(world('lowerarm_'+n)).normalize(),.058)};
+  const bit=s=>horseHead&&bitRest.length?horseHead.localToWorld(bitRest[s>0?1:0].clone()):V(s*.105,1.696,1.607);
+  tack.update({visible:Boolean(horse?.visible),mounted:kind==='ride'||(kind==='fall'&&p<.12)||(kind==='mount'&&p>.91),hand,foot,footRotation,bit,grip});
+ }
+
  $('seek').value=Math.round(time/duration[mode]*1000);$('clock').textContent=time.toFixed(2)+' / '+duration[mode].toFixed(2)+' s';
 }
 function setSex(value){sex=value;for(const k of ['male','female'])$(k).setAttribute('aria-pressed',String(k===value));applyShape()}
 function outfit(value){
+ outfitType=value;$('silkControls').hidden=value!=='silks';
  for(const k of ['casual','silks'])$(k).setAttribute('aria-pressed',String(k===value));
  const colors=value==='silks'?['#ac253c','#f1eee5','#22252b']:['#9fb7d4','#3d5f8c','#3b2a1e'];
  ['shirt','pants','boots'].forEach((k,i)=>$(k).value=colors[i]);applyColors();
 }
 for(const k of ['male','female'])$(k).onclick=()=>setSex(k);
 for(const k of ['height','weight','muscle'])$(k).oninput=applyShape;
-for(const k of ['skin','shirt','pants','boots','wire'])$(k).oninput=applyColors;
+for(const k of ['skin','shirt','pants','boots','accent','wire','pattern'])$(k).oninput=applyColors;
 for(const k of ['casual','silks'])$(k).onclick=()=>outfit(k);
 $('random').onclick=()=>{setSex(Math.random()<.5?'male':'female');for(const k of ['height','weight','muscle'])$(k).value=Math.round(Math.random()*110-55);$('skin').value=['#d1a789','#946347','#e6bca0','#85543b','#ba846b'][Math.floor(Math.random()*5)];applyShape();applyColors()};
-$('reset').onclick=()=>{for(const k of ['height','weight','muscle'])$(k).value=0;$('skin').value='#c99a80';$('hat').checked=false;$('wire').checked=false;$('bones').checked=false;setSex('male');outfit('casual');mode='idle';$('motion').value=mode;time=0;fit()};
+$('reset').onclick=()=>{for(const k of ['height','weight','muscle'])$(k).value=0;$('skin').value='#c99a80';$('hat').checked=false;$('wire').checked=false;$('bones').checked=false;setSex('male');outfit('silks');$('accent').value='#f8eaca';$('pattern').value='sash';$('helmet').checked=true;$('goggles').checked=true;applyColors();mode='idle';$('motion').value=mode;time=0;fit()};
 $('motion').onchange=()=>{mode=$('motion').value;time=0;fit()};
 $('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'❚❚':'▶';$('play').setAttribute('aria-label',playing?'Pause':'Play')};
 function pause(){if(playing)$('play').click()}
