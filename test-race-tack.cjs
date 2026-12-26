@@ -22,3 +22,32 @@ assert(s.indexOf('racingTack.update(')>s.indexOf('jockey.lowestPoint()'))
 assert(s.includes('classicSaddle.visible=false;leather.visible=false;jockey.setExternalTack(true)'))
 assert(j.includes('contacts.push({side,grip,foot:stirrup,footDelta,rein:target.rein,stirrup:target.stirrup})'))
 console.log('Race tack: '+triangles+' triangles, '+z.length+' gzipped bytes, valid indices, textures, attachment and fallback contract.')
+// Baked Akhal clearance field must match the exact donor's vertex layout.
+const vm=require('node:vm'),tackSource=fs.readFileSync(__dirname+'/src/racing-tack.js','utf8')
+const cloth=g.meshes[g.nodes.find(n=>n.name==='RaceCloth').mesh].primitives[0]
+const coord=g.accessors[cloth.attributes.POSITION],view=g.bufferViews[coord.bufferView]
+const original=Float32Array.from({length:coord.count*3},(_,i)=>bin.readFloatLE(view.byteOffset+i*4))
+const geometry=arr=>({
+ attributes:{position:{count:arr.length/3,getX:i=>arr[i*3],getY:i=>arr[i*3+1],getZ:i=>arr[i*3+2],setY:(i,v)=>arr[i*3+1]=v,setZ:(i,v)=>arr[i*3+2]=v}},
+ clone:()=>geometry(arr.slice()),computeVertexNormals(){},computeBoundingBox(){},computeBoundingSphere(){}
+})
+const supplied=geometry(original),copy=original.slice(),cache={}
+const context=vm.createContext({atob,assert,supplied,cache})
+vm.runInContext(tackSource+`
+ const bytes=atob(AKHAL_CLOTH_CLEARANCE)
+ assert.equal(bytes.length,supplied.attributes.position.count*2)
+ const fit=fitAkhalRaceCloth(cache,supplied,raceTackFits.akhal.s)
+ assert.notEqual(fit,supplied)
+ assert.equal(fitAkhalRaceCloth(cache,supplied,raceTackFits.akhal.s),fit)
+ let changed=0
+ for(let i=0;i<fit.attributes.position.count;i++){
+  const a=supplied.attributes.position,b=fit.attributes.position
+  assert.equal(a.getX(i),b.getX(i));assert(Number.isFinite(b.getY(i))&&Number.isFinite(b.getZ(i)))
+  if(a.getY(i)!==b.getY(i)||a.getZ(i)!==b.getZ(i))changed++
+ }
+ assert(changed===supplied.attributes.position.count)
+`,context)
+assert.deepEqual(original,copy)
+assert(tackSource.includes("if(species==='akhal')o.geometry=fitAkhalRaceCloth"))
+assert(tackSource.includes('uv.push(.5+side*(original.getX(j)'))
+console.log('Akhal saddlecloth: matching donor topology, cached independent clearance geometry and preserved number UVs.')

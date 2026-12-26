@@ -210,3 +210,7 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 ## 0.15.2 – Akhal-Teke racing saddle fit
 
 - Moved the mounted saddle, cloth, girth and jockey about 0.50 m forward to the anterior spine joint, immediately behind the shoulder. The saddle follows the measured slope of the back; the jockey retains the existing riding posture. Existing IK, rein/stirrup contacts and remount targets follow the updated mount, with no change to other species or race mechanics.
+
+## 0.15.3 – Akhal-Teke saddlecloth fit
+
+- Refit the numbered cloth to the animated horse using a measured radial body envelope across 60 mounted poses, with a small clearance margin. The numbered overlay follows the fitted geometry and retains its original UVs. The saddle, rider and other species remain unchanged.
