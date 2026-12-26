@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Human Lab · HorseRace</title>
+<link rel="stylesheet" href="src/human-lab.css?v=0.13.0">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<header><div><a href="./" class="brand">ITRF ///</a><span class="subtitle">DEVELOPMENT TOOLS</span></div><a class="back" href="./">Back to HorseRace ↗</a></header>
+<div class="page-heading"><div><h1>Human Lab</h1><p>Character fitting &amp; motion preview</p></div><span class="build">0.13.0 · LAB</span></div>
+<main>
+<section class="preview"><div id="stage" aria-label="Interactive 3D character preview">
+<div class="view-tag"><span class="live-dot"></span><span id="viewTag">STANDING · FRONT THREE-QUARTER</span></div>
+<div id="loading" role="status">Loading character and wardrobe…</div>
+<div id="viewTools"><button id="front">Front</button><button id="side">Side</button><button id="fit">Fit</button></div></div>
+<div class="timeline"><div class="transport"><button id="play" disabled aria-label="Pause">❚❚</button><button id="prev" disabled aria-label="Previous frame">−1</button><button id="next" disabled aria-label="Next frame">+1</button><span id="clock">0.00 / 0.00 s</span><select id="speed" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select></div><input id="seek" type="range" min="0" max="1000" value="0" disabled aria-label="Frame timeline"><div class="timeline-foot"><span>Drag to orbit · Scroll to zoom</span><span id="fps"></span></div></div>
+</section>
+<aside>
+<section><h2>Character</h2><div class="switch" role="group" aria-label="Body shape"><button id="female" aria-pressed="false">Female</button><button id="male" aria-pressed="true">Male</button></div>
+<label>Height <output id="heightValue">Default</output><input id="height" type="range" min="-100" max="100" value="0"></label>
+<label>Build <output id="weightValue">Default</output><input id="weight" type="range" min="-100" max="100" value="0"></label>
+<label>Muscle <output id="muscleValue">Default</output><input id="muscle" type="range" min="-100" max="100" value="0"></label>
+<label class="color-label">Skin tone <input type="color" id="skin" value="#c99a80"></label>
+<button id="random">Randomize character</button></section>
+<section><h2>Wardrobe</h2><div class="switch" role="group" aria-label="Outfit"><button id="casual" aria-pressed="true">Casual</button><button id="silks" aria-pressed="false">Silks test</button></div>
+<label class="color-label">Shirt <input type="color" id="shirt" value="#9fb7d4"></label><label class="color-label">Trousers <input type="color" id="pants" value="#3d5f8c"></label><label class="color-label">Boots <input type="color" id="boots" value="#3b2a1e"></label>
+<label class="check"><input type="checkbox" id="hat"> Top hat</label><p class="hint">Test garments only; fitted jockey silks and helmet are the next milestone.</p></section>
+<section><h2>Motion</h2><label class="screen-reader" for="motion">Animation</label><select id="motion"><option value="idle">Standing</option><option value="walk">Walk</option><option value="run">Run</option><option value="ride">Riding</option><option value="fall">Fall from horse</option><option value="rise">Get up</option><option value="mount">Remount</option><option value="sequence">Fall → get up → remount</option></select>
+<div class="checks"><label class="check"><input type="checkbox" id="bones"> Skeleton</label><label class="check"><input type="checkbox" id="wire"> Wireframe</label></div><button id="reset">Reset character</button><p class="hint" id="motionNote">Procedural motion tests, not final animations.</p></section>
+</aside></main>
+<footer><span id="stats">Loading model…</span><a href="assets/human-lab/charactercreator-LICENSE-NOTES.md">Asset credits &amp; license</a></footer>
+<script src="src/runner-data.js"></script><script type="module" src="src/human-lab.js?v=0.13.0"></script>
+<script>setTimeout(()=>{if(document.getElementById('loading').textContent==='Loading character and wardrobe…')document.getElementById('loading').textContent='The 3D engine is taking a while to load. Refresh if this persists.'},18000)</script>
+</body></html>
