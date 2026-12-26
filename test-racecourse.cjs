@@ -1,0 +1,34 @@
+const fs=require('node:fs'),assert=require('node:assert/strict')
+const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
+for(const n of ['racecourse','render','scenery'])new Function(read(n))
+eval(['field','race','venue','scenery','racecourse'].map(read).join('\n')+`
+assert(courseModern('?v=0.14.0'));assert(!courseModern('?venue=classic'))
+const turf=courseStripData(-8,8,.012),gravel=courseStripData(13.9,16.4,.022)
+const lane=(x,z)=>Math.hypot(Math.max(0,Math.abs(x)-75),z)-R
+for(const [mesh,min,max] of [[turf,-8,8],[gravel,13.9,16.4], [courseStripData(-11.8,-9.8,.022),-11.8,-9.8]]){
+ assert.equal(mesh.positions.length/3,mesh.uv.length/2)
+ assert.equal(mesh.positions.length,mesh.colors.length)
+ assert(mesh.positions.every(Number.isFinite))
+ for(let i=0;i<mesh.positions.length;i+=3){
+  const l=lane(mesh.positions[i],mesh.positions[i+2])
+  assert(l>=min-1e-7&&l<=max+1e-7)
+ }
+}
+const seats=courseSeatLayout();assert.equal(seats.length,6*9*24)
+assert.deepEqual(seats,courseSeatLayout())
+assert(seats.every(s=>s.z>R+34&&lane(s.x,s.z)>34))
+assert(seats.filter(s=>s.occupied).length>800)
+const trees=woodlandLayout(true)
+assert(trees.length>150)
+assert(trees.every(t=>!(t.z>R+30&&t.z<R+64&&Math.abs(t.x)<111)))
+for(const path of Object.values(courseTextureFiles)){
+ const b=fs.readFileSync('assets/racecourse/'+path)
+ assert(b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP')
+ assert(b.length<128*1024)
+}
+const index=fs.readFileSync('index.html','utf8')
+assert(index.includes('src/racecourse.js?v=0.14.0'))
+assert(index.includes('ITRF 0.14.0-dev'))
+assert(index.includes('assets/racecourse/credits.html'))
+console.log('Racecourse: deterministic seating, track boundaries, tree clearance, texture budgets, cache version OK')
+`)

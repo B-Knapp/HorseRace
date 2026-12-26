@@ -22,22 +22,23 @@ function makeSky(T){
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace
  tex.mapping=T.EquirectangularReflectionMapping;return tex
 }
-function makeFoliageTexture(T){
- const n=384,canvas=document.createElement('canvas');canvas.width=canvas.height=n
+function makeFoliageTexture(T,detailed=false){
+ const n=detailed?512:384,canvas=document.createElement('canvas');canvas.width=canvas.height=n
  const c=canvas.getContext('2d'),rand=sceneryRandom(63319)
  // Many irregular leafy twigs over transparent space. Each leaf has a
  // shaded underside and brighter tip. Small gaps break up the silhouettes.
- for(let j=0;j<34;j++){
+ for(let j=0;j<(detailed?67:34);j++){
   const angle=rand()*Math.PI*2,rad=Math.sqrt(rand())*.77
   const cx=n*(.5+Math.cos(angle)*rad*.46),cy=n*(.5+Math.sin(angle)*rad*.43)
-  for(let i=0;i<31;i++){
-   const r=Math.sqrt(rand())*(16+rand()*34),a=rand()*Math.PI*2
+  for(let i=0;i<(detailed?48:31);i++){
+   const r=Math.sqrt(rand())*(detailed?14+rand()*43:16+rand()*34),a=rand()*Math.PI*2
    const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r
    if(Math.hypot((x-n/2)/(n*.49),(y-n/2)/(n*.48))>.98)continue
-   const rot=rand()*Math.PI*2,sz=4+rand()*8,w=sz*(.45+rand()*.26)
-   const q=rand(),g=76+q*72,red=38+q*43,blue=29+q*33
+   const rot=rand()*Math.PI*2,sz=(detailed?2.8:4)+rand()*(detailed?6.5:8),w=sz*(.40+rand()*.31)
+   const q=rand(),light=detailed?(1-((y/n)-.5)*.28):1,g=(65+q*84)*light,red=(32+q*53)*light,blue=(24+q*31)*light
    c.save();c.translate(x,y);c.rotate(rot)
    c.fillStyle='rgb('+red.toFixed(0)+','+g.toFixed(0)+','+blue.toFixed(0)+')'
+   if(detailed){const grad=c.createLinearGradient(-sz,-w,sz,w);grad.addColorStop(0,'rgb('+Math.round(red*.72)+','+Math.round(g*.76)+','+Math.round(blue*.8)+')');grad.addColorStop(.65,c.fillStyle);grad.addColorStop(1,'rgb('+Math.round(red*1.18)+','+Math.round(g*1.16)+','+Math.round(blue*1.05)+')');c.fillStyle=grad}
    c.beginPath();c.moveTo(-sz,0);c.quadraticCurveTo(-sz*.22,-w,sz,0);c.quadraticCurveTo(sz*.1,w,-sz,0);c.fill()
    c.lineWidth=.62;c.strokeStyle='rgba(193,207,141,.30)';c.beginPath();c.moveTo(-sz*.8,0);c.lineTo(sz*.8,0);c.stroke()
    c.restore()
@@ -46,7 +47,7 @@ function makeFoliageTexture(T){
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
  return tex
 }
-function woodlandLayout(){
+function woodlandLayout(modern=false){
  const rand=sceneryRandom(41917),trees=[]
  // Nearer trees are irregular copses, not a uniform ring. Keep all
  // scenery beyond the camera mounts, race rails and grandstand.
@@ -54,6 +55,7 @@ function woodlandLayout(){
   const m=(i*LAP/134+(rand()-.5)*8+LAP)%LAP,lane=46+rand()*25
   const [x,z]=track(m,lane)
   if(z>R+26&&Math.abs(x)<85&&z<R+53)continue
+  if(modern&&((z>R+30&&z<R+64&&Math.abs(x)<111)||(z<-R-35&&z>-R-62&&(Math.abs(x+52)<25||Math.abs(x-38)<22))))continue
   const scale=.68+rand()*.7
   trees.push({x,z,scale,kind:rand()>.64?'tall':'broad',seed:Math.floor(rand()*1e9),far:false})
  }
@@ -63,10 +65,10 @@ function woodlandLayout(){
  }
  return trees
 }
-function addWoodland(T,scene){
- const trees=woodlandLayout(),leaves=[],branches=[],shadows=[]
- const stem=new T.CylinderGeometry(.32,.5,1,8),leaf=new T.PlaneGeometry(1,1)
- const leafTex=makeFoliageTexture(T)
+function addWoodland(T,scene,modern=false){
+ const trees=woodlandLayout(modern),leaves=[],branches=[],shadows=[]
+ const stem=new T.CylinderGeometry(.32,.5,1,modern?11:8),leaf=new T.PlaneGeometry(1,1)
+ const leafTex=makeFoliageTexture(T,modern)
  const branchMat=new T.MeshStandardMaterial({color:0x76634b,roughness:1})
  const leafMat=new T.MeshLambertMaterial({map:leafTex,side:T.DoubleSide,alphaTest:.42,color:0xffffff})
  const v=new T.Vector3(),up=new T.Vector3(0,1,0),dummy=new T.Object3D(),color=new T.Color()
@@ -82,7 +84,7 @@ function addWoodland(T,scene){
   branch(x,0,z,x+dx,h*.57,z+dz,.33*scale)
   branch(x+dx,h*.57,z+dz,x+dx*1.4,h*.85,z+dz*1.4,.18*scale)
   // Branches grow into distinct foliage masses with varied height & width.
-  const clusters=far?6:10
+  const clusters=far?6:modern?13:10
   for(let j=0;j<clusters;j++){
    const a=j*2.399963+rand()*.75,level=j/(clusters-1)
    const radius=r*(.25+.65*Math.sin(level*Math.PI))*(.65+rand()*.45)
@@ -91,7 +93,7 @@ function addWoodland(T,scene){
    branch(x+dx,h*(.30+.29*level),z+dz,cx,cy,cz,.075*scale*(1-level*.3))
    const size=scale*(tall?4.05:4.95)*(1-level*.3)*(0.8+rand()*.4)
    // Crossed cards point in multiple directions, including overhead.
-   const cards=far?3:5,spin=rand()*Math.PI
+   const cards=far?3:modern?6:5,spin=rand()*Math.PI
    for(let k=0;k<cards;k++){
     const angle=spin+k*Math.PI/cards
     dummy.position.set(cx+(rand()-.5)*size*.31,cy+(rand()-.5)*size*.25,cz+(rand()-.5)*size*.31)
@@ -138,6 +140,6 @@ function addDistantHills(T,scene){
   scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})))
  }
 }
-function addScenery(T,scene){
- scene.background=makeSky(T);addDistantHills(T,scene);addWoodland(T,scene)
+function addScenery(T,scene,modern=false){
+ scene.background=makeSky(T);addDistantHills(T,scene);addWoodland(T,scene,modern)
 }

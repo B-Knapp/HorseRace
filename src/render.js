@@ -27,7 +27,7 @@ function flat(xs,lead,t,frame){
  if(frame[i].riderBlend>.5){const [rx,rz]=track(frame[i].riderX,frame[i].riderY*1.8);c.beginPath();c.arc(rx,rz,.78,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle=colors[i];c.lineWidth=.38;c.stroke()}
  })
 }
-function init3(asset){
+async function init3(asset){
  const T=asset.T,s=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,650),r=new T.WebGLRenderer({antialias:true})
  r.setPixelRatio(Math.min(devicePixelRatio,asset.fittedJockeys?1.5:2));s.background=new T.Color(0xb6d6e6);s.fog=new T.Fog(0xc1d8de,100,410)
  const hemi=new T.HemisphereLight(0xe6f1ff,0x85966e,1.45);hemi.layers.enable(1);s.add(hemi)
@@ -38,12 +38,14 @@ function init3(asset){
  o.position.set(x,y,z);o.scale.set(a,b,d);o.rotation.z=rot;g.add(o);return o
  }
 
- const groundStart=s.children.length,grass=addVenueGround(T,s,r)
+ const modern=courseModern(),courseAssets=modern?await loadCourseTextures(T,r):{}
+ const groundStart=s.children.length,grass=modern?addScannedCourseGround(T,s,r,courseAssets):addVenueGround(T,s,r)
  // The slit camera sees actual turf, lights and animated racers, not obstructing rails.
  const photoScene=new T.Scene();photoScene.background=s.background.clone()
  for(const obj of [hemi,sun,...s.children.slice(groundStart)]){obj.layers.enable(1);photoScene.add(obj.clone())}
- addScenery(T,s)
- for(let side of [-7,7]){
+ addScenery(T,s,modern)
+ if(modern)addRacecourseRails(T,s,part)
+ else for(let side of [-7,7]){
  for(let m=0;m<600;m+=4){
  // Leave a service opening on the inside rail so the towable gate can clear the oval.
  if(side===-7&&(m<8||m>=592))continue
@@ -59,8 +61,10 @@ function init3(asset){
  part(s,0xfffdf2,55,2,z,.24,4,.24)
  for(let y of [1.6,2.4,3.2,4])part(s,0xd02d36,55,y,z,.27,.4,.27)
  }
- addVenueDetails(T,s,part)
+ if(modern)addRacecourseStructures(T,s,part,courseAssets)
+ else addVenueDetails(T,s,part)
  addCourseLandscaping(T,s,part,grass)
+ if(modern)addCoursePaths(T,s,courseAssets)
  addPresentationVenue(T,s,part)
  for(let shape of [cube,oval])for(let mat of Object.values(mats)){
  let batch=s.children.filter(o=>o.geometry===shape&&o.material===mat)
