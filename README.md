@@ -18,7 +18,7 @@ The eight stalls match the gate draw, with opening front doors, an inside rail s
 
 ### Animation lab
 
-Open lab.html with internet access and WebGL, then select the ITRF-001 evaluation ZIP or one or more self-contained GLBs. Assets stay local. Compare mode matches cycle phase across clips. Eight runners measures rendering performance on your machine. The Mint jockey is static and has no riding animation. The separate downloadable lab includes the evaluation archive. The game uses the Quaternius horse.
+Open [Horse Lab](https://b-knapp.github.io/HorseRace/lab.html) with internet access and WebGL. The current Quaternius horse and the Jurczyk / Santesteban model load side by side by default, with original walking clips, normalized display height, optional synchronized stride phase, selectable animations, slow motion, stepping, skeleton and wireframe views, and single / eight-runner modes. The game jockey can be previewed against adjustable provisional saddle positions. Import self-contained GLBs (up to 150 MB) or ZIPs containing GLBs for local comparison; imported assets are not uploaded. The Santesteban evaluation model is licensed CC BY 4.0; see [asset credits](assets/horse-lab/CREDITS.md). It has no gallop clip yet. Horse Lab does not change the actual race roster or simulation.
 
 ## Horse models and motion
 
