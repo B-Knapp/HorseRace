@@ -100,6 +100,7 @@ function createRiggedJockey(T,part,id,asset){
   const mesh=part(rider,color,0,0,0,r,1,r,0,true)
   return {draw(a,b,visible){mesh.visible=visible;if(!visible)return;const d=b.clone().sub(a);mesh.position.lerpVectors(a,b,.5);mesh.scale.y=Math.max(.001,d.length());mesh.quaternion.setFromUnitVectors(up,d.normalize())}}
  }
+ const contacts=[];let externalTack=false
  const accessories=['L','R'].map(()=>({rein:link(0x4a3024,.019),reinEnd:link(0x4a3024,.019),stirrup:link(0xb4a28c,.028),strap:link(0x4f382c,.035)}))
  function pose(m,mouth){
   const f=clamp(m.free||0,0,1),run=m.freeRun||0,ground=m.freeGround||0
@@ -116,6 +117,7 @@ function createRiggedJockey(T,part,id,asset){
   rotate('Spine',rad(roll,0,-lean))
   rotate('Neck',rad(roll*.35,0,-lean*(fitted?.64:.44)))
   rotate('Head',rad(-roll*.5,headYaw,-(fitted?.32:.16)*lean+headPitch))
+  contacts.length=0
   for(const [i,s] of ['L','R'].entries()){
    const side=i===0?1:-1,target=jockeyTargets(m,side,mouth)
    if(authored){const key=authored.target(side),w=authored.weight;for(const k of ['ankle','wrist','kneePole','elbowPole'])target[k]=target[k].map((v,i)=>motionMix(v,key[k][i],w));target.roll=motionMix(target.roll,key.roll,w);if(w>.35){target.rein=key.rein;target.stirrup=key.stirrup}}
@@ -136,11 +138,13 @@ function createRiggedJockey(T,part,id,asset){
    const guide=grip.clone().lerp(bit,.48)
    // Route rhino reins along the outside of the high shoulder instead of straight through it.
    if(wide){guide.z=side*(m.mountWidth+.035);guide.y=Math.max(guide.y,-.06)}
-   accessories[i].rein.draw(grip,wide?guide:bit,target.rein)
-   accessories[i].reinEnd.draw(guide,bit,target.rein&&wide)
-   const stirrup=ankle.clone().add(V(.075,-.055,0))
-   accessories[i].stirrup.draw(stirrup.clone().add(V(0,0,-.057)),stirrup.clone().add(V(0,0,.057)),target.stirrup)
-   accessories[i].strap.draw(V(.025,-.015,(.35+((m.mountWidth||.365)-.365)*.8)*side),stirrup,target.stirrup)
+   accessories[i].rein.draw(grip,wide?guide:bit,target.rein&&!externalTack)
+   accessories[i].reinEnd.draw(guide,bit,target.rein&&wide&&!externalTack)
+   const footDelta=rad(0,side*.06,target.roll)
+   const stirrup=ankle.clone().add(V(.075,-.055,0).applyQuaternion(footDelta))
+   contacts.push({side,grip,foot:stirrup,footDelta,rein:target.rein,stirrup:target.stirrup})
+   accessories[i].stirrup.draw(stirrup.clone().add(V(0,0,-.057)),stirrup.clone().add(V(0,0,.057)),target.stirrup&&!externalTack)
+   accessories[i].strap.draw(V(.025,-.015,(.35+((m.mountWidth||.365)-.365)*.8)*side),stirrup,target.stirrup&&!externalTack)
   }
   rider.updateMatrixWorld(true)
  }
@@ -150,5 +154,5 @@ function createRiggedJockey(T,part,id,asset){
   for(const mesh of skinMeshes){const count=mesh.geometry.attributes.position.count;for(let i=0,step=fitted?Math.max(1,Math.floor(count/400)):1;i<count;i+=step){mesh.getVertexPosition(i,v);v.applyMatrix4(mesh.matrixWorld);min=Math.min(min,v.y)}}
   return min
  }
- return {rider,pose,rigged:true,bones,rest,lowestPoint,fitted:!!fitted,racingHelmet:fitted?.helmet}
+ return {rider,pose,rigged:true,bones,rest,lowestPoint,contacts,setExternalTack:value=>{externalTack=value},fitted:!!fitted,racingHelmet:fitted?.helmet}
 }

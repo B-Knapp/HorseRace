@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "parts": [
+    "tack-00.gzpart",
+    "tack-01.gzpart"
+  ],
+  "bytes": 426796,
+  "compressedBytes": 248778,
+  "triangles": 13280
+}

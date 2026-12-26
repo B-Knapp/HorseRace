@@ -4,13 +4,15 @@ async function loadRunner(){
   import('three'),import('three/addons/loaders/GLTFLoader.js'),import('three/addons/utils/SkeletonUtils.js')
  ])
  const unpack=async encoded=>{const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));return new GLTFLoader().parseAsync(await new Response(stream).arrayBuffer(),'')}
+ const tackPromise=typeof loadRaceTack==='function'?loadRaceTack(T,GLTFLoader).catch(error=>{console.warn('New racing tack unavailable; using classic',error);return null}):Promise.resolve(null)
  const fittedPromise=typeof loadFittedJockeys==='function'?loadFittedJockeys(T,GLTFLoader).catch(error=>{console.warn('Fitted jockeys unavailable; retaining classic rigs',error);return null}):Promise.resolve(null)
  const [data,jockey]=await Promise.all([unpack(runnerData),unpack(jockeyData)])
  const [cow,camel,donkey,reindeer,stag,rhino,buffalo]=await Promise.all([typeof cowAssetPath==='string'?new GLTFLoader().loadAsync(cowAssetPath):null,typeof camelAssetPath==='string'?new GLTFLoader().loadAsync(camelAssetPath):null,typeof donkeyAssetPath==='string'?new GLTFLoader().loadAsync(donkeyAssetPath):null,typeof reindeerAssetPath==='string'?new GLTFLoader().loadAsync(reindeerAssetPath):null,typeof stagAssetPath==='string'?new GLTFLoader().loadAsync(stagAssetPath):null,typeof rhinoAssetPath==='string'?new GLTFLoader().loadAsync(rhinoAssetPath):null,typeof buffaloAssetPath==='string'?new GLTFLoader().loadAsync(buffaloAssetPath):null])
- const fittedJockeys=await fittedPromise
- const result={T,data,jockey,cow,camel,donkey,reindeer,stag,rhino,buffalo,clone,fittedJockeys}
+ const [fittedJockeys,tack]=await Promise.all([fittedPromise,tackPromise])
+ const result={T,data,jockey,cow,camel,donkey,reindeer,stag,rhino,buffalo,clone,fittedJockeys,tack}
  if(fittedJockeys)try{createFittedRider(T,0,result);createFittedRider(T,1,result)}catch(error){console.warn('Fitted jockey setup failed; retaining classic rigs',error);result.fittedJockeys=null}
  const label=document.getElementById('jockeyBuild');if(label)label.textContent=result.fittedJockeys?(result.fittedJockeys.equipped?'Fitted jockeys · textured equipment':'Fitted male/female jockeys'):'Classic jockeys'
+ const tackLabel=document.getElementById('tackBuild');if(tackLabel)tackLabel.textContent=tack?'Fitted racing tack':'Classic tack'
  return result
 }
 
@@ -130,8 +132,9 @@ function makeStable(T,scene,part,asset){
   }
   const wardrobe=makeJockeyWardrobe(T,jockey)
   root.add(saddle);const riderRoot=new T.Group();scene.add(riderRoot);riderRoot.add(jockey.rider)
-  part(saddle,0x32221d,0,.008,0,.7,.134,isCostume?.81:isHeavy?(isBuffalo?.98:.90):.628,0,true)
-  const parkedTack=new T.Group();saddle.add(parkedTack);parkedTack.visible=false
+  const classicSaddle=new T.Group();saddle.add(classicSaddle)
+  part(classicSaddle,0x32221d,0,.008,0,.7,.134,isCostume?.81:isHeavy?(isBuffalo?.98:.90):.628,0,true)
+  const parkedTack=new T.Group();classicSaddle.add(parkedTack);parkedTack.visible=false
   for(const s of [-1,1]){part(parkedTack,0x4f382c,.066,-.20,.35*s,.045,.40,.028);part(parkedTack,0xb4a28c,.09,-.407,.365*s,.075,.036,.15);part(parkedTack,0xb4a28c,.09,-.365,.43*s,.033,.085,.025)}
   const shadow=addContactShadow(T,root,isHeavy?(isBuffalo?3.75:4.05):3.55,isHeavy?(isBuffalo?1.72:1.65):1.37)
   const riderShadowRoot=new T.Group();scene.add(riderShadowRoot);const riderShadow=addContactShadow(T,riderShadowRoot,.72,.65);riderShadowRoot.visible=false
@@ -142,7 +145,7 @@ function makeStable(T,scene,part,asset){
   const leather=new T.Group();root.add(leather)
   for(const s of [-1,1]){
    const panel=new T.Mesh(new T.PlaneGeometry(.49,.405),new T.MeshBasicMaterial({map:tex}))
-   panel.position.set(-.226,isCostume?-.18:isHeavy?-.23:-.205,(isCostume?.55:isHeavy?(isBuffalo?.58:.535):.392)*s);panel.rotation.y=s<0?Math.PI:0;saddle.add(panel)
+   panel.position.set(-.226,isCostume?-.18:isHeavy?-.23:-.205,(isCostume?.55:isHeavy?(isBuffalo?.58:.535):.392)*s);panel.rotation.y=s<0?Math.PI:0;classicSaddle.add(panel)
    part(leather,0x37201b,-.224,.118,.145*s,.548,.032,.024,-.55)
   }
   part(leather,0x36211a,0,.023,0,.056,.287,.306,.6,true)
@@ -150,6 +153,16 @@ function makeStable(T,scene,part,asset){
   root.updateMatrixWorld(true)
   const restBack=back.getWorldQuaternion(new T.Quaternion()).invert()
   const point=isDonkey||isDeer||isHeavy||isCostume?new T.Vector3():head.worldToLocal(root.localToWorld(new T.Vector3(...(isCow?[1.45,1.08,0]:isCamel?[1.40,1.81,0]:[1.607,1.696,0]))))
+  const skull=boneByName(isCow?'DEF-spine.018':isCamel?'head':'Head')||(isCostume?head.parent:head)
+  const restSkull=root.getWorldQuaternion(new T.Quaternion()).invert().multiply(skull.getWorldQuaternion(new T.Quaternion())).invert()
+  const restMouth=root.worldToLocal(head.localToWorld(point.clone()))
+  const headDirection=local(skull).sub(restMouth)
+  let racingTack=null
+  if(asset.tack&&jockey.contacts){
+   try{racingTack=createRaceTack(T,asset.tack,id,species,saddle,root,headDirection)
+    classicSaddle.visible=false;leather.visible=false;jockey.setExternalTack(true)
+   }catch(error){console.warn('Tack fitting failed; using classic saddle',species,error);const label=document.getElementById('tackBuild');if(label)label.textContent='Fitted tack + classic fallback'}
+  }
   const floorSkin=[];if(alternate)model.traverse(o=>{if(o.isSkinnedMesh)floorSkin.push({mesh:o,step:isCamel||isDonkey||isDeer||isHeavy?Math.max(1,Math.floor(o.geometry.attributes.position.count/1400)):1})})
   function pose(h,stride,time=0){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
@@ -238,10 +251,14 @@ function makeStable(T,scene,part,asset){
     const localTarget=v=>riderRoot.worldToLocal(saddle.localToWorld(new T.Vector3(...v))).toArray()
     m.mountPose={...mount,roll:0,hip:[0,0,0],target:s=>{const target=mount.target(s);for(const k of ['ankle','wrist','kneePole','elbowPole'])target[k]=localTarget(target[k]);return target}}
    }
-   jockey.pose(m,riderRoot.worldToLocal(mouth))
+   jockey.pose(m,riderRoot.worldToLocal(mouth.clone()))
    const contact=jockeyGroundContact(state,progress)
    if(contact>0&&jockey.lowestPoint){
     const low=jockey.lowestPoint();if(Number.isFinite(low)){riderRoot.position.y+=clamp(.026-low,-.45,.38)*contact;riderRoot.updateMatrixWorld(true)}
+   }
+   if(racingTack){
+    const headDelta=root.getWorldQuaternion(new T.Quaternion()).invert().multiply(skull.getWorldQuaternion(new T.Quaternion())).multiply(restSkull)
+    racingTack.update(root.worldToLocal(mouth.clone()),headDelta,riderRoot,jockey.contacts)
    }
    riderShadowRoot.visible=root.visible&&blend>.70;riderShadowRoot.position.set(riderRoot.position.x,0,riderRoot.position.z);riderShadow.scale.set(1,1+1.1*m.freeGround,1)
   }

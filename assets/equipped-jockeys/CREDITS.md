@@ -8,3 +8,7 @@ New rider equipment in ITRF 0.13.3:
 - Asset research and catalogue assembled by Frog Guy; source descriptors and license texts provided in HorseRace-Jockey-Equipment-Assets(1).zip.
 
 Attribution and license notices apply to the equipment assets and their derivatives, not to independent game code.
+
+Race tack added in ITRF 0.13.4:
+
+- **Race Horse** by **vinish.dev**. [Original model listing](https://vinish.dev/free-3d-models/horses), [source GLB](https://vinish-models.pages.dev/horses/race-horse.glb). [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); [license text](licenses/CC-BY-4.0.txt). Source tack extract supplied by Frog Guy. Modified: separated racing saddle, saddlecloth, head bridle and stirrup; game-axis conversion, species-specific fitting, texture resizing and recoloring, replacement of fixed reins and numbers with animated rein paths and numbered cloth, gzip packaging. Original horse mesh is not included in this derivative.
