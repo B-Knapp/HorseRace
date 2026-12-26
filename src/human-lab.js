@@ -10,7 +10,7 @@ const duration={idle:3,walk:1.10,run:.72,ride:.76,fall:1.25,rise:1.90,mount:2.65
 const scene=new T.Scene();scene.background=new T.Color(0x65766f);
 const camera=new T.PerspectiveCamera(33,1,.025,100);
 const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
 $('stage').append(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=.65;controls.maxDistance=12;controls.maxPolarAngle=Math.PI*.49;
 const hemi=new T.HemisphereLight(0xfff1dc,0x758a85,2.1);scene.add(hemi);
@@ -21,7 +21,7 @@ const grid=new T.GridHelper(20,40,0xabb9a8,0x8d9d8c);grid.position.y=.002;grid.m
 new ResizeObserver(()=>{const w=$('stage').clientWidth,h=$('stage').clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}).observe($('stage'));
 const actor=new T.Group();scene.add(actor);
 const loader=new GLTFLoader();
-let data,model,bones={},meshes=[],skeleton,helper,hat,horse,horseMixer,horseActions={},rest={},baseRot={},basePos={},mode='idle',sex='male',playing=true,time=0,ready=false,leg=1,arm=1,hip0=V(),horseBack=1.28,horseCenter=0;
+let data,model,bones={},meshes=[],shapeGeometry=[],skeleton,helper,hat,horse,horseMixer,horseActions={},rest={},baseRot={},basePos={},mode='idle',sex='male',playing=true,time=0,ready=false,leg=1,arm=1,hip0=V(),horseBack=1.28,horseCenter=0;
 const names=['pelvis','spine_01','spine_02','spine_03','neck_01','head',...['l','r'].flatMap(s=>['thigh_','calf_','foot_','ball_','upperarm_','lowerarm_','hand_'].map(n=>n+s))];
 function fit(view='three-quarter'){
  const mounted=['ride','fall','rise','mount','sequence'].includes(mode),target=V(0,mounted?1.22:.87,0);
@@ -46,7 +46,18 @@ async function load(){
  });
  if(Object.keys(bones).length!==53||!names.every(n=>bones[n]))throw Error('Character skeleton incomplete');
  // GLTFLoader creates SkinnedMesh primitives per material; use a common skeleton.
- for(const m of meshes)if(m.skeleton!==skeleton)m.bind(skeleton,m.bindMatrix);
+ for(const m of meshes){
+   if(m.skeleton!==skeleton)m.bind(skeleton,m.bindMatrix);
+   // Bake morphs on slider changes instead of applying eight texture-based GPU morphs per draw.
+   // Keep independent data for every primitive (including eyes and eyelashes).
+   const geo=m.geometry=m.geometry.clone(), source={};
+   for(const key of ['position','normal']){
+    const base=geo.attributes[key];if(!base)continue;
+    source[key]={base:Float32Array.from(base.array),targets:(geo.morphAttributes[key]||[]).map(a=>Float32Array.from(a.array))};
+   }
+   shapeGeometry.push({mesh:m,source,names:{...m.morphTargetDictionary}});
+   geo.morphAttributes={};m.morphTargetInfluences=undefined;m.morphTargetDictionary=undefined;
+  }
  helper=new T.SkeletonHelper(model);helper.material.depthTest=false;helper.material.transparent=true;helper.renderOrder=8;helper.visible=false;scene.add(helper);
  // Parent top hat to head using world-space reference, so it follows even through a fall.
  hat=new T.Group();
@@ -64,11 +75,15 @@ async function load(){
   const unpack=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const h=await loader.parseAsync(unpack,'');horse=new T.Group();horse.add(h.scene);scene.add(horse);
   h.scene.updateWorldMatrix(true,true);
-  const box=new T.Box3().setFromObject(h.scene,true);const size=box.getSize(V());const scale=1.55/size.y;
-  h.scene.scale.setScalar(scale);h.scene.position.copy(box.getCenter(V()).multiplyScalar(-scale));h.scene.position.y=-box.min.y*scale;
+  // Match the published game's known working Quaternius scale and ground offset.
+  h.scene.scale.setScalar(.48);h.scene.position.y=.039;
   horse.updateWorldMatrix(true,true);
   // The Quaternius horse faces +Z in the source; the race rotates it to +X.
-  horseBack=1.20;horseCenter=-.075;
+  const saddleBone=h.scene.getObjectByName('Torso2');
+  if(saddleBone){const p=saddleBone.getWorldPosition(V());horseBack=p.y+.35;horseCenter=p.z-.131}
+  else{horseBack=1.20;horseCenter=-.075}
+  // A simple saddle reference makes the seating position visible.
+  const saddle=new T.Mesh(new T.BoxGeometry(.52,.12,.63),new T.MeshStandardMaterial({color:0x41281d,roughness:.85}));saddle.position.set(0,horseBack,horseCenter);saddle.castShadow=true;horse.add(saddle);
   horse.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
   horseMixer=new T.AnimationMixer(h.scene);for(const clip of h.animations){const name=clip.name.split('|').pop();horseActions[name]=horseMixer.clipAction(clip).play()}
   horse.visible=false;
@@ -83,7 +98,18 @@ function applyShape(){
   const v=val(id);weights[key+(key==='height'?'_short':'_min')]=Math.max(0,-v);weights[key+(key==='height'?'_tall':'_max')]=Math.max(0,v);
   $(id+'Value').textContent=v===0?'Default':(v>0?'+':'')+Math.round(v*100)+'%';
  }
- for(const m of meshes)for(const [n,i] of Object.entries(m.morphTargetDictionary??{}))m.morphTargetInfluences[i]=weights[n]??0;
+ for(const {mesh,source,names} of shapeGeometry){
+  for(const [key,{base,targets}] of Object.entries(source)){
+   const attribute=mesh.geometry.attributes[key],out=attribute.array;out.set(base);
+   for(const [n,i] of Object.entries(names)){
+    const w=weights[n]??0,delta=targets[i];if(!w||!delta)continue;
+    for(let j=0;j<out.length;j++)out[j]+=delta[j]*w;
+   }
+   if(key==='normal')for(let j=0;j<out.length;j+=3){const l=Math.hypot(out[j],out[j+1],out[j+2])||1;out[j]/=l;out[j+1]/=l;out[j+2]/=l}
+   attribute.needsUpdate=true;
+  }
+  mesh.geometry.computeBoundingSphere();
+ }
  // Offsets in the provided sidecar are absolute world-space delta vectors, not local bone offsets.
  for(const [n,b] of Object.entries(bones)){b.quaternion.copy(baseRot[n]);b.position.copy(basePos[n])}
  actor.updateMatrixWorld(true);
@@ -150,7 +176,8 @@ function frame(kind,p){
  }
  for(const s of [-1,1]){
   const sx=s*unit, hx=s*handUnit;
-  let ankle=[.145*sx,-leg*.92,0],wrist=[.20*hx,.12*handUnit,.08*handUnit],pitch=0;
+  const suffix=s>0?'l':'r';const ankleRest=rest['foot_'+suffix].p.clone().sub(hip0);
+  let ankle=[ankleRest.x*.8,ankleRest.y,ankleRest.z],wrist=[.235*hx,-.07*handUnit,.06*handUnit],pitch=0;
   if(kind==='walk'||kind==='run'){
    const run=kind==='run',offset=(p+(s>0?.5:0))%1,stance=run?.43:.59,step=(run?.47:.29)*unit;
    const moving=offset<stance, q=moving?offset/stance:(offset-stance)/(1-stance);
@@ -193,10 +220,10 @@ function draw(){
  actor.updateMatrixWorld(true);
  // Bend from the pelvis and distribute spinal lean; the head compensates to keep the gaze roughly level.
  rotate('pelvis',euler(m.lean*.15,0,m.roll*.16));
- rotate('spine_01',euler(m.lean*.40,0,m.roll*.35));
+ rotate('spine_01',euler(m.lean*.35,0,m.roll*.35));
  rotate('spine_02',euler(m.lean*.75,0,m.roll*.70));
  rotate('spine_03',euler(m.lean,0,m.roll));
- rotate('neck_01',euler(m.lean*.50,0,0));rotate('head',euler(m.lean*.17,0,0));
+ rotate('neck_01',euler(m.lean*.72,0,0));rotate('head',euler(m.lean*.43,0,0));
  const hip=world('pelvis');
  for(const [i,s] of ['r','l'].entries()){
   const target=(a)=>hip.clone().add(V(...a));
