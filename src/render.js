@@ -116,6 +116,8 @@ async function init3(asset){
  $('angle').after(inspectButton,previewSelect,rateButton)
  inspectButton.onclick=()=>{inspect=!inspect;previewStart=performance.now();inspectButton.textContent=inspect?'Exit animation lab':'Animation lab'}
  let canvas=r.domElement;canvas.id='view';view.replaceWith(canvas)
+ // Start the introductions from runner one when the 3D broadcast first becomes ready.
+ if(phase===0&&ready&&activePlayer>=0)paradeStart=performance.now()
  $('angle').hidden=false
  $('angle').onclick=()=>{overview=!overview;$('angle').textContent=overview?'Broadcast':'Oval view'}
  draw3=(xs,lead,t,frame,remaining)=>{
@@ -142,7 +144,7 @@ async function init3(asset){
    pose(motionPreview(+previewSelect.value,demoTime,field[i].stride),field[i].stride,demoTime)
   }else if(presentation?.kind==='parade'){
    const p=presentation.positions[i];root.position.set(p.x,0,p.z);root.rotation.y=p.yaw
-   pose({...motionPreview(1,presentation.seconds,field[i].stride),speed:p.speed,cycle:p.cycle},field[i].stride,presentation.seconds)
+   pose({...motionPreview(1,presentation.seconds,field[i].stride),speed:p.speed,cycle:p.cycle,parade:true},field[i].stride,presentation.seconds)
   }else if(presentation?.kind==='enclosure'){
    root.position.set(presentation.x,0,presentation.z);root.rotation.y=presentation.yaw
    pose({...motionPreview(0,presentation.seconds,field[i].stride),celebrate:presentation.celebrate},field[i].stride,presentation.seconds)

@@ -42,3 +42,17 @@ main{margin:16px 0 8px}
 .photo-strip{width:fit-content;max-width:100%;margin:0 auto}
 #photoImage{display:block;width:auto;height:clamp(160px,31vh,285px);max-width:100%;max-height:none;object-fit:contain}
 @media(max-width:740px){#photoImage{height:min(26vh,210px)}}
+
+/* Individual paddock introductions: compact lower-third rather than a large standings box. */
+.tv-status.parade{background:#4e5e6e}
+.tv-lower.parade{width:max-content;max-width:100%;align-items:stretch;gap:0;flex-direction:row}
+.tv-profile-number{display:grid;place-items:center;min-width:44px;padding:0 10px;font:bold 27px Arial;color:white;text-shadow:0 1px 2px #000;border-right:1px solid #9caabb}
+.tv-lower.parade .tv-caption{flex:0 1 auto;padding:7px 12px}
+.tv-lower.parade .tv-section{margin-bottom:2px;font-size:9px}
+.tv-lower.parade .tv-headline{font-size:18px;line-height:1.1}
+.tv-lower.parade .tv-detail{font-size:11px}
+.tv-profile-odds{display:grid;grid-template-columns:repeat(3,minmax(46px,1fr));background:#162437;align-content:center;border-left:1px solid #8493a7;padding:7px 8px;gap:6px;text-align:center}
+.tv-profile-odds span{display:block;font-size:9px;color:#e4d5a1;font-weight:bold;letter-spacing:.45px}
+.tv-profile-odds b{display:block;font-size:16px;letter-spacing:0;margin-top:4px}
+#broadcastStage:fullscreen .tv-lower.parade,#broadcastStage.theater-fallback .tv-lower.parade{width:max-content;max-width:100%}
+@media(max-width:740px){.tv-lower.parade{display:grid;grid-template-columns:auto minmax(0,1fr);width:fit-content;max-width:100%}.tv-profile-number{min-width:35px;font-size:22px;padding:0 6px}.tv-lower.parade .tv-caption{padding:5px 8px}.tv-lower.parade .tv-headline{font-size:15px}.tv-lower.parade .tv-detail{font-size:10px}.tv-profile-odds{grid-column:1/-1;grid-template-columns:repeat(3,1fr);padding:3px 8px;border-left:0;border-top:1px solid #8695aa}.tv-profile-odds div{display:flex;align-items:center;justify-content:center;gap:5px}.tv-profile-odds b{font-size:12px;margin:0}.tv-profile-odds span{font-size:8px}}

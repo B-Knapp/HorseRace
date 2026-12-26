@@ -39,7 +39,7 @@ function motionAt(frames,frameIndex,id){
 function runnerMotion(h,id,time){
  const m=h.motion||motionIntent(h),speed=Math.max(0,h.speed)
  const gallop=motionEase(4-2.5*(m.launch||0),11-4*(m.launch||0),speed)
- const walk=motionEase(.15,3,speed)*(1-gallop)
+ const walk=h.parade?1-gallop:motionEase(.15,3,speed)*(1-gallop)
  const fall=motionClamp(h.fallPose??0),rear=motionClamp(h.rearPose??0)
  const fallWeight=motionEase(0,.22,fall),run=gallop,react=.52*m.brace*(1-fallWeight)
  const weights={Idle:(1-run-walk)*(1-react)*(1-fallWeight),Walk:walk*(1-react)*(1-fallWeight),Gallop:run*(1-react)*(1-fallWeight),Idle_HitReact_Left:react*(1-fallWeight),Death:fallWeight}

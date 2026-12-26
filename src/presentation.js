@@ -1,17 +1,32 @@
 // Presentation-only positions. They never enter simulate(), price(), or race standings.
-const PARADE_SLOT_MS=2500, PARADE_MS=8*PARADE_SLOT_MS
-const PARADE_Z=R-20, PARADE_X=-18, PARADE_SPACING=4, PARADE_SPEED=PARADE_SPACING/(PARADE_SLOT_MS/1000)
+const PARADE_SLOT_MS=9000, PARADE_MS=8*PARADE_SLOT_MS
+const PARADE_Z=R-20, PARADE_X=-23, PARADE_SPEED=1.05, PARADE_SPACING=PARADE_SPEED*PARADE_SLOT_MS/1000
+const PARADE_MIN_X=PARADE_X-4*PARADE_SPACING-3.5, PARADE_MAX_X=PARADE_X+4*PARADE_SPACING+3.5
 const ENCLOSURE_X=28, ENCLOSURE_Z=R-21
+// The parade has its own distance-driven gait, not the 6-7 metre racing stride.
+const paradeStrides={horse:1.55,cow:1.45,camel:1.85,donkey:1.22,reindeer:1.48,stag:1.52,rhino:1.50,buffalo:1.55,costume:1.80}
 function paradeAt(field,ms){
  const elapsed=Math.max(0,ms),pass=elapsed%PARADE_MS,ordered=field.slice().sort((a,b)=>a.gate-b.gate),slot=Math.floor(pass/PARADE_SLOT_MS)
- const seconds=elapsed/1000,travel=pass/1000*PARADE_SPEED,progress=(pass%PARADE_SLOT_MS)/PARADE_SLOT_MS
- // The camera follows each runner in gate order, then pans seamlessly back
- // to runner one. Recycle walkers far outside the close-up, not on screen.
- const next=motionEase(.78,1,progress),span=ordered.length*PARADE_SPACING
- const wrap=offset=>((offset+span/2)%span+span)%span-span/2
- const x=PARADE_X+travel-slot*PARADE_SPACING-next*PARADE_SPACING
- const positions=field.map(h=>({x:PARADE_X+wrap(travel-h.gate*PARADE_SPACING),z:PARADE_Z,yaw:0,speed:PARADE_SPEED,cycle:seconds*PARADE_SPEED*2*Math.PI/h.stride}))
- return {id:ordered[slot].id,slot,x,z:PARADE_Z,seconds,positions,tallWardrobe:field.some(h=>h.costume)}
+ const seconds=elapsed/1000,travel=pass*PARADE_SPEED/1000,progress=(pass%PARADE_SLOT_MS)/PARADE_SLOT_MS
+ // One continuous shot per entrant, hard cut to the next at the same walking
+ // mark. Recycle the line far outside the lens; no rapid whip-pan between shots.
+ const span=ordered.length*PARADE_SPACING,wrap=offset=>((offset+span/2)%span+span)%span-span/2
+ const positions=field.map(h=>({x:PARADE_X+wrap(travel-h.gate*PARADE_SPACING-PARADE_SPACING/2),z:PARADE_Z,yaw:0,speed:PARADE_SPEED,cycle:seconds*PARADE_SPEED*2*Math.PI/(paradeStrides[h.species]||paradeStrides.horse)}))
+ const featured=ordered[slot],p=positions[featured.id]
+ return {id:featured.id,slot,x:p.x,z:p.z,seconds,progress,positions,species:featured.species,tallWardrobe:!!featured.costume}
+}
+// A fixed trackside pedestal pans with the featured entrant. The lens is
+// adjusted slowly for distance and runner height, not moved through the air.
+// Leave sufficient lower-frame space for the profile graphic and the hooves.
+function paradeCameraSpec(p,aspect){
+ const tall=['camel','reindeer','stag'].includes(p.species),heavy=['rhino','buffalo','costume','camel'].includes(p.species)
+ const height=(p.species==='camel'?3.7:tall?3.5:3.15)+(p.tallWardrobe?.75:0),width=heavy?5.0:4.4
+ const narrow=aspect<1.4,cx=PARADE_X+2.1,cy=2.65,cz=PARADE_Z+11.8
+ const tx=p.x+.20,ty=height*(narrow?.30:.37),tz=p.z
+ const distance=Math.hypot(cx-tx,cy-ty,cz-tz)
+ const zoom=1.02-.04*motionEase(0,1,p.progress)
+ const vertical=Math.max(height*(narrow?1.90:(tall||p.tallWardrobe)?1.55:1.45),width*1.23/Math.max(.5,aspect))*zoom
+ return {cx,cy,cz,tx,ty,tz,fov:clamp(2*Math.atan(vertical/(2*distance))*180/Math.PI,13,72)}
 }
 function enclosureAt(race,field,seconds){
  if(!race?.rank?.length)return null
@@ -21,11 +36,13 @@ function enclosureAt(race,field,seconds){
 }
 function presentationCamera(cam,scene,T,presentation){
  if(!scene.fog)scene.fog=new T.Fog(0xc1d8de,100,410)
- const parade=presentation.kind==='parade'
- const cx=parade?PARADE_X+1.5:ENCLOSURE_X+3.7,cz=parade?PARADE_Z+8.8:ENCLOSURE_Z+9.4,cy=parade?2.5:2.85
- const targetY=presentation.tallWardrobe?1.86:1.55
+ if(presentation.kind==='parade'){
+  const p=paradeCameraSpec(presentation,cam.aspect)
+  cam.position.set(p.cx,p.cy,p.cz);cam.lookAt(p.tx,p.ty,p.tz);cam.fov=p.fov;cam.updateProjectionMatrix();return
+ }
+ const cx=ENCLOSURE_X+3.7,cz=ENCLOSURE_Z+9.4,cy=2.85,targetY=presentation.tallWardrobe?1.86:1.55
  cam.position.set(cx,cy,cz);cam.lookAt(presentation.x,targetY,presentation.z)
- const distance=Math.hypot(cx-presentation.x,cz-presentation.z,cy-targetY),width=presentation.tallWardrobe?(parade?8.8:9.5):parade?7.4:8.9
+ const distance=Math.hypot(cx-presentation.x,cz-presentation.z,cy-targetY),width=presentation.tallWardrobe?9.5:8.9
  cam.fov=clamp(2*Math.atan(width/(2*Math.max(.5,cam.aspect)*distance))*180/Math.PI,23,78);cam.updateProjectionMatrix()
 }
 // Physical infield paddock and winner's enclosure; no object enters a racing lane.
@@ -39,10 +56,10 @@ function addPresentationVenue(T,s,part){
   }
  }
  // Long walking lane all inside the oval, front rail is low to expose the entrants.
- const lo=PARADE_X-33,hi=PARADE_X+35,z=PARADE_Z
+ const lo=PARADE_MIN_X,hi=PARADE_MAX_X,z=PARADE_Z
  part(s,0x929e70,(lo+hi)/2,.019,z,hi-lo,.025,3.2)
- rail(lo,hi,z-2.5);for(let x=lo;x<=hi;x+=4)part(s,white,x,.32,z+2.6,.10,.64,.10)
- part(s,white,(lo+hi)/2,.58,z+2.6,hi-lo,.08,.09)
+ rail(lo,hi,z-2.5);for(let x=lo;x<=hi;x+=4)part(s,white,x,.32,z+3.8,.10,.64,.10)
+ part(s,white,(lo+hi)/2,.58,z+3.8,hi-lo,.08,.09)
  const wx=ENCLOSURE_X,wz=ENCLOSURE_Z
  part(s,0xb1b384,wx,.03,wz,11.8,.034,7.8)
  rail(wx-6,wx+6,wz-4);rail(wx-6,wx+6,wz+4,true)

@@ -22,19 +22,36 @@ x=broadcastInfo({...input,phase:3,t:72.2,clip});assert.equal(x.rows.length,2);as
 x=broadcastInfo({...input,phase:2,t:80,remaining:0});assert.equal(x.status,'RESULT');assert.equal(x.rows.length,3);assert.equal(x.rows[1].value,'+0.105 s')
 const incident=incidentReplayClip(race);assert.equal(incident.kind,'Incident');assert.equal(incident.id,3);assert(incident.from<22&&incident.to>22)
 x=broadcastInfo({...input,phase:3,t:incident.from,clip:incident});assert(!x.detail.includes('Falling'))
-// Every runner is featured in gate order; the physical walk camera remains continuous.
+// Eight independent nine-second introductions; optics track exactly the named runner.
 const ordered=field.slice().sort((a,b)=>a.gate-b.gate)
+assert.equal(PARADE_SLOT_MS,9000);assert.equal(PARADE_MS,72000);assert(PARADE_SPACING>8&&PARADE_SPEED>1)
 for(let i=0;i<8;i++){
  const p=paradeAt(field,(i+.5)*PARADE_SLOT_MS)
  assert.equal(p.id,ordered[i].id);assert(p.positions.every(h=>h.speed>0&&Number.isFinite(h.x+h.z+h.cycle)))
- const before=paradeAt(field,(i+1)*PARADE_SLOT_MS-1),after=paradeAt(field,(i+1)*PARADE_SLOT_MS)
- assert(Math.abs(before.x-after.x)<.1)
- x=broadcastInfo({...input,phase:0,race:null,parade:p});assert.equal(x.status,'BETTING OPEN');assert(x.headline.includes(field[p.id].name))
+ assert.equal(p.x,p.positions[p.id].x)
+ const first=paradeAt(field,i*PARADE_SLOT_MS),last=paradeAt(field,(i+1)*PARADE_SLOT_MS-1),after=paradeAt(field,(i+1)*PARADE_SLOT_MS)
+ assert.equal(first.id,p.id);assert.equal(last.id,p.id);assert.equal(after.id,ordered[(i+1)%8].id)
+ assert(Math.abs(last.x-first.x-PARADE_SPACING)<.002);assert(Math.abs(last.x-after.x-PARADE_SPACING)<.002)
+ for(let t=0;t<PARADE_SLOT_MS;t+=47){
+  const q=paradeAt(field,i*PARADE_SLOT_MS+t),r=paradeAt(field,i*PARADE_SLOT_MS+Math.min(t+1,PARADE_SLOT_MS-1))
+  assert.equal(p.id,q.id);assert.equal(q.x,q.positions[q.id].x);assert(Math.abs(q.x-r.x)<.002)
+  assert(q.positions.every(h=>h.x>PARADE_MIN_X+3&&h.x<PARADE_MAX_X-3))
+  for(const aspect of [.72,1,1.5,2.25,3]){
+   const a=paradeCameraSpec(q,aspect),b=paradeCameraSpec(r,aspect)
+   assert([a.cx,a.cy,a.cz,a.tx,a.ty,a.tz,a.fov].every(Number.isFinite));assert(a.fov>=13&&a.fov<=72)
+   assert.equal(a.cx,b.cx);assert.equal(a.cy,b.cy);assert.equal(a.cz,b.cz);assert(Math.abs(a.tx-q.x)<.25);assert(Math.abs(a.fov-b.fov)<.05)
+  }
+ }
+ x=broadcastInfo({...input,phase:0,race:null,parade:p});assert.equal(x.status,'BETTING OPEN');assert.equal(x.headline,field[p.id].name);assert.equal(x.profile.id,p.id);assert.equal(x.variant,'parade');assert.equal(x.clock,(i+1)+' / 8')
  const loop=paradeAt(field,(i+.5)*PARADE_SLOT_MS+5*PARADE_MS)
  assert.equal(p.id,loop.id);assert.equal(p.x,loop.x)
  assert(loop.positions.every((h,j)=>Math.abs(h.x-p.positions[j].x)<1e-7&&h.cycle>p.positions[j].cycle))
- assert(Math.abs(loop.positions[loop.id].x-loop.x)<.1)
+ const stride=runnerMotion({...motionPreview(1,p.seconds,field[p.id].stride),speed:p.positions[p.id].speed,cycle:p.positions[p.id].cycle,parade:true},p.id,p.seconds)
+ assert.equal(stride.weights.Walk,1);assert.equal(stride.weights.Gallop,0)
 }
+const sample=paradeAt(field,4000),baseLens=paradeCameraSpec({...sample,species:'horse',tallWardrobe:false},2.2)
+assert(paradeCameraSpec({...sample,species:'camel',tallWardrobe:true},2.2).fov>baseLens.fov)
+assert(paradeCameraSpec({...sample,species:'horse',tallWardrobe:true},2.2).fov>baseLens.fov)
 const spec=photoWindow(race);assert(spec.from<72&&spec.to>72.105);assert.equal(spec.marks.length,2);assert(spec.width>=90&&spec.width<=220)
 assert(photoSampleTime(spec,0)>spec.from&&photoSampleTime(spec,spec.width-1)<spec.to)
 const pixels=Uint8Array.from([20,40,60,255,40,60,80,255,100,120,140,255,120,140,160,255]),image=new Uint8ClampedArray(8)
@@ -51,6 +68,6 @@ assert.deepEqual(layout,crowdLayout())
 const m={...runnerMotion(frame[0],0,0),celebrate:1}
 const up=jockeyTargets(m,1,{x:.8,y:.2,z:0}),down=jockeyTargets(m,-1,{x:.8,y:.2,z:0})
 assert(up.wrist[1]>.9&&!up.rein&&down.rein)
-console.log('All eight parade positions, camera tracking, winner celebration and riderless handling, crowd placement, and fixed-time photo slit sampling passed')
+console.log('Nine-second parade portraits, fixed camera tracking, walking cycles, winner celebration and riderless handling, crowd placement, and fixed-time photo slit sampling passed')
 console.log('Gate introductions, live clock, split time, no future-event spoilers, close finishes, replay margins and incident selection passed')
 `)

@@ -29,7 +29,7 @@ assert.deepEqual(race.costumes,fast.costumes);assert.equal(race.costumes[id],'ha
 assert.deepEqual(broadcastPlan(bare),broadcastPlan(race))
 const parade=paradeAt(dressed,(dressed[id].gate+.5)*PARADE_SLOT_MS)
 assert.equal(parade.id,id);assert(parade.tallWardrobe)
-assert(paradeAt(dressed,0).tallWardrobe,'Framing remains consistent throughout parade')
+const plain=dressed.find(h=>!h.costume);assert(!paradeAt(dressed,(plain.gate+.5)*PARADE_SLOT_MS).tallWardrobe,'Only the featured costume needs expanded framing')
 const info=broadcastInfo({phase:0,t:0,race:null,field:dressed,frame:initial(dressed),number:1,parade})
 assert(info.detail.includes('Enormous top hat'))
 // Minimal scene graph: the accessory is actually parented to the head and

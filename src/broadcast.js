@@ -41,7 +41,7 @@ function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,sp
  const base={race:'RACE '+(number||1),clock:raceClock(t),clockLabel:'RACE TIME',status:'LIVE',section:'',headline:'',detail:'',rows:[],variant:'',camera:''}
  if(phase===0&&parade){
   const h=field[parade.id]
-  return {...base,status:'BETTING OPEN',clockLabel:'RUNNER',clock:String(parade.slot+1)+' / 8',section:'PARADE OF RUNNERS',headline:'#'+(h.id+1)+' '+h.name,detail:'Gate '+(h.gate+1)+' · '+h.style+(h.costume?' · '+costumeLabel(h.costume):''),rows:[{id:h.id,name:h.species==='horse'?'Horse':h.species[0].toUpperCase()+h.species.slice(1),caption:'Gate '+(h.gate+1),value:h.odds?'Win '+h.odds[0].toFixed(2):''}],variant:'intro',camera:'Parade ring'}
+  return {...base,status:'BETTING OPEN',clockLabel:'RUNNER',clock:String(parade.slot+1)+' / '+field.length,section:'PARADE OF RUNNERS',headline:h.name,detail:'Gate '+(h.gate+1)+' · '+h.style+(h.species==='horse'?'':h.name.includes('(')?'':' · '+h.species)+(h.costume?' · '+costumeLabel(h.costume):''),profile:{id:h.id,odds:h.odds||[]},variant:'parade',camera:''}
  }
  if(phase===0){return {...base,status:'PRE-RACE',clockLabel:'DISTANCE',clock:DISTANCE+' m',section:'BELLWEATHER PARK',headline:'1200 m · Turf',detail:'8 runners · Win / Place / Show',variant:'pre'} }
  if(phase===1&&remaining>0){
@@ -67,11 +67,11 @@ let broadcastHTML=''
 function broadcastText(id,value){const el=$(id);if(el.textContent!==value)el.textContent=value}
 const broadcastEscape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 function renderBroadcast(info){
- const {race,clock,clockLabel,status,section,headline,detail,rows,variant,camera}=info
+ const {race,clock,clockLabel,status,section,headline,detail,rows,variant,camera,profile}=info
  broadcastText('tvRace',race);broadcastText('tvStatus',status);broadcastText('tvClock',clock);broadcastText('tvClockLabel',clockLabel)
  $('tvStatus').className='tv-status '+variant
  broadcastText('tvCamera',camera);$('tvCamera').hidden=!camera
- const html='<div class="tv-caption"><div class="tv-section">'+broadcastEscape(section)+'</div><div class="tv-headline">'+broadcastEscape(headline)+'</div><div class="tv-detail">'+broadcastEscape(detail)+'</div></div>'+(rows.length?'<div class="tv-runners">'+rows.map(row=>'<div class="tv-runner"><span class="tv-position">'+broadcastEscape(row.caption)+'</span><span class="tv-silk" style="background:'+colors[row.id]+'">'+(row.id+1)+'</span><span class="tv-name">'+broadcastEscape(row.name)+'</span>'+(row.value?'<span class="tv-value">'+broadcastEscape(row.value)+'</span>':'')+'</div>').join('')+'</div>':'')
+ const html=profile?'<div class="tv-profile-number" style="background:'+colors[profile.id]+'">'+(profile.id+1)+'</div><div class="tv-caption"><div class="tv-section">'+broadcastEscape(section)+'</div><div class="tv-headline">'+broadcastEscape(headline)+'</div><div class="tv-detail">'+broadcastEscape(detail)+'</div></div>'+(profile.odds.length?'<div class="tv-profile-odds">'+profile.odds.map((v,i)=>'<div><span>'+['WIN','PLACE','SHOW'][i]+'</span><b>'+broadcastEscape(v.toFixed(2))+'</b></div>').join('')+'</div>':''):'<div class="tv-caption"><div class="tv-section">'+broadcastEscape(section)+'</div><div class="tv-headline">'+broadcastEscape(headline)+'</div><div class="tv-detail">'+broadcastEscape(detail)+'</div></div>'+(rows.length?'<div class="tv-runners">'+rows.map(row=>'<div class="tv-runner"><span class="tv-position">'+broadcastEscape(row.caption)+'</span><span class="tv-silk" style="background:'+colors[row.id]+'">'+(row.id+1)+'</span><span class="tv-name">'+broadcastEscape(row.name)+'</span>'+(row.value?'<span class="tv-value">'+broadcastEscape(row.value)+'</span>':'')+'</div>').join('')+'</div>':'')
  if(html!==broadcastHTML){$('tvLower').innerHTML=html;broadcastHTML=html}
  $('tvLower').className='tv-lower '+variant
 }
