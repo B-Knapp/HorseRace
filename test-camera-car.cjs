@@ -30,6 +30,14 @@ assert(plan.filter(s=>s.kind!=='Finish'&&s.end<93).every(s=>s.end-s.start>=6*LIV
 assert(plan.some(s=>movingShot(s)&&s.end-s.start>=15))
 assert.equal(plan.at(-1).kind,'Finish');assert.equal(plan.at(-1).start,93)
 assert.deepEqual(plan,broadcastPlan(recording))
+// Neither an event log entry nor a frame-only stumble can change the shot plan.
+const minorEvents=[{time:13,id:3,kind:'Temper tantrum'},{time:15,id:5,kind:'Stumbling'},{time:24,id:2,kind:'Temper tantrum'},{time:36,id:4,kind:'Stumbling'}]
+const minorFrames=frames.map((row,k)=>row.map((h,id)=>k>=30*Hz&&k<31*Hz&&id===7?{...h,state:'Stumbling'}:h))
+assert.deepEqual(broadcastPlan({...recording,events:minorEvents,frames:minorFrames}),plan)
+const majorPlan=broadcastPlan({...recording,events:[...minorEvents,{time:13,id:3,kind:'Falling'}]})
+assert(majorPlan.some(s=>s.kind==='Incident'&&s.label==='Falling'&&s.start<13&&s.end>13))
+assert(!majorPlan.some(s=>s.label==='Temper tantrum'||s.label==='Stumbling'))
+
 for(const aspect of [4,8,12]){
  for(const spread of [0,3,15,55,115]){
   const frame=frames[700].map((h,i)=>({...h,x:h.x-i*spread}))

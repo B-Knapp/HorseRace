@@ -35,13 +35,11 @@ function direct(cam,s,T,xs,lead,wide,replay,focusLane){
 function broadcastPlan(race){
  const shots=[], finish=race.rank[0]?.time??race.endTime, minimum=9, anticipation=2.25;
  const finishStart=Math.max(0,finish-5);
- const major=new Set(['Stumbling','Temper tantrum','Rearing','Falling','Fall','Collision','Jockey falls','Jockey remounting']);
- const events=race.events.filter(e=>e.chaosKey||major.has(e.kind)).slice();
- // Include physical stumbles that originate outside the random incident engine.
- for(let k=1;k<race.frames.length;k++)for(let id=0;id<race.frames[k].length;id++){
-  if(race.frames[k][id].state==='Stumbling'&&race.frames[k-1][id].state!=='Stumbling'&&!events.some(e=>e.id===id&&Math.abs(e.time-k/Hz)<1))
-   events.push({time:k/Hz,id,kind:'Stumbling'});
- }
+ // Minor mishaps play out within the current shot. Only significant
+ // incidents (including scripted chaos) may trigger editorial coverage.
+ const major=new Set(['Rearing','Falling','Fall','Collision','Jockey falls','Jockey remounting']);
+ const minor=new Set(['Stumbling','Temper tantrum']);
+ const events=race.events.filter(e=>!minor.has(e.kind)&&(e.chaosKey||major.has(e.kind)));
  const importance=e=>e.priority??(e.kind==='Falling'||e.kind==='Fall'||e.kind==='Jockey falls'?3:e.kind==='Rearing'||e.kind==='Collision'||e.kind==='Jockey remounting'?2:1);
  const incidents=events.map(e=>({...e,priority:importance(e),start:Math.max(0,e.time-(e.category==='Global'?.85:anticipation))})).filter(e=>e.time<finishStart).sort((a,b)=>a.start-b.start);
  const order=t=>race.frames[Math.min(race.frames.length-1,Math.max(0,Math.floor(t*Hz)))].map((h,id)=>({h,id})).filter(o=>o.h.state!=='Retired'&&o.h.state!=='Finished').sort((a,b)=>b.h.x-a.h.x);
