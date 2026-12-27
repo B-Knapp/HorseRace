@@ -193,7 +193,7 @@ async function init3(asset){
    }finally{dust.points.visible=dustVisible}
   }finally{r.setScissorTest(false);r.setViewport(0,0,w,h);r.setScissor(0,0,w,h)}
  }else{r.setScissorTest(false);r.setViewport(0,0,w,h);r.render(s,cam)}
- raceAudio?.tick({phase,t,remaining,race,presentation,cam})
+ raceAudio?.tick({phase,t,remaining,race,presentation,cam,betting:!!session})
  if(phase===2&&race?.rank.length)photoController.step(race)
  }
 }

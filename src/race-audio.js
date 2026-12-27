@@ -1,7 +1,7 @@
 // Runtime Foley is synchronized to the simulation; the ambient bed is a loop,
 // separate from the timed hoof/gate cues. Audio cannot affect race randomness.
 function createRaceAudio(){
- let ac=null,master=null,crowdGain=null,crowdSource=null,thump=null,clack=null,rocketNoise=null,enabled=true,volume=.72,lastTime=null,lastPhase=-1,lastRace=null,lastRemaining=false,lastParadeStep=-1,lastWinner=false
+ let ac=null,master=null,fxGain=null,commentary=null,crowdGain=null,crowdSource=null,thump=null,clack=null,rocketNoise=null,enabled=true,volume=.72,lastTime=null,lastPhase=-1,lastRace=null,lastRemaining=false,lastParadeStep=-1,lastWinner=false
  let loadFailed=false,readyPromise=null
  try{enabled=localStorage.getItem('itrf.sound.enabled')!=='false';const v=localStorage.getItem('itrf.sound.volume');if(v!==null&&Number.isFinite(+v))volume=clamp(+v,0,1)}catch{}
  function preferences(){
@@ -22,12 +22,18 @@ function createRaceAudio(){
  }
  async function unlock(){
   if(!enabled)return
-  if(ac){if(ac.state==='suspended')await ac.resume().catch(()=>{});return}
+  if(ac){if(ac.state==='suspended')await ac.resume().catch(()=>{});commentary?.preload();return}
   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return
   try{
    ac=new Audio();master=ac.createGain();master.gain.value=volume*.78
    const compressor=ac.createDynamicsCompressor();compressor.threshold.value=-16;compressor.ratio.value=3;master.connect(compressor);compressor.connect(ac.destination)
-   crowdGain=ac.createGain();crowdGain.gain.value=.01;crowdGain.connect(master)
+   fxGain=ac.createGain();fxGain.gain.value=1;fxGain.connect(master)
+   crowdGain=ac.createGain();crowdGain.gain.value=.01;crowdGain.connect(fxGain)
+   if(typeof createCommentary==='function'){
+    const voiceGain=ac.createGain();voiceGain.gain.value=1.2;voiceGain.connect(master)
+    commentary=createCommentary(ac,voiceGain,speaking=>fxGain.gain.setTargetAtTime(speaking?.36:1,ac.currentTime,speaking?.055:.22))
+    commentary.preload()
+   }
    thump=noiseBuffer('hoof');clack=noiseBuffer('metal');rocketNoise=noiseBuffer('rocket')
    await ac.resume()
    if(!readyPromise)readyPromise=fetch('./assets/trackside-crowd.mp3?v=0.10.1').then(r=>{if(!r.ok)throw Error('Crowd audio unavailable');return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(buffer=>{
@@ -36,19 +42,19 @@ function createRaceAudio(){
   }catch{loadFailed=true}
  }
  function gain(value){if(master&&ac)master.gain.setTargetAtTime(value,ac.currentTime,.07)}
- function setEnabled(value){enabled=value;preferences();gain(enabled?volume*.78:0);if(enabled)void unlock()}
+ function setEnabled(value){enabled=value;preferences();gain(enabled?volume*.78:0);if(enabled)void unlock();else commentary?.stop()}
  function setVolume(value){volume=clamp(value,0,1);preferences();gain(enabled?volume*.78:0)}
  function play(buffer,level,rate=1,pan=0,delay=0){
   if(!ac||!master||!enabled||ac.state!=='running'||!buffer||level<.002)return
   const source=ac.createBufferSource(),g=ac.createGain();source.buffer=buffer;source.playbackRate.value=rate;g.gain.value=level;source.connect(g)
-  if(ac.createStereoPanner){const stereo=ac.createStereoPanner();stereo.pan.value=clamp(pan,-1,1);g.connect(stereo);stereo.connect(master)}else g.connect(master)
+  if(ac.createStereoPanner){const stereo=ac.createStereoPanner();stereo.pan.value=clamp(pan,-1,1);g.connect(stereo);stereo.connect(fxGain)}else g.connect(fxGain)
   source.start(ac.currentTime+Math.max(0,delay))
  }
  function gateBell(){
   if(!ac||!enabled||ac.state!=='running')return
   for(let i=0;i<5;i++)play(clack,.14,.77+i*.11,(i-2)*.27,i*.032)
   const g=ac.createGain(),start=ac.currentTime
-  g.gain.setValueAtTime(.075,start);g.gain.exponentialRampToValueAtTime(.0001,start+.55);g.connect(master)
+  g.gain.setValueAtTime(.075,start);g.gain.exponentialRampToValueAtTime(.0001,start+.55);g.connect(fxGain)
   for(const [freq,level] of [[770,1],[1332,.24],[1931,.13]]){
    const o=ac.createOscillator(),amp=ac.createGain();o.frequency.value=freq;amp.gain.value=level;o.connect(amp);amp.connect(g);o.start(start);o.stop(start+.57)
   }
@@ -58,7 +64,7 @@ function createRaceAudio(){
   const o=ac.createOscillator(),g=ac.createGain(),start=ac.currentTime
   o.type='sine';o.frequency.setValueAtTime(from,start);o.frequency.exponentialRampToValueAtTime(to,start+duration)
   g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(level,start+.025);g.gain.exponentialRampToValueAtTime(.0001,start+duration)
-  o.connect(g);if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(master)}else g.connect(master)
+  o.connect(g);if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(fxGain)}else g.connect(fxGain)
   o.start(start);o.stop(start+duration+.01)
  }
  function chaosSound(e,impact,cam){
@@ -83,11 +89,12 @@ function createRaceAudio(){
   const m=cam.matrixWorld?.elements,pan=m?clamp((dx*m[0]+dz*m[2])/25,-.92,.92):0
   return {atten:1/(1+Math.pow(dist/23,1.45)),pan}
  }
- function tick({phase,t,remaining,race,presentation,cam,liveRate=1.5}){
+ function tick({phase,t,remaining,race,presentation,cam,betting=true,liveRate=1.5}){
   const newRace=race!==lastRace,changed=phase!==lastPhase,wasRemaining=lastRemaining
   if(newRace||changed||t<lastTime){lastTime=t;lastParadeStep=-1;lastWinner=false}
   lastRace=race;lastPhase=phase;lastRemaining=remaining>0
   if(!ac||!enabled||ac.state!=='running'){lastTime=t;return}
+  commentary?.tick({phase,t,remaining,race,presentation,betting})
   const winner=!!race?.rank?.length&&t>=race.rank[0].time
   const finish=phase===1&&!remaining&&race?.rank?.length&&race.rank[0].time-t<8
   const event=phase===1&&!remaining&&race?.events?.some(e=>e.time<=t&&e.time>t-1.5&&(e.chaosKey||['Falling','Jockey falls','Rearing','Collision'].includes(e.kind)))

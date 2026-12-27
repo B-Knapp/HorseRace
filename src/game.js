@@ -227,7 +227,7 @@ function tick(now){
  $('telemetry').textContent=phase?field[choice].name+'  /  '+h.state+'  /  '+Math.round(h.speed*3.6)+' km/h  /  '+Math.round(h.energy)+'% stamina':'G1 is the inside gate • Draw changes each race'
  ;(draw3||flat)(xs,lead,t,frame,remaining)
  if(typeof theaterControls==='function'&&theaterState!==phase){theaterState=phase;theaterControls()}
- if(typeof raceAudio!=='undefined'&&!draw3)raceAudio?.tick({phase,t,remaining,race,presentation:broadcastPresentation,cam:null})
+ if(typeof raceAudio!=='undefined'&&!draw3)raceAudio?.tick({phase,t,remaining,race,presentation:broadcastPresentation,cam:null,betting:!!session})
  requestAnimationFrame(tick)
 }
 session=readSession(storage);if(session)openRace();else{$('go').textContent='New game';$('go').disabled=true;$('stake').disabled=true;$('heading').textContent='BELLWEATHER PARK';showSetup()}

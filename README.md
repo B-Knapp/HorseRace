@@ -241,3 +241,13 @@ Use the camera selector below the broadcast during a race: **Stationary tracking
 The camera car is 14.5 m outside the nominal racing line and 2.7 m high. Its trajectory is generated from recorded runner progress with speed/acceleration limiting and a cubic spline across the oval joins; the field overview also has a smoothed centre. The 20% strip uses a scissored second pass of the already-posed scene and omits dust; only the main camera drives audio. Ordinary editorial holds are at least nine simulation seconds (six real seconds at live playback speed), subject to incident/finish interruptions.
 
 **0.18.1-dev:** Temper tantrums and stumbles no longer trigger dedicated camera cuts. Their animations, effects on the race and normal broadcast coverage remain unchanged.
+
+## 0.19.0-dev — British race commentary
+
+Frog Guy's 60 numbered calls, four parade introductions and carrot incident call (two takes each, 130 supplied recordings) are level-matched and packed into seven indexed mono MP3 banks by `tools/build-commentary.py`. Original recordings remain unchanged. `src/commentary-assets.js` is the generated timing index.
+
+The commentary director consumes observed race progress and incident timestamps independently of the camera and simulation PRNG. Calls expire when stale; only one can speak at a time; each line is used at most once per race; ordinary calls leave room for course milestones, lead changes and major incidents. The carrot call is specific to the carrot event. Voice playback runs at normal speech speed; sound effects and crowd audio duck gently while it speaks. The existing Sound button and Volume slider control both voice and effects.
+
+An introduction is selected during betting, following the browser's first audio-unlocking gesture. The current starting gate is already loaded: phrases 1–3 are catalogued but not called until the visual presentation supports them. Manual replays and camera comparisons do not reannounce old live events. Close automatic finish replays may retain finish commentary.
+
+Run `node test-commentary.cjs` (requires ffprobe) to check every audio segment, event timing, speech exclusivity and replay handling.
