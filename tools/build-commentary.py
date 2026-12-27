@@ -65,6 +65,54 @@ That has not gone entirely according to plan
 Well what a remarkable race that was
 We'll have the official result in a moment
 We're just waiting for the judge's verdict""".splitlines()
+event_phrases="""There's an enormous boot making its way onto the course
+Good heavens He's been given a tremendous kick
+Well that's certainly put a bit of pace into him
+I suspect the stewards will want a word about that
+The cow appears to be stopping for a moment
+Yes they're actually milking her During the race
+That's a rather inconvenient time for a dairy break
+And she's off again considerably lighter than before
+There appears to be a piano descending onto the course
+Oh and it's a direct hit
+A remarkably narrow escape from what looks like a grand piano
+I don't believe musical instruments are permitted on the track
+Something appears to have ignited behind one of the runners
+And he's absolutely flying along the outside
+The rockets appear to be having a little trouble
+That's an extraordinary turn of speed even for this field
+There's something rather unusual hovering over the racecourse
+Good gracious he's being lifted into the air
+We're still waiting for the return of one of our runners
+And he's been returned to us apparently none the worse for it
+There seems to be something scattered across the track
+Oh dear they're slipping about all over the place
+Conditions underfoot have deteriorated quite considerably
+One or two have negotiated the marbles rather well
+There appears to be a brick wall across the course
+Someone seems to have painted a tunnel on it
+Oh that's a rather abrupt end to his progress
+And remarkably they've gone straight through it
+There's a flock of sheep making its way across the track
+The leaders are having to give way to the local livestock
+Nobody seems particularly keen to hurry the sheep along
+And the course is clear again more or less
+One of the runners appears to have spotted a carrot
+And that's proved to be quite the incentive
+He's paying rather more attention to the carrot than the race
+He's finally got his carrot Well deserved I should think
+There appear to be several dogs in pursuit
+Well that's certainly encouraged him to get a move on
+He's taking a rather unconventional racing line
+The hounds have apparently decided they've had enough
+Something is happening to the surface of the track
+Good heavens the ground has opened up
+We've lost one of the runners down an enormous hole
+The remainder are doing their utmost to go around it
+There's a rather unusual arrangement of track up ahead
+And there he goes completely upside down
+Beautifully negotiated if somewhat unorthodox
+A slightly untidy landing but he's still in the race""".splitlines()
 def norm(s):return re.sub('[^a-z0-9]','',s.lower())
 def entries(zipname):
  with zipfile.ZipFile(root/zipname) as z:
@@ -83,11 +131,26 @@ pgroup={}
 for name,label,data in entries('PARADE INTROS.zip'):
  pgroup.setdefault(norm(label),[]).append((name,data))
 for i,(_,items) in enumerate(sorted(pgroup.items()),1):groups['intro'+str(i)]=items
-assert len(groups)==64,sorted(groups)
+for name,label,data in entries('EventDialog.zip'):
+ key=norm(label)
+ matches=['event'+str(i) for i,p in enumerate(event_phrases,1) if norm(p)==key or (len(key)>25 and norm(p).startswith(key))]
+ if len(matches)!=1:raise ValueError((name,matches))
+ groups.setdefault(matches[0],[]).append((name,data))
+assert len(groups)==112,sorted(groups)
 assert all(len(v)==2 for v in groups.values()),[(k,len(v)) for k,v in groups.items() if len(v)!=2]
 def decode(item):
  key,idx,name,data=item
- raw=subprocess.check_output(['ffmpeg','-v','error','-threads','1','-i','pipe:0','-ac','1','-ar','24000','-f','s16le','pipe:1'],input=data)
+ cmd=['ffmpeg','-v','error','-threads','1','-i','pipe:0','-ac','1','-ar','24000','-f','s16le','pipe:1']
+ try:raw=subprocess.check_output(cmd,input=data,stderr=subprocess.PIPE)
+ except subprocess.CalledProcessError:
+  # Some downloads contain two consecutive ID3 tags. Strip metadata only
+  # from the in-memory copy and decode the existing MP3 frames unchanged.
+  while data[:3]==b'ID3' and len(data)>=10:
+   size=0
+   for b in data[6:10]:size=(size<<7)|(b&127)
+   data=data[10+size+(10 if data[3]==4 and data[5]&16 else 0):]
+  raw=subprocess.check_output(cmd,input=data)
+  print('Recovered double-ID3 recording:',name)
  pcm=array.array('h',raw)
  # Trim excess silence only at boundaries, with breathing head/tail room.
  threshold=220; hits=[i for i,x in enumerate(pcm) if abs(x)>threshold]
@@ -100,6 +163,8 @@ def decode(item):
 jobs=[(k,i,n,d) for k,items in groups.items() for i,(n,d) in enumerate(items)]
 with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool: decoded={(k,i):(n,pcm) for k,i,n,pcm in pool.map(decode,jobs)}
 banks={'parade':['intro'+str(i) for i in range(1,5)],'gate':[str(i) for i in range(1,11)],'packA':[str(i) for i in range(11,21)],'packB':[str(i) for i in range(21,31)],'course':[str(i) for i in range(31,45)],'incidents':[str(i) for i in range(48,58)],'finish':[str(i) for i in [45,46,47,58,59,60]]}
+for i in range(0,48,8):
+ banks['events'+str(1+i//8)]=['event'+str(j) for j in range(i+1,i+9)]
 manifest={}
 for bank,keys in banks.items():
  pcm=array.array('h',[0]*4800)

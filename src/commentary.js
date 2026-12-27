@@ -45,6 +45,9 @@ function commentaryCues(race){
   prev=now;lastLead=lead.x
  }
  const seen=new Set()
+ for(const incident of race.incidents||[]){
+  if(typeof eventCommentaryCues==='function'&&eventCommentaryCues(race,incident,emit))seen.add(incident.uid??incident.key+':'+incident.focusId)
+ }
  for(const e of race.events||[]){
   if(e.chaosKey){
    const key=e.chaosUid??e.chaosKey+':'+e.id
@@ -63,7 +66,7 @@ function commentaryCues(race){
   if(a.state==='Recovering'&&b.state!=='Recovering'&&b.state!=='Retired'&&b.fallPose<.05)emit(k/Hz,[51],75,4)
  }
  for(const e of race.incidents||[]){
-  if(e.target==null||!Number.isFinite(e.end))continue
+  if(seen.has(e.uid??e.key+':'+e.focusId)||e.target==null||!Number.isFinite(e.end))continue
   const h=frames[Math.min(frames.length-1,Math.ceil(e.end*Hz))]?.[e.target]
   if(h&&h.state!=='Retired'&&h.state!=='Finished'&&h.speed>8)emit(e.end,[56],69,4)
  }
@@ -87,7 +90,7 @@ function createCommentary(ac,output,duck,assets=COMMENTARY_ASSETS){
   for(const bank of banks){
    if(loading.has(bank)||buffers.has(bank))continue
    loading.add(bank)
-   fetch('./assets/commentary/'+bank+'.mp3?v=0.19.1').then(r=>{if(!r.ok)throw Error(bank);return r.arrayBuffer()}).then(a=>ac.decodeAudioData(a)).then(b=>buffers.set(bank,b)).catch(()=>{}).finally(()=>loading.delete(bank))
+   fetch('./assets/commentary/'+bank+'.mp3?v=0.19.2').then(r=>{if(!r.ok)throw Error(bank);return r.arrayBuffer()}).then(a=>ac.decodeAudioData(a)).then(b=>buffers.set(bank,b)).catch(()=>{}).finally(()=>loading.delete(bank))
   }
  }
  function stop(){
