@@ -32,6 +32,10 @@ function renderStandings(frame,t,force=false){
  }).join('')
 }
 let theaterState=-1
+let cameraPath=[],cameraMode='moving';
+const cameraSelector=$('cameraMode'),compareButton=$('cameraCompare')
+if(cameraSelector){cameraSelector.value=cameraMode;cameraSelector.onchange=()=>{cameraMode=cameraSelector.value;overview=false}}
+if(compareButton)compareButton.onclick=()=>{if(phase===2&&race){overview=false;startReplay({kind:'Comparison',from:0,to:race.endTime})}else if(phase===3&&replayClip?.kind==='Comparison'){start=performance.now()}}
 let shotPlan=[],currentShot={kind:'Start'},gateShot={kind:'Start'},winnerShot={kind:'Finish'},replayClip=null,replayShot=null,halfwaySplit=null,overview=false,broadcastPresentation=null,resultStart=0,photoController=null,paradeStart=performance.now()
 let session=null,activePlayer=-1,tickets=[],outcomes=[],num=0,field=createField(),choice=0,phase=0,start,race,draw3,ready=false,pricing=false
 const view=$('view'),ctx=view.getContext('2d')
@@ -138,7 +142,7 @@ function beginRace(){
  activePlayer=-1;phase=1;ready=false;overview=false
  $('result').textContent='';$('stake').disabled=$('go').disabled=$('newGame').disabled=true;$('skipBet').hidden=true;$('go').textContent='At the gate…'
  $('ticket').textContent=tickets.filter(Boolean).length+' / '+session.players.length+' tickets locked'
- showStandings(true);renderPlayers();race=simulate(field);shotPlan=broadcastPlan(race);halfwaySplit=firstCrossing(race.frames,LAP);start=performance.now();renderStandings(initial(field),0,true)
+ showStandings(true);renderPlayers();race=simulate(field);cameraPath=cameraCarPath(race);shotPlan=broadcastPlan(race);halfwaySplit=firstCrossing(race.frames,LAP);start=performance.now();renderStandings(initial(field),0,true)
  if(shotPlan[0]?.kind==='Start')shotPlan[0].mount=gateShot.mount
  if(race.rank.length)winnerShot={kind:'Winner',id:race.rank[0].id}
 }
@@ -195,7 +199,7 @@ function tick(now){
    t=Math.min(race.endTime,Math.max(0,elapsed-GATE_PRESENTATION_MS)*LIVE_RATE)
    if(t>=race.endTime){finish(now);if(phase===3)t=replayClip.from}
   }else if(phase===3){
-   t=Math.min(replayClip.to,replayClip.from+elapsed*REPLAY_RATE)
+   t=Math.min(replayClip.to,replayClip.from+elapsed*(replayClip.kind==='Comparison'?LIVE_RATE:REPLAY_RATE))
    if(t>=replayClip.to){endReplay();t=race.endTime}
   }else t=race.endTime
   frame=recordedFrame(race,t)
@@ -209,8 +213,13 @@ function tick(now){
  }
  let xs=frame.map(h=>h.x),lead=Math.max(...xs)
  if(phase===1){const label=remaining?'At the gate…':'Racing…';if($('go').textContent!==label)$('go').textContent=label}
- currentShot=phase===3?replayShot:phase===2?winnerShot:phase===1&&!remaining?broadcastShot(shotPlan,t,lead):gateShot
+ const comparison=phase===3&&replayClip?.kind==='Comparison'
+ currentShot=phase===3?(comparison?broadcastShot(shotPlan,t,lead):replayShot):phase===2?winnerShot:phase===1&&!remaining?broadcastShot(shotPlan,t,lead):gateShot
  const graphics=broadcastInfo({phase,t,race,field,frame,number:num,remaining,clip:replayClip,shot:currentShot,split:halfwaySplit,parade,pricing,bettingOpen:ready&&activePlayer>=0,enclosure:broadcastPresentation?.kind==='enclosure'})
+ if(comparison){graphics.status='REPLAY';graphics.clockLabel='RACE TIME'}
+ if((phase===1&&!remaining||comparison)&&!overview&&movingShot(currentShot)&&cameraMode!=='stationary')graphics.camera='Camera car'
+ if(cameraSelector){cameraSelector.hidden=!draw3;cameraSelector.disabled=phase===3&&!comparison}
+ if(compareButton){compareButton.hidden=!draw3||(phase!==2&&!comparison);compareButton.textContent=comparison?'Restart race comparison':'Compare camera replay'}
  if(overview&&phase!==3&&(!broadcastPresentation||broadcastPresentation.kind==='parade'))graphics.camera='Course overview'
  renderBroadcast(graphics)
  if(phase)renderStandings(frame,t)

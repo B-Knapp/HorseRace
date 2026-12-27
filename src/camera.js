@@ -50,19 +50,20 @@ function broadcastPlan(race){
   const urgent=incidents.filter(e=>e.start<=t+.001&&e.time>=t).sort((a,b)=>b.priority-a.priority||a.time-b.time)[0];
   let shot;
   if(urgent)shot={kind:'Incident',id:urgent.id,label:urgent.kind,focusX:urgent.focusX,chaosKey:urgent.chaosKey};
-  else if(!shots.length)shot={kind:'Start'};
+  else if(!shots.length)shot={kind:'Tracking'};
   else{
    const now=order(t),before=order(t-4),leader=now[0];
    if(leader&&before[0]&&leader.id!==before[0].id&&previous!=='Overtake')shot={kind:'Overtake',id:leader.id};
    else if(leader&&now[1]&&leader.h.x-now[1].h.x<4&&previous!=='Battle')shot={kind:'Battle',id:leader.id};
-   else shot={kind:previous==='Tracking'?(shots.length%2?'Grandstand':'Rail'):'Tracking'};
+   else shot={kind:previous==='Tracking'?(curve(leader?.h.x||0)?'Rail':((leader?.h.x||0)%LAP<320?'Infield':'Grandstand')):'Tracking'};
   }
   const gag=urgent?.chaosKey?race.incidents?.find(e=>e.uid===urgent.chaosUid):null;
   const cover=gag?Math.min(gag.end,gag.start+(gag.category==='Global'?12:10))+.25:0;
-  let end=Math.min(finishStart,Math.max(cover,t+(urgent?minimum:previous==='Tracking'?minimum:12)));
-  const next=incidents.find(e=>e.start>t+.001&&e.start<end&&(!urgent||e.priority>urgent.priority));
+  let end=Math.min(finishStart,Math.max(cover,t+(urgent?minimum:shot.kind==='Start'?minimum:movingShot(shot)?21:12)));
+  const next=incidents.find(e=>e.start>t+.001&&e.start<end&&(!urgent||e.priority>urgent.priority)&&(e.priority>=2||e.start-t>=minimum));
   if(next)end=next.start;
-  shots.push({...shot,start:t,end});previous=shot.kind;t=end;
+  const at=race.frames[Math.min(race.frames.length-1,Math.floor(t*Hz))];
+  shots.push({...shot,start:t,end,mount:stationaryMount(shot,at)});previous=shot.kind;t=end;
  }
  shots.push({kind:'Finish',start:finishStart,end:Infinity});
  return shots;
@@ -83,6 +84,14 @@ function startCameraFraming(frame,lead){
  const [x,z]=track(lead-1-.85*blend,blend*lane/Math.max(total,1e-6))
  return {x,z,width:23+9*blend}
 }
+function stationaryMount(shot,frame){
+ const h=frame[shot.id]||frame.reduce((a,b)=>b.x>a.x?b:a)
+ if(shot.kind==='Start'){const [cx,cz]=track(15,18);return [cx,4.8,cz]}
+ const globalFocus=Number.isFinite(shot.focusX),focusM=globalFocus?shot.focusX+(shot.chaosKey==='marbles'?9:shot.chaosKey==='sinkhole'?3:0):h.x
+ const m=globalFocus?focusM+16:shot.kind==='Winner'?h.x+9:h.x+Math.min(85,Math.max(25,h.speed*3))
+ const [cx,cz]=track(m,shot.kind==='Rail'?12:shot.kind==='Infield'?-37:shot.kind==='Grandstand'?34:shot.kind==='Winner'?12:23)
+ return [cx,shot.kind==='Rail'?2.4:shot.kind==='Infield'?4.5:shot.kind==='Grandstand'?10:shot.kind==='Winner'?3.4:shot.chaosKey==='sinkhole'?8:5.5,cz]
+}
 // Period television coverage: stationary trackside cameras on tripods and towers.
 function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  const xs=frame.map(h=>h.x);
@@ -93,15 +102,8 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  const opening=shot.kind==='Start'?startCameraFraming(frame,lead):null;
  const globalFocus=Number.isFinite(shot.focusX),focusM=globalFocus?shot.focusX+(shot.chaosKey==='marbles'?9:shot.chaosKey==='sinkhole'?3:0):h.x
  const [x,z]=opening?[opening.x,opening.z]:globalFocus?track(focusM):focusRider?track(h.riderX,h.riderY):track(h.x-1.85,h.y);
- // Select a physical camera once per editorial shot, then pan and zoom only.
- if(!shot.mount){
-  if(shot.kind==='Start'){const [cx,cz]=track(15,18);shot.mount=[cx,4.8,cz]}
-  else{
-  const m=globalFocus?focusM+16:shot.kind==='Winner'?h.x+9:h.x+Math.min(85,Math.max(25,h.speed*3));
-  const [cx,cz]=track(m,shot.kind==='Rail'?10:shot.kind==='Grandstand'?34:shot.kind==='Winner'?12:23);
-  shot.mount=[cx,shot.kind==='Rail'?2.4:shot.kind==='Grandstand'?10:shot.kind==='Winner'?3.4:shot.chaosKey==='sinkhole'?8:5.5,cz];
-  }
- }
+ // Fixed physical mount is selected from the recorded shot-start frame.
+ if(!shot.mount)shot.mount=stationaryMount(shot,frame);
  const [cx,cy,cz]=shot.mount;
  cam.position.set(cx,cy,cz);
  const focusY=globalFocus?2.1:shot.chaosKey==='ufo'?7:shot.chaosKey==='loop'?4.2:shot.chaosKey==='boot'?4.3:shot.chaosKey==='piano'?3.8:1.4+(h.air||0)*.75
@@ -110,4 +112,102 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  const width=opening?opening.width:shot.kind==='Incident'?(globalFocus?38:shot.chaosKey==='ufo'?32:shot.chaosKey==='loop'?27:shot.chaosKey==='hounds'?22:shot.chaosKey==='milk'?15:shot.chaosKey==='carrot'?12:shot.chaosKey==='boot'?32:shot.chaosKey==='piano'?26:18):shot.kind==='Winner'?13:32;
  cam.fov=Math.max(12,Math.min(65,2*Math.atan(width/(2*Math.max(.5,cam.aspect)*Math.max(1,distance)))*180/Math.PI));
  cam.updateProjectionMatrix();
+}
+
+// Camera car follows a continuous, recorded rail coordinate, not a horse transform.
+// Work in unwrapped race metres so crossing the lap seam never resets the rig.
+function cameraCarPath(race){
+ const samples=[],step=1/Hz
+ let position=-1.85,velocity=0,aim=position,lane=0,width=24,upper=null
+ for(const frame of race.frames){
+  const active=frame.filter(h=>h.state!=='Retired'&&h.state!=='Finished')
+  const pack=active.length?active:frame.filter(h=>h.state!=='Retired')
+  const runners=pack.length?pack:frame
+  const front=Math.max(...runners.map(h=>h.x)),weights=runners.map(h=>Math.exp(-Math.max(0,front-h.x)/22))
+  const sum=weights.reduce((a,b)=>a+b,0)
+  const centre=runners.reduce((s,h,i)=>s+(h.x-1.85)*weights[i],0)/sum
+  const pace=runners.reduce((s,h,i)=>s+Math.max(0,h.speed||0)*weights[i],0)/sum
+  const lateral=runners.reduce((s,h,i)=>s+h.y*weights[i],0)/sum
+  // Feed-forward pack speed, plus a damped positional correction. Acceleration
+  // is deliberately limited; a sudden surge or retirement is not a teleport.
+  const desired=clamp(pace+(centre-position)*.55,0,37)
+  velocity+=clamp((desired-velocity)*1.45,-8,8)*step
+  position+=velocity*step
+  aim+=(centre-aim)*(1-Math.exp(-step*2.1))
+  lane+=(lateral-lane)*(1-Math.exp(-step*.9))
+  const span=front-Math.min(...runners.map(h=>h.x))
+  const desiredWidth=clamp(24+span*.32,24,40)
+  width+=(desiredWidth-width)*(1-Math.exp(-step*.65))
+  const field=frame.filter(h=>h.state!=='Retired'&&(h.sinkDepth||0)<4.8)
+  const bounds=overviewBounds(field.length?field:frame)
+  if(!upper)upper={...bounds}
+  else for(const key of Object.keys(bounds))upper[key]+=(bounds[key]-upper[key])*(1-Math.exp(-step*1.25))
+  samples.push({position,aim,lane,width,velocity,...upper})
+ }
+ return samples
+}
+function carSample(samples,t){
+ const f=clamp(t*Hz,0,samples.length-1),k=Math.floor(f),a=samples[k],b=samples[k+1]||a
+ return Object.fromEntries(Object.keys(a).map(key=>[key,a[key]+(b[key]-a[key])*(f-k)]))
+}
+// Averaging nearby points rounds the offset lane at the straight/bend joins.
+// This removes the instantaneous lateral-rail speed change of the raw oval.
+function cameraRail(m,lane){
+ const step=4,k=Math.floor(m/step),u=m/step-k,v=1-u
+ const weights=[v*v*v/6,(3*u*u*u-6*u*u+4)/6,(-3*u*u*u+3*u*u+3*u+1)/6,u*u*u/6]
+ const points=weights.map((_,i)=>track((k+i-1)*step,lane))
+ return [0,1].map(axis=>points.reduce((sum,p,i)=>sum+p[axis]*weights[i],0))
+}
+function cameraCarSpec(sample,aspect){
+ const center=sample.position,lead=clamp(sample.aim-center,-6,6)
+ const [cx,cz]=cameraRail(center+2.5,14.5)
+ const [tx,tz]=cameraRail(center+lead,sample.lane*.4)
+ const cy=2.7,ty=1.45,distance=Math.hypot(cx-tx,cy-ty,cz-tz)
+ const fov=clamp(2*Math.atan(sample.width/(2*Math.max(.55,aspect)*distance))*180/Math.PI,23,76)
+ return {cx,cy,cz,tx,ty,tz,fov}
+}
+// Upper strip follows the live field (not isolated retired runners). Fit both
+// projected axes, including a safety envelope for tall costumes and animals.
+function overviewBounds(active){
+ const points=active.map(h=>track(h.x-1.85,h.y))
+ const minX=Math.min(...points.map(p=>p[0])),maxX=Math.max(...points.map(p=>p[0]))
+ const minZ=Math.min(...points.map(p=>p[1])),maxZ=Math.max(...points.map(p=>p[1]))
+ return {upperX:(minX+maxX)/2,upperZ:(minZ+maxZ)/2,upperM:(Math.max(...active.map(h=>h.x))+Math.min(...active.map(h=>h.x)))/2,upperSpread:Math.hypot(maxX-minX,maxZ-minZ)}
+}
+function fieldOverviewSpec(frame,aspect,sample){
+ const eligible=frame.filter(h=>h.state!=='Retired'&&(h.sinkDepth||0)<4.8)
+ const active=eligible.length?eligible:frame
+ const points=active.map(h=>track(h.x-1.85,h.y))
+ const {upperX:tx,upperZ:tz,upperM,upperSpread:spread}=sample||overviewBounds(active),ty=1.8
+ const [, ,yaw]=track(upperM)
+ const nx=Math.sin(yaw),nz=Math.cos(yaw),rx=nz,rz=-nx
+ const cy=clamp(8+spread*.075,8,19)
+ // Fixed modest elevation; adjust road distance before widening the lens.
+ let distance=Math.max(18,spread*.46),fov=30
+ for(let pass=0;pass<12;pass++){
+  const hyp=Math.hypot(distance,cy-ty),s=(cy-ty)/hyp,c=distance/hyp
+  let required=0
+  for(const [x,z] of points){
+   const dx=x-tx,dz=z-tz,out=dx*nx+dz*nz,side=dx*rx+dz*rz
+   for(const y of [0,4.6]){
+    const dy=y-ty,depth=hyp-out*c-dy*s,vertical=dy*c-out*s
+    required=Math.max(required,(Math.abs(side)+2.4)/(Math.max(.5,depth)*aspect),(Math.abs(vertical)+.5)/Math.max(.5,depth))
+   }
+  }
+  fov=2*Math.atan(Math.max(required*1.10,spread*.36/(hyp*aspect)))*180/Math.PI
+  if(fov<=47)break
+  distance*=1.28
+ }
+ return {cx:tx+nx*distance,cy,cz:tz+nz*distance,tx,ty,tz,fov:clamp(fov,10,65)}
+}
+function applyCameraSpec(cam,s,T,spec){
+ if(!s.fog)s.fog=new T.Fog(0xc1d8de,100,410)
+ cam.position.set(spec.cx,spec.cy,spec.cz);cam.lookAt(spec.tx,spec.ty,spec.tz)
+ cam.fov=spec.fov;cam.updateProjectionMatrix()
+}
+function movingShot(shot){return ['Tracking','Battle','Overtake'].includes(shot?.kind)}
+// Pixel-independent layout; renderer uses one canvas and one scene.
+function broadcastViewports(w,h,split){
+ const strip=split?Math.round(h*.20):0
+ return {main:{x:0,y:0,w,h:h-strip},upper:strip?{x:0,y:h-strip,w,h:strip}:null}
 }

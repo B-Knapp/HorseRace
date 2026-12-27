@@ -30,7 +30,7 @@ function flat(xs,lead,t,frame){
  })
 }
 async function init3(asset){
- const T=asset.T,s=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,650),r=new T.WebGLRenderer({antialias:true})
+ const T=asset.T,s=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,650),upperCam=new T.PerspectiveCamera(30,1,.1,650),r=new T.WebGLRenderer({antialias:true})
  r.setPixelRatio(Math.min(devicePixelRatio,asset.fittedJockeys?1.5:2));s.background=new T.Color(0xb6d6e6);s.fog=new T.Fog(0xc1d8de,100,410)
  const hemi=new T.HemisphereLight(0xe6f1ff,0x85966e,1.45);hemi.layers.enable(1);s.add(hemi)
  let sun=new T.DirectionalLight(0xfff0d7,1.95);sun.position.set(-8,13,6);sun.layers.enable(1);s.add(sun)
@@ -125,7 +125,13 @@ async function init3(asset){
  draw3=(xs,lead,t,frame,remaining)=>{
  let w=canvas.clientWidth,h=canvas.clientHeight
  if(canvas.width!==Math.floor(w*r.getPixelRatio())||canvas.height!==Math.floor(h*r.getPixelRatio()))r.setSize(w,h,false)
- cam.aspect=w/h;cam.updateProjectionMatrix()
+ const comparison=phase===3&&replayClip?.kind==='Comparison'
+ const racing=(phase===1&&!remaining)||comparison
+ const split=racing&&!overview&&cameraMode==='split'&&w>0&&h>0
+ const panes=broadcastViewports(w,h,split)
+ cam.aspect=w/Math.max(1,panes.main.h);cam.updateProjectionMatrix()
+ const screen=$('broadcastScreen');screen.classList.toggle('split-view',split)
+
  const preview=inspect&&phase===0,presentation=broadcastPresentation
  $('broadcastScreen').classList.toggle('lab',preview)
  gate.pose(t,phase===0)
@@ -156,6 +162,8 @@ async function init3(asset){
  $('angle').disabled=phase===3||presentation?.kind==='enclosure'
  $('angle').textContent=overview?'Broadcast':'Oval view'
  if(presentation&&!preview&&(!overview||presentation.kind!=='parade'))presentationCamera(cam,s,T,presentation)
+ else if(racing&&!overview&&cameraMode!=='stationary'&&movingShot(currentShot)&&cameraPath.length)
+  applyCameraSpec(cam,s,T,cameraCarSpec(carSample(cameraPath,t),cam.aspect))
  else editorialCamera(cam,s,T,frame,lead,overview&&phase!==3,false,currentShot)
  if(preview){
   const incident=+previewSelect.value>=16
@@ -166,8 +174,25 @@ async function init3(asset){
  chaosVisuals.draw((phase===1||phase===3)&&!remaining&&!preview?race:null,t,frame,horses.map((variants,i)=>variants[field[i].species]||variants.horse))
  const excitement=phase===2?.95:phase===1&&!remaining&&DISTANCE-lead<100?.88:phase===1?.32:.12
  crowd.draw(performance.now()/1000,excitement)
- dust.draw(race?.frames,t,cam,canvas.height,(phase===1||phase===3)&&!remaining&&!preview)
- r.render(s,cam)
+ dust.draw(race?.frames,t,cam,panes.main.h*r.getPixelRatio(),(phase===1||phase===3)&&!remaining&&!preview)
+ // Scissored passes use the same already-posed scene. Restore full viewport
+ // before anything else renders (including incremental slit-scan photography).
+ if(panes.upper){
+  const {main,upper}=panes
+  upperCam.aspect=upper.w/upper.h
+  applyCameraSpec(upperCam,s,T,fieldOverviewSpec(frame,upperCam.aspect,cameraPath.length?carSample(cameraPath,t):null))
+  try{
+   r.setScissorTest(true)
+   r.setViewport(main.x,main.y,main.w,main.h);r.setScissor(main.x,main.y,main.w,main.h)
+   r.render(s,cam)
+   // Dust and animation are computed once; omit tiny particles in the wide strip.
+   const dustVisible=dust.points.visible;dust.points.visible=false
+   try{
+    r.setViewport(upper.x,upper.y,upper.w,upper.h);r.setScissor(upper.x,upper.y,upper.w,upper.h)
+    r.render(s,upperCam)
+   }finally{dust.points.visible=dustVisible}
+  }finally{r.setScissorTest(false);r.setViewport(0,0,w,h);r.setScissor(0,0,w,h)}
+ }else{r.setScissorTest(false);r.setViewport(0,0,w,h);r.render(s,cam)}
  raceAudio?.tick({phase,t,remaining,race,presentation,cam})
  if(phase===2&&race?.rank.length)photoController.step(race)
  }

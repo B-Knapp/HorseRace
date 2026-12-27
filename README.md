@@ -234,3 +234,8 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 ## 0.17.1 – Collapsible racer attributes
 
 - The betting attributes panel starts collapsed. Show/hide it with one button; selecting another entrant keeps the current visibility state. It resets closed for each new race and never replaces live race standings.
+
+### Broadcast camera evaluation (0.18.0-dev)
+Use the camera selector below the broadcast during a race: **Stationary tracking** keeps the tripod/pan-and-zoom style, **Moving tracking** (default) puts the main camera on a low travelling rail rig, and **Moving + overview** adds a field strip covering the upper 20% of the screen. Fixed gate, incident, infield, rail, grandstand and finish cameras are shared across modes. After the result, **Compare camera replay** plays the same recorded race at live speed without settling tickets again. Switch modes mid-replay or restart the replay to compare the same section. The existing slow-motion incident and finish replays are unaffected.
+
+The camera car is 14.5 m outside the nominal racing line and 2.7 m high. Its trajectory is generated from recorded runner progress with speed/acceleration limiting and a cubic spline across the oval joins; the field overview also has a smoothed centre. The 20% strip uses a scissored second pass of the already-posed scene and omits dust; only the main camera drives audio. Ordinary editorial holds are at least nine simulation seconds (six real seconds at live playback speed), subject to incident/finish interruptions.

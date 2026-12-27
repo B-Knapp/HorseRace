@@ -168,6 +168,16 @@ eval(['field','race','chaos','jockey','market','camera','runner-motion','standin
  assert.equal(session.players[0].balance,settle(10000,100,field[3].odds[2],pays(race.rank,3,2)))
  assert.equal(session.players[1].balance,settle(10000,250,field[0].odds[0],pays(race.rank,0,0)))
  const balance=session.players.map(p=>p.balance);assert.deepEqual(readSession(storage),session)
+ const sameRace=race,originalRank=JSON.stringify(race.rank),cameraRecording=cameraPath
+ $('cameraCompare').onclick();assert.equal(phase,3);assert.equal(replayClip.kind,'Comparison')
+ for(const mode of ['stationary','moving','split']){
+  $('cameraMode').value=mode;$('cameraMode').onchange();assert.equal(cameraMode,mode)
+  tick(start+1000);assert.equal($('tvStatus').textContent,'REPLAY');assert.equal(race,sameRace);assert.equal(cameraPath,cameraRecording)
+ }
+ $('cameraCompare').onclick();tick(start+100);assert.equal(phase,3)
+ $('skipReplay').onclick();assert.equal(phase,2);assert.equal(JSON.stringify(race.rank),originalRank)
+ assert.deepEqual(session.players.map(p=>p.balance),balance);assert.deepEqual(readSession(storage),session)
+
  if(incidentReplayClip(race)){ $('incidentReplay').onclick();assert.equal(phase,3);assert.equal(replayClip.kind,'Incident');tick(start+10);assert.equal($('tvStatus').textContent,'REPLAY');$('skipReplay').onclick();assert.equal(phase,2) }
  $('replay').onclick();assert.equal(phase,3);tick(start-8);assert.equal($('tvStatus').textContent,'REPLAY');tick(start+(replayClip.to-replayClip.from)/REPLAY_RATE+10)
  assert.deepEqual(session.players.map(p=>p.balance),balance);assert.equal(phase,2)
