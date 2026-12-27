@@ -50,8 +50,7 @@ function commentaryCues(race){
    const key=e.chaosUid??e.chaosKey+':'+e.id
    if(seen.has(key))continue
    seen.add(key)
-   if(e.chaosKey==='carrot')emit(e.time,['carrot'],106,10)
-   else emit(e.time,[54,55,57],96,5)
+   emit(e.time,[54,55,57],96,5)
    if(e.category==='Global')emit(e.time+2,[53],60,5)
   }else if(e.kind==='Jockey falls')emit(e.time,[49],101,5)
   else if(e.kind==='Falling'||e.kind==='Fall')emit(e.time+.65,[50,48],97,4)
@@ -88,7 +87,7 @@ function createCommentary(ac,output,duck,assets=COMMENTARY_ASSETS){
   for(const bank of banks){
    if(loading.has(bank)||buffers.has(bank))continue
    loading.add(bank)
-   fetch('./assets/commentary/'+bank+'.mp3?v=0.19.0').then(r=>{if(!r.ok)throw Error(bank);return r.arrayBuffer()}).then(a=>ac.decodeAudioData(a)).then(b=>buffers.set(bank,b)).catch(()=>{}).finally(()=>loading.delete(bank))
+   fetch('./assets/commentary/'+bank+'.mp3?v=0.19.1').then(r=>{if(!r.ok)throw Error(bank);return r.arrayBuffer()}).then(a=>ac.decodeAudioData(a)).then(b=>buffers.set(bank,b)).catch(()=>{}).finally(()=>loading.delete(bank))
   }
  }
  function stop(){

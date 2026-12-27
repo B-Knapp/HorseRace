@@ -2,9 +2,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),cp=require('nod
 const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
 eval(['race','commentary-assets','commentary'].map(read).join('\n')+`
 ;(async()=>{
- assert.equal(Object.keys(COMMENTARY_ASSETS).length,65)
+ assert.equal(Object.keys(COMMENTARY_ASSETS).length,64)
  const all=Object.entries(COMMENTARY_ASSETS).flatMap(([id,clips])=>clips.map(c=>({...c,id})))
- assert.equal(all.length,130)
+ assert.equal(all.length,128)
  for(const bank of new Set(all.map(c=>c.bank))){
   const length=Number(cp.execFileSync('ffprobe',['-v','error','-show_entries','format=duration','-of','csv=p=0','assets/commentary/'+bank+'.mp3'],{encoding:'utf8'}))
   const clips=all.filter(c=>c.bank===bank).sort((a,b)=>a.start-b.start)
@@ -15,7 +15,8 @@ eval(['race','commentary-assets','commentary'].map(read).join('\n')+`
  const original=JSON.stringify(race),cues=commentaryCues(race)
  assert.equal(JSON.stringify(race),original)
  assert.deepEqual(cues,commentaryCues(race))
- assert.equal(cues.find(c=>c.ids.includes('carrot')).at,10)
+ assert(!COMMENTARY_ASSETS.carrot);assert(cues.some(c=>c.at===10&&c.ids.includes('54')&&c.ids.includes('55')))
+ assert(!cues.some(c=>c.ids.includes('carrot')))
  assert.equal(cues.find(c=>c.ids.includes('49')).at,18)
  assert(cues.find(c=>c.ids.includes('45')).at>=30)
  assert(cues.find(c=>c.ids.includes('47')).at>=30.1)
@@ -39,14 +40,14 @@ eval(['race','commentary-assets','commentary'].map(read).join('\n')+`
  step(26,{phase:1,t:0,remaining:0,race})
  assert(['6','7'].includes(calls.at(-1).id))
  const has=(id)=>calls.some(c=>c.id===id)
- for(let n=1;n<=200;n++){const t=n*.15;step(26+n/10,{phase:1,t,remaining:0,race});if(t<10)assert(!has('carrot'));if(t<18)assert(!has('49'));if(t<30)assert(!has('45')&&!has('46')&&!has('47'))}
- assert(has('carrot'));assert.equal(calls.filter(c=>c.id==='carrot').length,1)
+ for(let n=1;n<=200;n++){const t=n*.15;step(26+n/10,{phase:1,t,remaining:0,race});if(t<10)assert(!has('54')&&!has('55')&&!has('57'));if(t<18)assert(!has('49'));if(t<30)assert(!has('45')&&!has('46')&&!has('47'))}
+ assert(['54','55','57'].some(has));assert(!has('carrot'))
  for(let n=1;n<70;n++)step(46+n/10,{phase:2,t:race.endTime,remaining:0,race})
  const before=calls.length
  for(let n=0;n<100;n++)step(54+n/10,{phase:3,t:n*.15,remaining:0,race})
  assert.equal(calls.length,before)
  voice.stop();assert(!ducking)
  global.fetch=oldFetch
- console.log('130 audio segments, observed-event cues, introductions, launch, carrot timing, no early finish spoilers, no overlapping voice, manual replay silence passed')
+ console.log('128 audio segments, observed-event cues, introductions, launch, generic incident timing, no early finish spoilers, no overlapping voice, manual replay silence passed')
 })().catch(e=>{console.error(e);process.exitCode=1})
 `)

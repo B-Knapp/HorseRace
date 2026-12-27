@@ -251,3 +251,5 @@ The commentary director consumes observed race progress and incident timestamps 
 An introduction is selected during betting, following the browser's first audio-unlocking gesture. The current starting gate is already loaded: phrases 1–3 are catalogued but not called until the visual presentation supports them. Manual replays and camera comparisons do not reannounce old live events. Close automatic finish replays may retain finish commentary.
 
 Run `node test-commentary.cjs` (requires ffprobe) to check every audio segment, event timing, speech exclusivity and replay handling.
+
+**0.19.1-dev:** Removed the original carrot-specific voice takes from the published audio bank pending replacement. The carrot event temporarily uses the generic unusual-incident calls.

@@ -83,8 +83,7 @@ pgroup={}
 for name,label,data in entries('PARADE INTROS.zip'):
  pgroup.setdefault(norm(label),[]).append((name,data))
 for i,(_,items) in enumerate(sorted(pgroup.items()),1):groups['intro'+str(i)]=items
-groups['carrot']=[(n,d) for n,_,d in entries('EventCarrot.zip')]
-assert len(groups)==65,sorted(groups)
+assert len(groups)==64,sorted(groups)
 assert all(len(v)==2 for v in groups.values()),[(k,len(v)) for k,v in groups.items() if len(v)!=2]
 def decode(item):
  key,idx,name,data=item
@@ -100,7 +99,7 @@ def decode(item):
  return key,idx,name,pcm
 jobs=[(k,i,n,d) for k,items in groups.items() for i,(n,d) in enumerate(items)]
 with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool: decoded={(k,i):(n,pcm) for k,i,n,pcm in pool.map(decode,jobs)}
-banks={'parade':['intro'+str(i) for i in range(1,5)],'gate':[str(i) for i in range(1,11)],'packA':[str(i) for i in range(11,21)],'packB':[str(i) for i in range(21,31)],'course':[str(i) for i in range(31,45)],'incidents':[str(i) for i in range(48,58)]+['carrot'],'finish':[str(i) for i in [45,46,47,58,59,60]]}
+banks={'parade':['intro'+str(i) for i in range(1,5)],'gate':[str(i) for i in range(1,11)],'packA':[str(i) for i in range(11,21)],'packB':[str(i) for i in range(21,31)],'course':[str(i) for i in range(31,45)],'incidents':[str(i) for i in range(48,58)],'finish':[str(i) for i in [45,46,47,58,59,60]]}
 manifest={}
 for bank,keys in banks.items():
  pcm=array.array('h',[0]*4800)
