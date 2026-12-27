@@ -22,7 +22,7 @@ function flat(xs,lead,t,frame){
  xs.forEach((m,i)=>{
  if((phase===1||phase===3)&&frame[i].sinkDepth>=4.8)return
 
- let [x,z]=broadcastPresentation?.kind==='parade'?[broadcastPresentation.positions[i].x,broadcastPresentation.positions[i].z]:track(m,frame[i].y*1.8)
+ let [x,z]=broadcastPresentation?.positions?[broadcastPresentation.positions[i].x,broadcastPresentation.positions[i].z]:track(m,frame[i].y*1.8)
  c.beginPath();c.arc(x,z,1.35,0,7);c.fillStyle=colors[i];c.fill()
  c.lineWidth=i===choice?.75:.24;c.strokeStyle=i===choice?'#fff':'#132e26';c.stroke()
  if((phase===1||phase===3)&&activeChaos(race,t).some(e=>e.target===i)){c.beginPath();c.arc(x,z,2.4,0,7);c.strokeStyle='#ffdb5d';c.lineWidth=.55;c.stroke()}
@@ -76,7 +76,7 @@ async function init3(asset){
  s.add(inst)
  }
  const crowdLabel=document.getElementById("crowdBuild");if(crowdLabel)crowdLabel.textContent=spectatorModels?"Detailed spectators":"Classic spectators"
- const gate=makeStartingGate(T,s,part)
+ const gate=makeStartingGate(T,s,part),attendants=makeGateAttendants(T,s,part,spectatorModels)
  const horses=makeStable(T,s,part,asset)
  const dust=makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s)
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
@@ -134,7 +134,8 @@ async function init3(asset){
 
  const preview=inspect&&phase===0,presentation=broadcastPresentation
  $('broadcastScreen').classList.toggle('lab',preview)
- gate.pose(t,phase===0)
+ gate.pose(t,phase===0,presentation?.kind==='gate'?presentation:null)
+ attendants.draw(presentation?.kind==='gate'?presentation:null)
  inspectButton.hidden=phase!==0
  previewSelect.hidden=rateButton.hidden=!preview
  if(phase!==0)inspect=false
@@ -150,16 +151,16 @@ async function init3(asset){
    root.position.set(0,0,0);root.rotation.y=0
    const demoTime=(performance.now()-previewStart)/1000*previewRate
    pose(motionPreview(+previewSelect.value,demoTime,field[i].stride),field[i].stride,demoTime)
-  }else if(presentation?.kind==='parade'){
+  }else if(presentation?.kind==='parade'||presentation?.kind==='gate'){
    const p=presentation.positions[i];root.position.set(p.x,0,p.z);root.rotation.y=p.yaw
-   pose({...motionPreview(1,presentation.seconds,field[i].stride),speed:p.speed,cycle:p.cycle,parade:true},field[i].stride,presentation.seconds)
+   pose({...motionPreview(p.speed>.04?1:0,presentation.seconds,field[i].stride),speed:p.speed,cycle:p.cycle,parade:presentation.kind==='parade',gateWalk:presentation.kind==='gate'},field[i].stride,presentation.seconds)
   }else if(presentation?.kind==='enclosure'){
    root.position.set(presentation.x,0,presentation.z);root.rotation.y=presentation.yaw
    pose({...motionPreview(0,presentation.seconds,field[i].stride),celebrate:presentation.celebrate},field[i].stride,presentation.seconds)
    if(!presentation.mounted)active.hideRider()
   }else placeRecorded(active,frame[i],i,t,remaining>0?(GATE_PRESENTATION_MS-remaining)/1000:t)
  })
- $('angle').disabled=phase===3||presentation?.kind==='enclosure'
+ $('angle').disabled=phase===3||presentation?.kind==='enclosure'||presentation?.kind==='gate'
  $('angle').textContent=overview?'Broadcast':'Oval view'
  if(presentation&&!preview&&(!overview||presentation.kind!=='parade'))presentationCamera(cam,s,T,presentation)
  else if(racing&&!overview&&cameraMode!=='stationary'&&movingShot(currentShot)&&cameraPath.length)

@@ -82,7 +82,7 @@ function commentaryCues(race){
 
 function createCommentary(ac,output,duck,assets=COMMENTARY_ASSETS){
  const buffers=new Map(),loading=new Set(),used=new Set(),played=new Set()
- let raceRef=null,phaseRef=-1,wasGate=false,cues=[],source=null,busyUntil=0,nextTalk=0,introPlayed=false,postPlayed=false,gateLines=new Set(),autoReplay=false,previousIntro='',lastLive=0
+ let raceRef=null,phaseRef=-1,wasGate=false,cues=[],source=null,busyUntil=0,nextTalk=0,introPlayed=false,postPlayed=false,gateLines=new Set(),autoReplay=false,previousIntro='',lastLive=0,lastGateRemaining=0
  let seed=(Date.now()>>>0)||1
  function random(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n)}
  function preload(){
@@ -138,10 +138,14 @@ function createCommentary(ac,output,duck,assets=COMMENTARY_ASSETS){
    const intros=['intro1','intro2','intro3','intro4'].filter(x=>x!==previousIntro)
    if(play(intros,Infinity,2))introPlayed=true
   }
+  if(gate&&wasGate&&lastGateRemaining-remaining>2400)stop()
   if(gate&&available()){
    const seconds=remaining/1000
-   // Runners are already in the gate: don't claim we see them loading.
-   if(seconds>3.6&&!gateLines.has('ready')&&play([4],seconds-2.4,.15))gateLines.add('ready')
+   const loading=presentation?.kind==='gate'?presentation:null
+   if(loading&&loading.loaded<loading.positions.length){
+    if(loading.seconds<5&&!gateLines.has('approach')&&play([1,2],5-loading.seconds,.25))gateLines.add('approach')
+    else if(loading.seconds>=5&&loading.seconds<13.5&&!gateLines.has('loading')&&play([3],13.5-loading.seconds,.3))gateLines.add('loading')
+   }else if(seconds>(loading?3.8:2.4)&&!gateLines.has('ready')&&play([4],seconds-1.2,.1))gateLines.add('ready')
    else if(seconds<=3.6&&seconds>1.1&&!gateLines.has('orders')&&play([5],seconds-.25,.1))gateLines.add('orders')
   }
   if(phase===1&&!gate){live(t);lastLive=t}
@@ -156,7 +160,7 @@ function createCommentary(ac,output,duck,assets=COMMENTARY_ASSETS){
    if(autoReplay&&live(race.rank[1]?.time??race.endTime,true)){}
    else if(phase===2&&play([58],Infinity,1))postPlayed=true
   }
-  wasGate=gate;phaseRef=phase
+  wasGate=gate;lastGateRemaining=remaining;phaseRef=phase
  }
  return {preload,stop,tick,get speaking(){return !!source}}
 }

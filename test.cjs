@@ -158,8 +158,8 @@ eval(['field','race','chaos','jockey','market','camera','runner-motion','standin
  assert.equal(phase,1);assert.equal($('standings').hidden,false);assert.equal($('card').hidden,true)
  assert.equal($('bettypes').hidden,true);assert($('mode').textContent.includes('LIVE STANDINGS'));assert($('runnerProfile').hidden&&$('profileToggle').hidden)
  assert.equal(($('standingsRows').innerHTML.match(/<tr /g)||[]).length,8)
- tick(start-8);assert.equal(position,0);assert.equal($('tvStatus').textContent,'AT THE GATE');assert.equal(broadcastPresentation,null)
- tick(start+GATE_PRESENTATION_MS-10);assert.equal(position,0);assert.equal($('tvStatus').textContent,'AT THE GATE')
+ tick(start-8);assert.equal(position,0);assert.equal($('tvStatus').textContent,'AT THE GATE');assert.equal(broadcastPresentation.kind,'gate')
+ assert(!$('skipLoading').hidden);const originalRace=race; $('skipLoading').onclick();tick(start+GATE_PRESENTATION_MS-10);assert.equal(position,0);assert.equal($('tvStatus').textContent,'AT THE GATE');assert(broadcastPresentation.secured&&$('skipLoading').hidden);assert.equal(race,originalRace)
  tick(start+GATE_PRESENTATION_MS+1200);assert(position>0);assert.equal($('tvStatus').textContent,'LIVE')
  const first=race.rank[0].time,last=race.endTime
  tick(start+GATE_PRESENTATION_MS+(first+last)/2/LIVE_RATE);assert.equal(phase,1);assert.equal(session.players[0].balance,10000)
@@ -191,7 +191,7 @@ eval(['field','race','chaos','jockey','market','camera','runner-motion','standin
  $('skipBet').onclick();assert.equal(activePlayer,1);assert.equal(tickets[0],null)
  tick(paradeStart+PARADE_MS*2+PARADE_SLOT_MS+1500);assert.equal(broadcastPresentation.slot,1)
  $('skipBet').onclick();assert.equal(activePlayer,-1);assert.equal(phase,1)
- tick(start+5);assert.equal($('tvStatus').textContent,'AT THE GATE');assert.equal(broadcastPresentation,null)
+ tick(start+5);assert.equal($('tvStatus').textContent,'AT THE GATE');assert.equal(broadcastPresentation.kind,'gate')
  // Even setup/no available bettor cannot show the gate before a race is committed.
  phase=0;session=null;activePlayer=-1;ready=false;pricing=false;race=null;paradeStart=performance.now()
  tick(paradeStart+500);assert.equal(broadcastPresentation.kind,'parade');assert.equal($('tvStatus').textContent,'PRE-RACE')

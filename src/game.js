@@ -175,6 +175,8 @@ function finish(now){
 $('replay').onclick=()=>startReplay(race&&finishReplayClip(race))
 $('incidentReplay').onclick=()=>startReplay(race&&incidentReplayClip(race))
 $('skipReplay').onclick=endReplay
+const skipLoadingButton=$('skipLoading')
+if(skipLoadingButton)skipLoadingButton.onclick=()=>{const now=performance.now();if(phase===1&&now-start<GATE_PRESENTATION_MS-GATE_STARTER_PAUSE_MS)start=now-(GATE_PRESENTATION_MS-GATE_STARTER_PAUSE_MS)}
 // The same interpolation is used in live playback, replays and the slit camera.
 function recordedFrame(race,t){
  const f=clamp(t*Hz,0,race.frames.length-1),k=Math.floor(f)
@@ -204,6 +206,8 @@ function tick(now){
   }else t=race.endTime
   frame=recordedFrame(race,t)
  }
+ if(phase===1&&remaining>0)broadcastPresentation={kind:'gate',...gateLoadingAt(field,GATE_PRESENTATION_MS-remaining)}
+ if(skipLoadingButton)skipLoadingButton.hidden=!(phase===1&&remaining>GATE_STARTER_PAUSE_MS)
  if(phase===2&&race.rank.length){const winner=enclosureAt(race,field,(now-resultStart)/1000);if(winner)broadcastPresentation={kind:'enclosure',...winner}}
  $('photoButton').hidden=phase!==2||!race?.rank?.length||!photoController
  if(phase===2&&photoController&&race.rank.length){
@@ -212,10 +216,10 @@ function tick(now){
   $('photoButton').textContent=valid&&photoController.failed?'Photo unavailable':valid&&photoController.ready?'Photo finish':valid?'Developing photo… '+Math.floor(photoController.progress*100)+'%':'Developing photo…'
  }
  let xs=frame.map(h=>h.x),lead=Math.max(...xs)
- if(phase===1){const label=remaining?'At the gate…':'Racing…';if($('go').textContent!==label)$('go').textContent=label}
+ if(phase===1){const label=remaining?(broadcastPresentation?.secured?'At the gate…':'Loading stalls…'):'Racing…';if($('go').textContent!==label)$('go').textContent=label}
  const comparison=phase===3&&replayClip?.kind==='Comparison'
  currentShot=phase===3?(comparison?broadcastShot(shotPlan,t,lead):replayShot):phase===2?winnerShot:phase===1&&!remaining?broadcastShot(shotPlan,t,lead):gateShot
- const graphics=broadcastInfo({phase,t,race,field,frame,number:num,remaining,clip:replayClip,shot:currentShot,split:halfwaySplit,parade,pricing,bettingOpen:ready&&activePlayer>=0,enclosure:broadcastPresentation?.kind==='enclosure'})
+ const graphics=broadcastInfo({phase,t,race,field,frame,number:num,remaining,clip:replayClip,shot:currentShot,split:halfwaySplit,parade,loading:broadcastPresentation?.kind==='gate'?broadcastPresentation:null,pricing,bettingOpen:ready&&activePlayer>=0,enclosure:broadcastPresentation?.kind==='enclosure'})
  if(comparison){graphics.status='REPLAY';graphics.clockLabel='RACE TIME'}
  if((phase===1&&!remaining||comparison)&&!overview&&movingShot(currentShot)&&cameraMode!=='stationary')graphics.camera='Camera car'
  if(cameraSelector){cameraSelector.hidden=!draw3;cameraSelector.disabled=phase===3&&!comparison}

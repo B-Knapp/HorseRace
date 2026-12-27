@@ -28,6 +28,34 @@ function paradeCameraSpec(p,aspect){
  const vertical=Math.max(height*(narrow?1.90:(tall||p.tallWardrobe)?1.55:1.45),width*1.23/Math.max(.5,aspect))*zoom
  return {cx,cy,cz,tx,ty,tz,fov:clamp(2*Math.atan(vertical/(2*distance))*180/Math.PI,13,72)}
 }
+// Stalls load on separate, straight approach lanes; no simulation RNG is touched.
+const GATE_LOAD_TRAVEL=8.8,GATE_LOAD_WALK=7.8,GATE_LOAD_STAGGER=.94,GATE_STARTER_PAUSE_MS=3000
+function gateLoadingAt(field,ms){
+ const seconds=Math.max(0,ms)/1000
+ const positions=field.map(h=>{
+  const departure=.35+h.gate*GATE_LOAD_STAGGER,arrival=departure+GATE_LOAD_WALK
+  const u=clamp((seconds-departure)/GATE_LOAD_WALK,0,1),ramp=.11
+  // Trapezoidal speed with eased-in/out acceleration, integrated into distance.
+  const d=u<ramp?u*u/(2*ramp):u-ramp/2
+  const progress=u>1-ramp?1-(1-u)*(1-u)/(2*ramp*(1-ramp)):d/(1-ramp)
+  const travel=GATE_LOAD_TRAVEL*clamp(progress,0,1)
+  const speed=GATE_LOAD_TRAVEL/(GATE_LOAD_WALK*(1-ramp))*Math.min(1,u/ramp,(1-u)/ramp)
+  const [x,z,yaw]=track(-1.85-GATE_LOAD_TRAVEL+travel,(h.gate-3.5)*STALL_WIDTH)
+  const rearOpen=1-motionEase(arrival+.12,arrival+.65,seconds)
+  return {id:h.id,gate:h.gate,x,z,yaw,speed,cycle:travel*2*Math.PI/(paradeStrides[h.species]||paradeStrides.horse),loaded:seconds>=arrival,rearOpen}
+ })
+ const stalls=positions.slice().sort((a,b)=>a.gate-b.gate),loaded=stalls.filter(p=>p.loaded).length
+ return {seconds,positions,stalls,loaded,secured:stalls.every(p=>p.rearOpen===0)}
+}
+function gateCameraSpec(p,aspect){
+ const [x,z]=track(0),front=p.seconds>=13
+ // Fixed rear three-quarter pedestal, then cut to the starting camera.
+ const cx=x+(front?15:-13.8),cy=front?4.8:4.6,cz=z+(front?18:17)
+ const tx=x+(front?-1:-5.7),ty=front?1.4:1.65,tz=z
+ const distance=Math.hypot(cx-tx,cy-ty,cz-tz),width=23
+ const vertical=front?width/Math.max(.5,aspect):Math.max(7.1,width/Math.max(.5,aspect))
+ return {cx,cy,cz,tx,ty,tz,fov:clamp(2*Math.atan(vertical/(2*distance))*180/Math.PI,front?12:24,front?65:82)}
+}
 function enclosureAt(race,field,seconds){
  if(!race?.rank?.length)return null
  const winner=race.rank[0],h=race.frames.at(-1)[winner.id],mounted=(h.riderBlend||0)<.15&&h.riderState==='Mounted'
@@ -36,8 +64,8 @@ function enclosureAt(race,field,seconds){
 }
 function presentationCamera(cam,scene,T,presentation){
  if(!scene.fog)scene.fog=new T.Fog(0xc1d8de,100,410)
- if(presentation.kind==='parade'){
-  const p=paradeCameraSpec(presentation,cam.aspect)
+ if(presentation.kind==='parade'||presentation.kind==='gate'){
+  const p=presentation.kind==='gate'?gateCameraSpec(presentation,cam.aspect):paradeCameraSpec(presentation,cam.aspect)
   cam.position.set(p.cx,p.cy,p.cz);cam.lookAt(p.tx,p.ty,p.tz);cam.fov=p.fov;cam.updateProjectionMatrix();return
  }
  const cx=ENCLOSURE_X+3.7,cz=ENCLOSURE_Z+9.4,cy=2.85,targetY=presentation.tallWardrobe?1.86:1.55

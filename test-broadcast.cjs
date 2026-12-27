@@ -49,6 +49,32 @@ for(let i=0;i<8;i++){
  const stride=runnerMotion({...motionPreview(1,p.seconds,field[p.id].stride),speed:p.positions[p.id].speed,cycle:p.positions[p.id].cycle,parade:true},p.id,p.seconds)
  assert.equal(stride.weights.Walk,1);assert.equal(stride.weights.Gallop,0)
 }
+// Gate loading is strictly presentational and ends exactly on recorded start.
+const unloaded=gateLoadingAt(field,0),loaded=gateLoadingAt(field,GATE_PRESENTATION_MS-GATE_STARTER_PAUSE_MS)
+assert.equal(unloaded.loaded,0);assert(unloaded.stalls.every(p=>p.rearOpen===1))
+assert.equal(loaded.loaded,8);assert(loaded.secured)
+for(const h of field){
+ const p=loaded.positions[h.id], [x,z,yaw]=track(-1.85,(h.gate-3.5)*STALL_WIDTH)
+ assert(Math.abs(p.x-x)<1e-9&&p.z===z&&p.yaw===yaw&&p.speed===0)
+}
+let prev=unloaded
+for(let ms=20;ms<=GATE_PRESENTATION_MS;ms+=20){
+ const q=gateLoadingAt(field,ms)
+ assert(q.loaded>=prev.loaded)
+ for(const p of q.stalls){
+  const old=prev.stalls[p.gate]
+  assert(p.x>=old.x-1e-8&&p.x-old.x<.04&&p.z===old.z)
+  assert(p.rearOpen<=old.rearOpen&&p.speed>=0)
+  if(p.rearOpen<1)assert(p.loaded)
+ }
+ for(const aspect of [.72,1.5,2.2]){
+  const a=gateCameraSpec(q,aspect);assert(Object.values(a).every(Number.isFinite))
+  if(ms!==13000)assert.equal(a.cx,gateCameraSpec(prev,aspect).cx)
+ }
+ prev=q
+}
+assert.equal(broadcastInfo({...input,loading:unloaded}).headline,'Loading stalls · 0 / 8')
+assert.equal(broadcastInfo({...input,loading:loaded}).headline,'Under starter’s orders')
 const sample=paradeAt(field,4000),baseLens=paradeCameraSpec({...sample,species:'horse',tallWardrobe:false},2.2)
 assert(paradeCameraSpec({...sample,species:'camel',tallWardrobe:true},2.2).fov>baseLens.fov)
 assert(paradeCameraSpec({...sample,species:'horse',tallWardrobe:true},2.2).fov>baseLens.fov)

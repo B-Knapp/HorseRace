@@ -1,7 +1,7 @@
 // Runtime Foley is synchronized to the simulation; the ambient bed is a loop,
 // separate from the timed hoof/gate cues. Audio cannot affect race randomness.
 function createRaceAudio(){
- let ac=null,master=null,fxGain=null,commentary=null,crowdGain=null,crowdSource=null,thump=null,clack=null,rocketNoise=null,enabled=true,volume=.72,lastTime=null,lastPhase=-1,lastRace=null,lastRemaining=false,lastParadeStep=-1,lastWinner=false
+ let ac=null,master=null,fxGain=null,commentary=null,crowdGain=null,crowdSource=null,thump=null,clack=null,rocketNoise=null,enabled=true,volume=.72,lastTime=null,lastPhase=-1,lastRace=null,lastRemaining=false,lastParadeStep=-1,lastWinner=false,lastClosed=0,lastLoadingSeconds=null
  let loadFailed=false,readyPromise=null
  try{enabled=localStorage.getItem('itrf.sound.enabled')!=='false';const v=localStorage.getItem('itrf.sound.volume');if(v!==null&&Number.isFinite(+v))volume=clamp(+v,0,1)}catch{}
  function preferences(){
@@ -91,7 +91,7 @@ function createRaceAudio(){
  }
  function tick({phase,t,remaining,race,presentation,cam,betting=true,liveRate=1.5}){
   const newRace=race!==lastRace,changed=phase!==lastPhase,wasRemaining=lastRemaining
-  if(newRace||changed||t<lastTime){lastTime=t;lastParadeStep=-1;lastWinner=false}
+  if(newRace||changed||t<lastTime){lastTime=t;lastParadeStep=-1;lastWinner=false;lastClosed=0;lastLoadingSeconds=null}
   lastRace=race;lastPhase=phase;lastRemaining=remaining>0
   if(!ac||!enabled||ac.state!=='running'){lastTime=t;return}
   commentary?.tick({phase,t,remaining,race,presentation,betting})
@@ -119,6 +119,16 @@ function createRaceAudio(){
   if(presentation?.kind==='parade'){
    const step=Math.floor(presentation.seconds*3.4)
    if(step!==lastParadeStep){if(lastParadeStep>=0)play(thump,.095,.77+(step%4)*.08,Math.sin(step*.55)*.25);lastParadeStep=step}
+  }else if(presentation?.kind==='gate'){
+   const moving=presentation.positions.filter(p=>p.speed>.18),step=Math.floor(presentation.seconds*3.2)
+   const closed=presentation.stalls.filter(p=>p.rearOpen===0).length
+   const continuous=lastLoadingSeconds!==null&&presentation.seconds-lastLoadingSeconds<.7
+   if(continuous&&moving.length&&step!==lastParadeStep){
+    const p=moving[step%moving.length],{pan,atten}=spatial(p,cam)
+    play(thump,.13*atten,.78+(step%4)*.07,pan)
+   }
+   if(continuous&&closed>lastClosed)play(clack,.105,.9,0)
+   lastParadeStep=step;lastClosed=closed;lastLoadingSeconds=presentation.seconds
   }else if((phase===1||phase===3)&&!remaining&&race?.frames&&lastTime!==null&&t>lastTime&&t-lastTime<.9){
    const hits=[]
    hoofDustEvents(race.frames,t,e=>{if(e.age<=Math.min(.24,t-lastTime)+1e-6){const p=spatial(e,cam);hits.push({...e,...p})}})

@@ -1,5 +1,5 @@
 // A broadcast is an editorial layer over the recorded race, never a second simulation.
-const GATE_PRESENTATION_MS=6000, LIVE_RATE=.0015, REPLAY_RATE=.00025, CLOSE_FINISH=.25
+const GATE_PRESENTATION_MS=19000, LIVE_RATE=.0015, REPLAY_RATE=.00025, CLOSE_FINISH=.25
 function raceClock(seconds,tenths=true){
  const n=Math.max(0,Math.floor((seconds+1e-8)*(tenths?10:1))),whole=tenths?Math.floor(n/10):n
  return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0')+(tenths?'.'+n%10:'')
@@ -34,7 +34,7 @@ function incidentReplayClip(race){
  const extended=special&&['ufo','milk','sheep','sinkhole','carrot','hounds','loop'].includes(special.key)
  return {kind:'Incident',id:event.id,eventTime:moment,label:Number.isFinite(firstFall)?'Falls into sinkhole':event.kind,chaosKey:event.chaosKey,focusX:event.focusX,from:Math.max(0,(Number.isFinite(firstFall)?firstFall:extended?special.start:moment)-1.1),to:Math.min(race.endTime,extended?Math.min(special.end,moment+(Number.isFinite(firstFall)?4.5:9.5)):moment+(special?3.8:2.25))}
 }
-function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,split,parade,pricing=false,bettingOpen=true,enclosure=false}){
+function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,split,parade,loading,pricing=false,bettingOpen=true,enclosure=false}){
  const stats=raceStandings(field,frame,race?.rank||[],t),leader=stats.rows.find(h=>!h.out)
  const finishers=stats.rows.filter(h=>h.time!==undefined),winner=finishers[0]
  const distance=Math.max(0,Math.ceil(DISTANCE-Math.max(0,...frame.map(h=>h.x))))
@@ -46,7 +46,7 @@ function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,sp
  if(phase===0){return {...base,status:'PRE-RACE',clockLabel:'DISTANCE',clock:DISTANCE+' m',section:'BELLWEATHER PARK',headline:'1200 m · Turf',detail:'8 runners · Win / Place / Show',variant:'pre'} }
  if(phase===1&&remaining>0){
   const ordered=field.slice().sort((a,b)=>a.gate-b.gate),page=remaining>GATE_PRESENTATION_MS/2?0:1
-  return {...base,status:'AT THE GATE',clockLabel:'RACE TIME',clock:'0:00.0',section:'STARTING GATE',headline:'Bellweather Park · Race '+number,detail:'1200 m · Turf',rows:ordered.slice(page*4,page*4+4).map(h=>({id:h.id,name:h.name,caption:'Gate '+(h.gate+1)})),variant:'intro'}
+  return {...base,status:'AT THE GATE',clockLabel:'RACE TIME',clock:'0:00.0',section:'STARTING GATE',headline:loading?(loading.secured?'Under starter’s orders':'Loading stalls · '+loading.loaded+' / '+field.length):'Bellweather Park · Race '+number,detail:loading?(loading.secured?'All runners secured':'1200 m · Turf'):'1200 m · Turf',rows:ordered.slice(page*4,page*4+4).map(h=>({id:h.id,name:h.name,caption:'Gate '+(h.gate+1)+(loading?(loading.stalls[h.gate].loaded?' · In':' · Approaching'):'')})),variant:'intro'}
  }
  if(phase===2){
   const first=race.rank[0],second=race.rank[1]

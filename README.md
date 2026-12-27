@@ -259,3 +259,12 @@ Run `node test-commentary.cjs` (requires ffprobe) to check every audio segment, 
 All 48 user-supplied unusual-event phrases (96 recordings, two takes per line) are included in six additional level-matched banks. The original temporary carrot call remains absent; the four replacement carrot phrases are now conditional on the observed setup, acceleration, distraction or acquisition. In total the commentary has 112 phrases and 224 recordings. Event-specific cues supersede generic surprise lines and use the same observed simulation clock, expiry, priority and no-overlap rules. Brief setups and ongoing action calls expire when their associated action ends. Outcome calls are gated on recorded states, actual environmental contacts and retirements rather than the simulator's preselected outcome alone. The commentary may skip a line if another is already playing; no race is slowed down to finish narration.
 
 Run `node test-event-commentary.cjs` to exercise all twelve forced incident previews and their varied recorded outcomes, and `node test-commentary.cjs` for audio-bank coverage and playback scheduling.
+
+
+### 0.20.0-dev — Starting stall loading
+
+- After the final bet/pass, a 19-second presentation staggers the eight runners into their assigned stalls with distance-driven walking and independently closing rear doors.
+- Four uniformed attendants reuse the existing CC0 Human Lab spectator pack; no external model downloads or new asset dependencies.
+- A fixed rear three-quarter shot cuts to the existing front starting camera for the last six seconds. The race clock starts only when the front doors open.
+- Skip loading jumps to the final three-second starter pause, retaining the same recorded race, pricing, bets and result.
+- Existing commentary lines 1–5 and gate/hoof sound effects are timed to the loading sequence.
