@@ -268,3 +268,11 @@ Run `node test-event-commentary.cjs` to exercise all twelve forced incident prev
 - A fixed rear three-quarter shot cuts to the existing front starting camera for the last six seconds. The race clock starts only when the front doors open.
 - Skip loading jumps to the final three-second starter pause, retaining the same recorded race, pricing, bets and result.
 - Existing commentary lines 1–5 and gate/hoof sound effects are timed to the loading sequence.
+
+
+### 0.20.1-dev — Faster starts and animated hounds
+
+- Gate loading takes eleven seconds including the starter pause. Eight runners approach in overlapping waves (0.16 seconds between departures), finish in their original stalls, and lock rear doors independently.
+- Removed commentary that described single-file loading; retained recorded approach and starter calls.
+- Three colour-varied CC0 Quaternius Shiba Inu models gallop along presentation-only, deterministic paths from the infield, leap the inner rail, trail the selected runner, and retreat to the infield. The asset has its original skeletal gallop, and the old procedural dogs remain a fallback. See assets/hounds/CREDITS.md.
+- The incident camera/replay retains wider coverage for the exit without sacrificing finish priority. Chase mechanics, odds, simulation outcomes and event duration are unchanged.

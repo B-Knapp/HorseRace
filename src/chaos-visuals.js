@@ -1,6 +1,46 @@
 // Original props built in Three.js. Every motion is a function of recorded time;
 // no frame-dependent animation or gameplay decisions happen in the renderer.
-function makeChaosVisuals(T,scene){
+// CC0 Quaternius dog asset with the original in-place gallop.
+async function loadHoundPack(){
+ try{
+  const [{GLTFLoader},{clone}]=await Promise.all([import('three/addons/loaders/GLTFLoader.js'),import('three/addons/utils/SkeletonUtils.js')])
+  const data=await new GLTFLoader().loadAsync('./assets/hounds/dog.glb?v=0.20.1')
+  const gallop=data.animations.find(a=>a.name==='Gallop')
+  if(!gallop)throw Error('Hound gallop not found')
+  return {data,gallop,clone}
+ }catch(error){console.warn('Hound asset unavailable; using original procedural dogs',error);return null}
+}
+// Visual-only extension: approach and retreat never change the recorded incident.
+function houndWindow(e,i){
+ const entryStart=e.start-1.0+i*.22,entryEnd=e.impact+.55+i*.18
+ const leaveStart=(e.outcome==='Hounds give up'?e.start+4.45:e.end-.65)+i*.16
+ return {entryStart,entryEnd,leaveStart,leaveEnd:leaveStart+3.3}
+}
+function houndRecordedPosition(race,id,t){
+ const f=clamp(t*Hz,0,race.frames.length-1),a=race.frames[Math.floor(f)][id],b=race.frames[Math.ceil(f)][id],u=f-Math.floor(f)
+ return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u}
+}
+function houndPoint(race,e,t,i){
+ const w=houndWindow(e,i),entry=motionEase(w.entryStart,w.entryEnd,t),exit=motionEase(w.leaveStart,w.leaveEnd,t)
+ const h=houndRecordedPosition(race,e.target,t)
+ const trail=4.8+i*1.45,spread=(i-1)*.92
+ const chaseLane=clamp(h.y+spread+Math.sin((t-e.start)*3.2+i)*.17,-5.2,5.4)
+ // Start/finish well infield, and angle diagonally behind the runner.
+ const offLane=-22-i*.85
+ const lane=chaseLane+(offLane-chaseLane)*(1-entry+exit)
+ const m=h.x-trail-8*(1-entry)-20*exit
+ const [x,z]=track(m,lane)
+ // The fence is one metre high. A deterministic leap carries the dog over it.
+ const fence=1.22*Math.max(0,1-Math.pow((lane+7)/1.65,2))
+ return {x,z,lane,height:fence,m}
+}
+function houndPose(race,e,t,i){
+ const w=houndWindow(e,i),visible=t>=w.entryStart&&t<w.leaveEnd
+ const p=houndPoint(race,e,t,i),a=houndPoint(race,e,t-.035,i),b=houndPoint(race,e,t+.035,i)
+ const yaw=Math.atan2(-(b.z-a.z),b.x-a.x),speed=Math.hypot(b.x-a.x,b.z-a.z)/.07
+ return {...p,yaw,speed,visible,age:t-w.entryStart}
+}
+function makeChaosVisuals(T,scene,houndPack=null){
  const cache=new Map(),ball=new T.SphereGeometry(1,12,8),boxGeo=new T.BoxGeometry(1,1,1)
  const mat=(color,options={})=>new T.MeshStandardMaterial({color,roughness:.62,...options})
  function mesh(group,geometry,material,x,y,z,sx=1,sy=1,sz=1){
@@ -60,6 +100,23 @@ function makeChaosVisuals(T,scene){
    const leg=new T.Group();a.add(leg);leg.position.set(0,.68,z*.63);cyl(leg,denim,0,-.21,0,.10,.075,.43);box(leg,boot,.08,-.50,0,.26,.17,.16);legs.push(leg)
   }
   a.arms=arms;a.legs=legs;return a
+ }
+ function hound(g,i){
+  if(!houndPack)return animal(g,'hound',i)
+  const a=new T.Group();g.add(a)
+  const model=houndPack.clone(houndPack.data.scene),palette=[[0x9e633a,0xeee0c9],[0x3c3026,0xaf7950],[0xbba278,0xf6eee0]][i%3]
+  // Source faces +Z; game actors face +X. Bounds measured in animated gallop.
+  model.rotation.y=Math.PI/2;model.scale.set(.28,.27,.30).multiplyScalar([1,.94,1.05][i%3])
+  model.traverse(o=>{
+   if(!o.isMesh)return
+   o.frustumCulled=false
+   const tint=m=>{const c=m.clone();if(m.name==='Main')c.color.setHex(palette[0]);if(m.name==='Main_Light')c.color.setHex(palette[1]);c.metalness=0;c.roughness=.9;return c}
+   o.material=Array.isArray(o.material)?o.material.map(tint):tint(o.material)
+  })
+  a.add(model)
+  const mixer=new T.AnimationMixer(model),action=mixer.clipAction(houndPack.gallop);action.play();mixer.setTime(.12*i)
+  a.houndMixer=mixer;a.houndClip=houndPack.gallop
+  return a
  }
  function strideActor(a,t,speed=1){for(const [i,l] of a.legs.entries())l.rotation.z=Math.sin(t*9+i*Math.PI*.73)*.62*speed}
  function build(key){
@@ -134,7 +191,7 @@ function makeChaosVisuals(T,scene){
    const root=mesh(carrot,new T.ConeGeometry(.13,.48,16),mat(0xf68a1f),0,0,0);root.rotation.z=Math.PI
    for(let i=0;i<4;i++){const leaf=ell(carrot,mat(0x4c922d),0,.27,0,.035,.16,.045);leaf.rotation.z=(i-1.5)*.5;leaf.rotation.x=(i-1.5)*.4}
   }else if(key==='hounds'){
-   for(let i=0;i<3;i++)actors.push(animal(g,'hound',i))
+   for(let i=0;i<3;i++)actors.push(hound(g,i))
   }else if(key==='sinkhole'){
    const soil=mat(0x6a4830),edge=mat(0x9c754d),shadow=new T.MeshBasicMaterial({color:0x191817})
    // An irregular dark excavation decal and a raised fractured rim make the
@@ -157,10 +214,13 @@ function makeChaosVisuals(T,scene){
  const v=new T.Vector3(),q=new T.Quaternion(),offset=new T.Vector3()
  return {draw(recording,t,frame,variants){
   for(const p of cache.values())p.g.visible=false
-  for(const e of activeChaos(recording,t)){
-   let p=cache.get(e.key);if(!p){p=build(e.key);cache.set(e.key,p)}
+  const effects=activeChaos(recording,t).filter(e=>e.key!=='hounds')
+  for(const e of recording?.incidents||[])if(e.key==='hounds'&&t>=houndWindow(e,0).entryStart&&t<houndWindow(e,2).leaveEnd)effects.push(e)
+  for(const e of effects){
+   const key=e.key==='hounds'?'hounds:'+e.uid:e.key
+   let p=cache.get(key);if(!p){p=build(e.key);cache.set(key,p)}
    const {g}=p,age=t-e.start,h=e.target===null?null:frame[e.target],n=e.target===null?null:variants[e.target]
-   if(h&&(h.state==='Finished'||h.state==='Retired'))continue
+   if(h&&e.key!=='hounds'&&(h.state==='Finished'||h.state==='Retired'))continue
    g.visible=true;g.scale.setScalar(1)
    if(e.key==='marbles'){place(g,e.x,0,-.35*(1-motionEase(0,.9,age)))}
    else if(e.key==='wall'){
@@ -217,12 +277,14 @@ function makeChaosVisuals(T,scene){
     g.rotateZ(.11*Math.sin(age*5));p.carrot.rotation.z=.38*Math.sin(age*8)
     p.carrot.visible=!(e.outcome==='Carrot acquired'&&t>e.impact+2)
    }else if(e.key==='hounds'){
-    place(g,h.x-2,h.y)
-    const fading=motionEase(e.outcome==='Hounds give up'?3.4:6.4,8,age)
+    g.position.set(0,0,0);g.rotation.set(0,0,0)
     for(const [i,a] of p.actors.entries()){
-     a.position.set(-2.5-i*1.3-6*fading,.06+.065*Math.sin(age*16+i),((i%3)-1)*.84+Math.sin(age*4+i)*.25)
-     a.rotation.y=.13*Math.sin(age*5+i);strideActor(a,age*1.6+i,.95)
-     a.tail.rotation.z=-.55+.24*Math.sin(age*14+i)
+     const pose=houndPose(recording,e,t,i)
+     a.visible=pose.visible
+     if(!pose.visible)continue
+     a.position.set(pose.x,pose.height+.025,pose.z);a.rotation.set(0,pose.yaw,0)
+     if(a.houndMixer){a.houndMixer.setTime(Math.max(0,pose.age)*1.2+i*.14)}
+     else{strideActor(a,pose.age*1.6+i,.95);a.tail.rotation.z=-.55+.24*Math.sin(age*14+i)}
     }
    }else if(e.key==='sinkhole'){
     place(g,e.x+3,0);const opening=motionEase(0,1.3,age)

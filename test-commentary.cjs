@@ -39,19 +39,19 @@ eval(['race','commentary-assets','event-commentary','commentary'].map(read).join
  assert(calls.at(-1).id.startsWith('intro'));assert(ducking)
  for(let n=1;n<20;n++)step(n,{phase:0,t:0,remaining:0,race:null,presentation:{kind:'parade'},betting:true})
  assert.equal(calls.length,1)
- for(let n=0;n<190;n++){
-  const seconds=n/10,loaded=Math.max(0,Math.min(8,Math.floor((seconds-8.15)/.94)+1))
-  step(20+seconds,{phase:1,t:0,remaining:19000-n*100,race,presentation:{kind:'gate',seconds,loaded,positions:Array(8),secured:seconds>=15.4}})
+ for(let n=0;n<110;n++){
+  const seconds=n/10,loaded=Math.max(0,Math.min(8,Math.floor((seconds-5.15)/.16)+1))
+  step(20+seconds,{phase:1,t:0,remaining:11000-n*100,race,presentation:{kind:'gate',seconds,loaded,positions:Array(8),secured:seconds>=6.92}})
  }
- assert(calls.some(c=>['1','2'].includes(c.id)));assert(calls.some(c=>c.id==='3'));assert(calls.some(c=>c.id==='4'||c.id==='5'))
- step(39,{phase:1,t:0,remaining:0,race})
+ assert(calls.some(c=>['1','2'].includes(c.id)));assert(!calls.some(c=>c.id==='3'));assert(calls.some(c=>c.id==='4'||c.id==='5'))
+ step(31,{phase:1,t:0,remaining:0,race})
  assert(['6','7'].includes(calls.at(-1).id))
  const has=(id)=>calls.some(c=>c.id===id)
- for(let n=1;n<=200;n++){const t=n*.15;step(39+n/10,{phase:1,t,remaining:0,race});if(t<10)assert(!has('event33')&&!has('event36'));if(t<=12.8)assert(!has('event36'));if(t<18)assert(!has('49'));if(t<30)assert(!has('45')&&!has('46')&&!has('47'))}
+ for(let n=1;n<=200;n++){const t=n*.15;step(31+n/10,{phase:1,t,remaining:0,race});if(t<10)assert(!has('event33')&&!has('event36'));if(t<=12.8)assert(!has('event36'));if(t<18)assert(!has('49'));if(t<30)assert(!has('45')&&!has('46')&&!has('47'))}
  assert(['event33','event36'].some(has));assert(!has('carrot')&&!has('event35'))
- for(let n=1;n<70;n++)step(59+n/10,{phase:2,t:race.endTime,remaining:0,race})
+ for(let n=1;n<70;n++)step(51+n/10,{phase:2,t:race.endTime,remaining:0,race})
  const before=calls.length
- for(let n=0;n<100;n++)step(67+n/10,{phase:3,t:n*.15,remaining:0,race})
+ for(let n=0;n<100;n++)step(59+n/10,{phase:3,t:n*.15,remaining:0,race})
  assert.equal(calls.length,before)
  voice.stop();assert(!ducking)
  global.fetch=oldFetch

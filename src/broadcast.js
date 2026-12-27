@@ -1,5 +1,5 @@
 // A broadcast is an editorial layer over the recorded race, never a second simulation.
-const GATE_PRESENTATION_MS=19000, LIVE_RATE=.0015, REPLAY_RATE=.00025, CLOSE_FINISH=.25
+const GATE_PRESENTATION_MS=11000, LIVE_RATE=.0015, REPLAY_RATE=.00025, CLOSE_FINISH=.25
 function raceClock(seconds,tenths=true){
  const n=Math.max(0,Math.floor((seconds+1e-8)*(tenths?10:1))),whole=tenths?Math.floor(n/10):n
  return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0')+(tenths?'.'+n%10:'')
@@ -32,7 +32,7 @@ function incidentReplayClip(race){
  const firstFall=special?.key==='sinkhole'?Object.values(special.contacts).map(c=>c.fallTime).filter(Number.isFinite).sort((a,b)=>a-b)[0]:undefined
  const moment=firstFall??(contacts.length?Math.min(...contacts):event.time)
  const extended=special&&['ufo','milk','sheep','sinkhole','carrot','hounds','loop'].includes(special.key)
- return {kind:'Incident',id:event.id,eventTime:moment,label:Number.isFinite(firstFall)?'Falls into sinkhole':event.kind,chaosKey:event.chaosKey,focusX:event.focusX,from:Math.max(0,(Number.isFinite(firstFall)?firstFall:extended?special.start:moment)-1.1),to:Math.min(race.endTime,extended?Math.min(special.end,moment+(Number.isFinite(firstFall)?4.5:9.5)):moment+(special?3.8:2.25))}
+ return {kind:'Incident',id:event.id,eventTime:moment,label:Number.isFinite(firstFall)?'Falls into sinkhole':event.kind,chaosKey:event.chaosKey,focusX:event.focusX,from:Math.max(0,(Number.isFinite(firstFall)?firstFall:extended?special.start:moment)-1.1),to:Math.min(race.endTime,special?.key==='hounds'?special.end+3.1:extended?Math.min(special.end,moment+(Number.isFinite(firstFall)?4.5:9.5)):moment+(special?3.8:2.25))}
 }
 function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,split,parade,loading,pricing=false,bettingOpen=true,enclosure=false}){
  const stats=raceStandings(field,frame,race?.rank||[],t),leader=stats.rows.find(h=>!h.out)

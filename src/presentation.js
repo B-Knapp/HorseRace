@@ -29,7 +29,7 @@ function paradeCameraSpec(p,aspect){
  return {cx,cy,cz,tx,ty,tz,fov:clamp(2*Math.atan(vertical/(2*distance))*180/Math.PI,13,72)}
 }
 // Stalls load on separate, straight approach lanes; no simulation RNG is touched.
-const GATE_LOAD_TRAVEL=8.8,GATE_LOAD_WALK=7.8,GATE_LOAD_STAGGER=.94,GATE_STARTER_PAUSE_MS=3000
+const GATE_LOAD_TRAVEL=6.8,GATE_LOAD_WALK=4.8,GATE_LOAD_STAGGER=.16,GATE_STARTER_PAUSE_MS=3000,GATE_CAMERA_CUT=6
 function gateLoadingAt(field,ms){
  const seconds=Math.max(0,ms)/1000
  const positions=field.map(h=>{
@@ -48,7 +48,7 @@ function gateLoadingAt(field,ms){
  return {seconds,positions,stalls,loaded,secured:stalls.every(p=>p.rearOpen===0)}
 }
 function gateCameraSpec(p,aspect){
- const [x,z]=track(0),front=p.seconds>=13
+ const [x,z]=track(0),front=p.seconds>=GATE_CAMERA_CUT
  // Fixed rear three-quarter pedestal, then cut to the starting camera.
  const cx=x+(front?15:-13.8),cy=front?4.8:4.6,cz=z+(front?18:17)
  const tx=x+(front?-1:-5.7),ty=front?1.4:1.65,tz=z

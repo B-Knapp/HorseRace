@@ -69,7 +69,7 @@ for(let ms=20;ms<=GATE_PRESENTATION_MS;ms+=20){
  }
  for(const aspect of [.72,1.5,2.2]){
   const a=gateCameraSpec(q,aspect);assert(Object.values(a).every(Number.isFinite))
-  if(ms!==13000)assert.equal(a.cx,gateCameraSpec(prev,aspect).cx)
+  if(ms!==GATE_CAMERA_CUT*1000)assert.equal(a.cx,gateCameraSpec(prev,aspect).cx)
  }
  prev=q
 }

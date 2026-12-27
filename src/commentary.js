@@ -143,8 +143,8 @@ function createCommentary(ac,output,duck,assets=COMMENTARY_ASSETS){
    const seconds=remaining/1000
    const loading=presentation?.kind==='gate'?presentation:null
    if(loading&&loading.loaded<loading.positions.length){
-    if(loading.seconds<5&&!gateLines.has('approach')&&play([1,2],5-loading.seconds,.25))gateLines.add('approach')
-    else if(loading.seconds>=5&&loading.seconds<13.5&&!gateLines.has('loading')&&play([3],13.5-loading.seconds,.3))gateLines.add('loading')
+    if(loading.seconds<3&&!gateLines.has('approach')&&play([1,2],3-loading.seconds,.25))gateLines.add('approach')
+    // Several runners load together; line 3 explicitly describes one-by-one entry.
    }else if(seconds>(loading?3.8:2.4)&&!gateLines.has('ready')&&play([4],seconds-1.2,.1))gateLines.add('ready')
    else if(seconds<=3.6&&seconds>1.1&&!gateLines.has('orders')&&play([5],seconds-.25,.1))gateLines.add('orders')
   }

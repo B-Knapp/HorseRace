@@ -40,7 +40,7 @@ async function init3(asset){
  o.position.set(x,y,z);o.scale.set(a,b,d);o.rotation.z=rot;g.add(o);return o
  }
 
- const modern=courseModern(),[courseAssets,spectatorModels]=await Promise.all([modern?loadCourseTextures(T,r):{},loadSpectatorPack(T)])
+ const modern=courseModern(),[courseAssets,spectatorModels,houndPack]=await Promise.all([modern?loadCourseTextures(T,r):{},loadSpectatorPack(T),loadHoundPack()])
  const groundStart=s.children.length,grass=modern?addScannedCourseGround(T,s,r,courseAssets):addVenueGround(T,s,r)
  // The slit camera sees actual turf, lights and animated racers, not obstructing rails.
  const photoScene=new T.Scene();photoScene.background=s.background.clone()
@@ -78,7 +78,7 @@ async function init3(asset){
  const crowdLabel=document.getElementById("crowdBuild");if(crowdLabel)crowdLabel.textContent=spectatorModels?"Detailed spectators":"Classic spectators"
  const gate=makeStartingGate(T,s,part),attendants=makeGateAttendants(T,s,part,spectatorModels)
  const horses=makeStable(T,s,part,asset)
- const dust=makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s)
+ const dust=makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s,houndPack)
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
  function placeRecorded(active,h,i,time,wardrobeTime=time){
   active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
