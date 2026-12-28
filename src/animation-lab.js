@@ -60,7 +60,7 @@ function createAnimationLab(T,scene,canvas,akhal){
  scene.add(grid)
  let active=false,helper=null,yaw=0,elev=.085,drag=null
  function reset(){
-  const duration=({sprint:8,shuffle:8,12:4,13:7,15:4,16:.7+JOCKEY_FALL_TIME+1.1+JOCKEY_RISE_TIME+1.4,18:JOCKEY_MOUNT_TIME+2})[select.value]||6
+  const duration=upright()?gaitLabFinish[select.value]+gaitLanding:({12:4,13:7,15:4,16:.7+JOCKEY_FALL_TIME+1.1+JOCKEY_RISE_TIME+1.4,18:JOCKEY_MOUNT_TIME+2})[select.value]||6
   seek.max=duration;clock.reset(now(),duration)
  }
  function setOpen(open){
@@ -120,7 +120,7 @@ function createAnimationLab(T,scene,canvas,akhal){
   if(helper)helper.visible=$('labBones').checked
   seek.value=time
   $('labTime').textContent=time.toFixed(2)+' / '+clock.duration.toFixed(2)+' s'
-  $('labPhase').textContent=q?q.stage+' · '+(h.speed*3.6).toFixed(1)+' km/h · '+q.travel.toFixed(1)+' m':''
+  $('labPhase').textContent=q?q.stage+' · '+(h.speed*3.6).toFixed(1)+' km/h · '+(q.travel>=200?'Finished':(200-q.travel).toFixed(1)+' m to go'):''
   const label=clock.playing?'Pause':'Play'
   if($('labPlay').textContent!==label)$('labPlay').textContent=label
  }

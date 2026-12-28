@@ -1,14 +1,22 @@
-// Lab-only choreography. The recorded race and its gait library remain untouched.
-function shufflePreview(time,stride){
- const t=Math.min(8,Math.max(0,time))
+// The first gait owns the rest of this runner's race. Playback reads the
+// individual crossing from the recording, never the leader or a clip timer.
+const gaitLabFinish={shuffle:200/16,sprint:(200+2*1.53)/18}
+const gaitLanding=1.9
+function gaitClock(time,finish){
+ const elapsed=Math.max(0,time),after=Math.max(0,elapsed-finish)
+ // Hold the authored high pose while the limbs keep cycling independently.
+ return {elapsed,after,pose:Math.min(6.1,elapsed)+Math.min(after,gaitLanding)}
+}
+function shufflePreview(time,stride,finish=gaitLabFinish.shuffle){
+ const {elapsed,pose:t}=gaitClock(time,finish)
  const sample=(key,at=t)=>{
   const values=shuffleCurves[key],x=Math.min(values.length-1,at*20),i=Math.floor(x)
   return motionMix(values[i],values[i+1]??values[i],x-i)
  }
  // Lane speed is independent of the gallop blend. Each shuffle cycle spans
  // several metres, giving the short sideways steps a deliberate skating effect.
- const speed=16,travel=t*speed
- const beat=motionClamp((t-1.9)/4.2)*10,phase=beat%1
+ const speed=16,travel=elapsed*speed
+ const beat=Math.max(0,elapsed-1.9)*10/4.2,phase=beat%1
  const dance=motionEase(1.6,1.9,t)*(1-motionEase(6.1,6.4,t))
  const swing=sample('swing',phase*.7)*dance,nod=sample('nod',phase*.7)*dance
  const lift=sample('lift'),turn=sample('turn'),load=sample('load'),settle=sample('settle')
@@ -18,7 +26,7 @@ function shufflePreview(time,stride){
   stroke:(phase<.5?.145-.58*phase:-.145+.29*motionEase(.5,1,phase))*dance,
   step:Math.sin(phase*2*Math.PI)*dance,travel,
   yaw:-1.39*turn+.053*swing,
-  stage:t<.8?'Gather':t<1.3?'Rise':t<1.9?'Turn':t<6.1?'Shuffle':t<7.23?'Land':'Recover'}
+  stage:t<.8?'Gather':t<1.3?'Rise':t<1.9?'Turn':elapsed<=finish?'Shuffle':t<7.23?'Land':'Recover'}
  const run=1-motionEase(.18,.82,t)+motionEase(7.18,7.82,t)
  const integral=x=>{const u=motionClamp(x/.64);return .64*(u**3-.5*u**4)+Math.max(0,x-.64)}
  const distance=t-integral(t-.18)+integral(t-7.18)
@@ -30,22 +38,45 @@ function shufflePreview(time,stride){
 
 // Share the Blender takeoff and landing curves. Unlike the shuffle, this gait
 // never yaws: the legs drive fore and aft, with a brief flight at each exchange.
-function uprightSprintPreview(time,stride){
- const t=motionClamp(time,0,8)
- const {shuffle:base,...h}=shufflePreview(t,stride)
- const drive=motionEase(1.18,1.88,t)-motionEase(6.12,6.82,t)
+function uprightSprintPreview(time,stride,finish=gaitLabFinish.sprint){
+ const {elapsed:t,after}=gaitClock(time,finish)
+ const {shuffle:base,...h}=shufflePreview(t,stride,finish)
+ const drive=motionEase(1.18,1.88,t)-motionEase(0,.7,after)
  const ramp=x=>{
   const u=motionClamp(x/.7)
   return .7*(u**3-.5*u**4)+Math.max(0,x-.7)
  }
  // Integrate the speed curve directly so scrubbing and playback agree.
- const boost=ramp(t-1.18)-ramp(t-6.12)
+ const boost=ramp(t-1.18)-ramp(after)
  h.speed=16+2*drive
  const travel=16*t+2*boost
  const phase=2*Math.PI*travel/7.6
  const swing=Math.cos(phase)*drive,stance=Math.sin(phase)*drive
  h.sprint={...base,travel,yaw:0,turn:0,stroke:0,dance:drive,
   swing,step:stance,paw:-swing,nod:Math.cos(2*phase)*drive,
-  stage:t<.8?'Gather':t<1.45?'Rise':t<1.88?'Accelerate':t<6.12?'Sprint':t<7.23?'Land':'Recover'}
+  stage:t<.8?'Gather':t<1.45?'Rise':t<1.88?'Accelerate':t<=finish?'Sprint':after<1.13?'Land':'Recover'}
  return h
+}
+
+// Opt-in visual test only. Cache the start per recording so replay seeks,
+// the finish camera and live playback use the same assignment.
+function recordedGaitSampler(key){
+ const sample=key==='sprint'?uprightSprintPreview:key==='shuffle'?shufflePreview:null
+ const plans=new WeakMap()
+ return (recording,id,time,h,stride)=>{
+  if(!sample||id!==0||!recording?.frames?.length)return h
+  if(!plans.has(recording)){
+   const k=recording.frames.findIndex(frame=>frame[id].x>=DISTANCE-600)
+   const start=k<0?Infinity:k/Hz
+   const finish=recording.rank.find(r=>r.id===id)?.time??Infinity
+   plans.set(recording,{start,finish})
+  }
+  const {start,finish}=plans.get(recording)
+  if(time<start||time>=finish+gaitLanding||h.state==='Retired'||h.sinkDepth>0||h.fallPose>0||h.riderBlend>0)return h
+  const pose=sample(time-start,stride,finish-start)
+  const gait=pose.sprint||pose.shuffle
+  // Keep recorded progress, rider state, energy and stride phase intact.
+  gait.gallopSpeed*=h.speed/(stride*2)
+  return {...h,shuffle:pose.shuffle,sprint:pose.sprint,rearPose:pose.rearPose}
+ }
 }

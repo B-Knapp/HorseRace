@@ -17,7 +17,7 @@ assert.equal(clock.playing,false)
 clock.toggle(18000);assert.equal(clock.tick(18100).toFixed(1),'0.2')
 const at=t=>shufflePreview(t,7)
 assert.equal(at(0).speed,at(8).speed)
-assert(Math.abs(at(8).cycle-4*Math.PI)<1e-6)
+assert(Math.abs(at(gaitLabFinish.shuffle+gaitLanding).cycle-4*Math.PI)<1e-6)
 assert.equal(at(2).shuffle.stage,'Shuffle')
 assert.equal(at(8).shuffle.travel,128)
 assert.equal(at(4).shuffle.gallopSpeed,0)
@@ -27,7 +27,7 @@ for(const stride of [6.5,7,7.4])for(let i=1;i<=240;i++){
  assert(Math.abs((h.shuffle.travel-prev.shuffle.travel)*30-h.speed)<1e-8)
 }
 assert(at(2).shuffle.yaw< -1.2)
-assert(Math.abs(at(8).shuffle.yaw)<1e-6)
+assert(at(8).shuffle.yaw< -1.2)
 for(let frame=0;frame<=240;frame++){
  const t=frame/30,h=at(t)
  assert.deepEqual(h,at(t))
@@ -49,7 +49,27 @@ for(let i=0;i<=240;i++){
   assert.equal(h.sprint.paw,-h.sprint.swing)
  }
 }
-assert.equal(sprint(8).sprint.lift,0)
+for(const key of ['sprint','shuffle']){
+ const preview=key==='sprint'?sprint:at,finish=gaitLabFinish[key]
+ assert(Math.abs(preview(finish)[key].travel-200)<1e-6)
+ assert(preview(finish)[key].lift>.9)
+ assert.equal(preview(finish+gaitLanding)[key].lift,0)
+ const frame={x:650,speed:15,cycle:7,state:'Cruising'}
+ const race={frames:[[{x:0}],[frame]],rank:[{id:1,time:62},{id:0,time:81}]}
+ const sample=recordedGaitSampler(key),pose=t=>sample(race,0,t,frame,7)
+ assert.equal(pose(0),frame)
+ for(const t of [80,62,12,81,30,80]){
+  const h=pose(t)
+  assert(h[key].lift>.9&&h[key].dance>.99)
+  assert.equal(h.speed,15)
+  assert.equal(h.cycle,7)
+  assert.deepEqual(h,pose(t))
+ }
+ assert.equal(sample(race,1,40,frame,7),frame)
+ assert.equal(pose(83),frame)
+ assert.equal(sample(race,0,25,{...frame,state:'Retired'},7)[key],undefined)
+ assert.equal(recordedGaitSampler(null)(race,0,60,frame,7),frame)
+}
 let phase,location,document,$,Option
 for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint']){
  phase=0;location={search:link};const nodes={}
