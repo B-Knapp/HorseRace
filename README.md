@@ -290,3 +290,11 @@ Run `node test-event-commentary.cjs` to exercise all twelve forced incident prev
 - Removed commentary that described single-file loading; retained recorded approach and starter calls.
 - Three colour-varied CC0 Quaternius Shiba Inu models gallop along presentation-only, deterministic paths from the infield, leap the inner rail, trail the selected runner, and retreat to the infield. The asset has its original skeletal gallop, and the old procedural dogs remain a fallback. See assets/hounds/CREDITS.md.
 - The incident camera/replay retains wider coverage for the exit without sacrificing finish priority. Chase mechanics, odds, simulation outcomes and event duration are unchanged.
+
+## 0.31.0 — Detailed incident props
+
+- All seven timed prop incidents are visually upgraded without altering recorded race outcomes: Victorian piano with sixteen independent breakaway pieces; three sheep breeds, three independently animated individuals of each; dairy farmer and flat-cap shepherd using the existing fitted human rig; open electric dairy cart and hinged milk churns; silver retro saucer, tin toy rocket props, and a crown-pivoted leafy carrot; a scan-textured irregular sinkhole with depth and exposed roots.
+- Runtime models are bundled locally with 1K-or-smaller textures, offline-optimized geometry and no new required model decoders. Incident groups and texture/shader warm-up happen before playback; individual failed asset loads retain the old procedural visuals.
+- Source and license details: [incident credits](assets/incident/CREDITS.md). The Victorian piano is adLucem's CC BY 4.0 asset; other added source meshes and textures are CC0.
+- Use `?incident=piano`, `?incident=sheep`, `?incident=milk`, `?incident=ufo`, `?incident=rockets`, `?incident=carrot` or `?incident=sinkhole` for individual previews. `?gait=none` isolates incident animation.
+- Regression tests: `node test-incident-models.mjs /path/to/node_modules/three` (Three.js r160, headless image decode mocked), individual `test-incident-*` scripts, `node test-chaos.cjs`, `node test.cjs`.

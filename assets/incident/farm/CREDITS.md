@@ -1,0 +1,6 @@
+# Incident farm outfits
+- Existing HorseRace CharacterCreator/MakeHuman male fitted jockey skeleton reused (see upstream human/jockey asset credits in repository).
+- Mint **Denim Bib Overalls**, CC0 1.0 Universal: https://mint.gg/free-3d-models/denim-bib-overalls, source https://cdn.mint.gg/owned-artifacts/499b6bca610112896ae0495fa9f10cf872ec1d0d1f671930f9a3f343ce1052a4. Cropped bib, shoulder straps and waist seam fitted to existing male shirt; transferred skin weights, reduced texture dimensions. Lower denim uses existing rigged breeches recoloured blue.
+- jujube **Newsboy Cap**, MakeHuman Community's explicit CC0 hats pack: https://static.makehumancommunity.org/assets/assetpacks/hats01.html and https://files1.makehumancommunity.org/asset_packs/hats01/hats01_cc0.zip. Creator attribution retained. The original OBJ/MHCLO generated headers list MakeClothes' legacy default AGPL3/Unknown; the publisher identifies this exact asset and creator under CC0 in its pack. Converted mesh to GLB, fitted to existing male head, reduced textures, retained UVs. No third-party executable code from MakeClothes used.
+- Procedural plaid, colours, crook and animation are original HorseRace additions.
+- All donor models free to adapt and redistribute under CC0: https://creativecommons.org/publicdomain/zero/1.0/.
