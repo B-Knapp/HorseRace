@@ -150,7 +150,7 @@ function helicopterPreview(time,stride,finish=gaitLabFinish.helicopter){
 
 // Use the recorded break as a visual seed. Neither the simulation nor pricing
 // consumes extra random draws. Rebuilding a replay makes the same selection.
-const SPECIAL_GAIT_CHANCE=.80, ADDITIONAL_GAIT_CHANCE=.45
+const SPECIAL_GAIT_CHANCE=.95, ADDITIONAL_GAIT_CHANCE=.65
 const specialGaits=Object.freeze({helicopter:helicopterPreview,tumbleweed:tumbleweedPreview,elastic:elasticPreview,desync:desyncPreview,kangaroo:kangarooPreview,sprint:uprightSprintPreview,shuffle:shufflePreview})
 function recordedGaitPlan(recording,key){
  const frames=recording.frames,plan=new Map()
