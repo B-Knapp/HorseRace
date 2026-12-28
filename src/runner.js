@@ -190,6 +190,7 @@ function makeStable(T,scene,part,asset){
    for(const child of [...root.children])if(child!==shadow)wheel.add(child)
    root.add(wheel)
   }
+  const moonwalkProps=isAkhal?makeMoonwalkProps(T,skull,restSkull,eyePoints,boneByName('DEF-fore_hoof.R'),root):null
   const hindFeet=isAkhal?['L','R'].map(side=>boneByName('DEF-hind_hoof.'+side)):[]
   function pose(h,stride,time=0,wardrobeTime=time){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
@@ -200,9 +201,12 @@ function makeStable(T,scene,part,asset){
    if(wheel){wheel.position.set(0,0,0);wheel.quaternion.identity()}
    const roll=isAkhal?h.tumbleweed:null,rubber=isAkhal?h.elastic:null
    // Blending between gallop and upright poses is independent of ground speed.
+   const moonwalk=isAkhal?h.moonwalk:null
+   moonwalkProps?.show(!!moonwalk&&moonwalk.lift>.025)
+   if(moonwalk)horseWardrobe?.equip(null)
    const sprint=isAkhal?h.sprint:null
    const hop=isAkhal?h.kangaroo:null
-   const upright=hop||sprint||(isAkhal?h.shuffle:null)
+   const upright=moonwalk||hop||sprint||(isAkhal?h.shuffle:null)
    const m=runnerMotion(upright?{...h,speed:upright.gallopSpeed}:h,id,time)
    const age=h.rearAge??h.motion?.rearAge
    const rear=upright||(isAkhal&&Number.isFinite(age)?rearChoreography(age,id):null)
@@ -235,6 +239,11 @@ function makeStable(T,scene,part,asset){
       m.headPitch+=.12*dance-.10*recoil
       m.grip+=.06*dance-.055*tuck
       m.handY+=.055*recoil
+     }
+     if(moonwalk){
+      m.pitch+=.29*moonwalk.dance
+      m.bounce*=1-.90*moonwalk.dance
+      m.lean+=.04*moonwalk.dance;m.headYaw-=.16*moonwalk.dance
      }
      if(sprint){
       m.pitch-=.075*sprint.dance
@@ -345,6 +354,23 @@ function makeStable(T,scene,part,asset){
      const lateral=upright&&new T.Vector3(1,0,0).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
      for(const side of ['L','R']){
       const sign=side==='L'?1:-1
+      if(moonwalk){
+       const d=moonwalk.dance,sweep=side==='L'?moonwalk.leftSweep:moonwalk.rightSweep,toe=side==='L'?moonwalk.leftToe:moonwalk.rightToe
+       const crouch=.21*load+.11*settle+.09*lift+.13*toe
+       // Relative to the backward-facing body, the flat hoof slides aft while
+       // the toe-raised leg recovers. No hopping: the support changes smoothly.
+       bend('DEF-femur.'+side,-.85*lift+crouch+.38*sweep)
+       bend('DEF-tibia.'+side,-.12*lift-1.85*crouch-.32*sweep)
+       bend('DEF-metatarsus.'+side,.03*lift+.85*crouch+.20*sweep-.19*toe)
+       bend('DEF-hind_pastern.'+side,.30*toe-.12*sweep)
+       // Keep the single glittering right forehoof near the chest; the other
+       // extends in a restrained balancing gesture.
+       bend('DEF-humerus.'+side,.36*fold+.14*reach+(.32*sign-.17)*d)
+       bend('DEF-radius.'+side,-.48*fold+.08*reach+.22*d)
+       bend('DEF-metacarpus.'+side,-1.42*fold-.18*settle+(side==='R'?.70:.35)*d)
+       bend('DEF-fore_pastern.'+side,-.32*fold)
+       continue
+      }
       if(hop){
        const {compression,push,tuck,sweep,dance,recoil}=hop
        const foldHind=.21*load+.11*settle+.09*lift+.42*compression+.38*tuck-.16*push
@@ -390,6 +416,10 @@ function makeStable(T,scene,part,asset){
       correction.y+=hop.height
      }
      if(upright)correction.y+=upright.dance*Math.abs(local(hindFeet[0]).y-local(hindFeet[1]).y)*.5
+     if(moonwalk){
+      // Plant the lowest hind hoof and keep the pelvis gliding at an even height.
+      correction.x=motionMix(correction.x,.035,moonwalk.dance)
+     }
      if(sprint){
       // Keep the body moving smoothly as support changes from hoof to hoof.
       correction.y+=.095*Math.max(0,sprint.nod)**2
