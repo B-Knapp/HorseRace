@@ -19,6 +19,13 @@ const at=t=>shufflePreview(t,7)
 assert.equal(at(0).speed,at(8).speed)
 assert(Math.abs(at(8).cycle-4*Math.PI)<1e-6)
 assert.equal(at(2).shuffle.stage,'Shuffle')
+assert.equal(at(8).shuffle.travel,128)
+assert.equal(at(4).shuffle.gallopSpeed,0)
+for(const stride of [6.5,7,7.4])for(let i=1;i<=240;i++){
+ const h=shufflePreview(i/30,stride),prev=shufflePreview((i-1)/30,stride)
+ assert.equal(h.speed,16)
+ assert(Math.abs((h.shuffle.travel-prev.shuffle.travel)*30-h.speed)<1e-8)
+}
 assert(at(2).shuffle.yaw< -1.2)
 assert(Math.abs(at(8).shuffle.yaw)<1e-6)
 for(let frame=0;frame<=240;frame++){

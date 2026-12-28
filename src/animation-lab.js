@@ -104,7 +104,9 @@ function createAnimationLab(T,scene,canvas,akhal){
   runner.pose(h,stride,time)
   if(!$('labRider').checked)runner.hideRider()
   grid.visible=$('labGrid').checked
-  grid.position.x=-((q?.travel??(h.cycle*stride/(2*Math.PI)))%.5)
+  // Wider grid spacing keeps the surface readable at racing speed.
+  grid.scale.x=q?4:1
+  grid.position.x=-((q?.travel??(h.cycle*stride/(2*Math.PI)))%(.5*grid.scale.x))
   if($('labBones').checked&&helper?.root!==runner.root){
    if(helper){scene.remove(helper);helper.dispose()}
    helper=new T.SkeletonHelper(runner.root)
@@ -114,7 +116,7 @@ function createAnimationLab(T,scene,canvas,akhal){
   if(helper)helper.visible=$('labBones').checked
   seek.value=time
   $('labTime').textContent=time.toFixed(2)+' / '+clock.duration.toFixed(2)+' s'
-  $('labPhase').textContent=q?.stage||''
+  $('labPhase').textContent=q?q.stage+' · '+(h.speed*3.6).toFixed(1)+' km/h · '+q.travel.toFixed(1)+' m':''
   const label=clock.playing?'Pause':'Play'
   if($('labPlay').textContent!==label)$('labPlay').textContent=label
  }

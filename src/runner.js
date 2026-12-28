@@ -188,7 +188,8 @@ function makeStable(T,scene,part,asset){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
    for(const [bone,q] of unposed)bone.quaternion.copy(q)
    unposed.clear()
-   const m=runnerMotion(h,id,time)
+   // Blending between gallop and upright poses is independent of ground speed.
+   const m=runnerMotion(h.shuffle?{...h,speed:h.shuffle.gallopSpeed}:h,id,time)
    const age=h.rearAge??h.motion?.rearAge
    const shuffle=isAkhal?h.shuffle:null
    const rear=shuffle||(isAkhal&&Number.isFinite(age)?rearChoreography(age,id):null)
