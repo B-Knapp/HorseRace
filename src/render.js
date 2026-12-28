@@ -80,7 +80,7 @@ async function init3(asset){
  const horses=makeStable(T,s,part,asset)
  const dust=makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s,houndPack)
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
- const gaitAt=recordedGaitSampler(asset.akhal?new URLSearchParams(location.search).get('gait'):null)
+ const gaitAt=recordedGaitSampler(asset.akhal?new URLSearchParams(location.search).get('gait'):'none')
  function placeRecorded(active,h,i,time,wardrobeTime=time){
   active.setMarkings?.(field[i].markings)
   active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)

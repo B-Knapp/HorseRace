@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs')
-const source=['race','jockey','runner-motion','shuffle-curves','shuffle','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
+const source=['field','race','chaos','jockey','runner-motion','shuffle-curves','shuffle','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
 eval(source+`
 const clock=labPlayhead()
 clock.reset(10,8)
@@ -68,13 +68,33 @@ for(const key of ['sprint','shuffle']){
  assert.equal(sample(race,1,40,frame,7),frame)
  assert.equal(pose(83),frame)
  assert.equal(sample(race,0,25,{...frame,state:'Retired'},7)[key],undefined)
- assert.equal(recordedGaitSampler(null)(race,0,60,frame,7),frame)
+ assert.equal(recordedGaitSampler("none")(race,0,60,frame,7),frame)
 }
-let phase,location,document,$,Option
+// Normal links draw one eligible horse or no gait. Replays are order independent.
+const counts={sprint:0,shuffle:0},ids=new Set()
+for(let seed=1;seed<=1000;seed++){
+ const row=x=>Array.from({length:8},(_,i)=>({x,y:i,species:i===7?'cow':'horse',riderState:i===6?'Chasing':'Mounted',speed:16}))
+ const frames=[row(0),...Array(45).fill(row(40+seed/1000)),row(951)]
+ const recording={frames,rank:frames[0].map((_,id)=>({id,time:70+id}))}
+ const plan=recordedGaitPlan(recording,null)
+ if(!plan)continue
+ counts[plan.key]++;ids.add(plan.id)
+ assert(plan.id<6)
+ assert.deepEqual(recordedGaitPlan(recording),plan)
+ const run=recordedGaitSampler(null)
+ const h=frames.at(-1)[plan.id]
+ assert(run(recording,plan.id,plan.finish,h,7)[plan.key].lift>.9)
+ assert.equal(run(recording,plan.id,0,h,7),h)
+ assert.equal(run(recording,7,60,h,7),h)
+}
+assert.equal(ids.size,6)
+for(const n of Object.values(counts))assert(n>120&&n<230)
+console.log(counts)
+let phase,location,document,Option
 for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint']){
  phase=0;location={search:link};const nodes={}
  const element=()=>({classList:{toggle(k,v){this[k]=v}},after(child){this.next=child},add(){},setAttribute(k,v){this[k]=v}})
- document={createElement:element},$=id=>nodes[id]??=element()
+ document={createElement:element,getElementById:id=>nodes[id]??=element()}
  Option=class {};const T={GridHelper:class{material={};position={}}}
  const lab=createAnimationLab(T,{add(){}},{addEventListener(){}},true)
  const button=$('angle').next,panel=$('broadcastScreen').next

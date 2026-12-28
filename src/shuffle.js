@@ -58,20 +58,47 @@ function uprightSprintPreview(time,stride,finish=gaitLabFinish.sprint){
  return h
 }
 
-// Opt-in visual test only. Cache the start per recording so replay seeks,
-// the finish camera and live playback use the same assignment.
+// Use the recorded break as a visual seed. Neither the simulation nor pricing
+// consumes extra random draws. Rebuilding a replay makes the same selection.
+function recordedGaitPlan(recording,key){
+ const frames=recording.frames
+ if(key==='none'||!frames.length)return null
+ let id=0,k
+ if(key!=='shuffle'&&key!=='sprint'){
+  let seed=0x63ac80bf
+  for(const h of frames[Math.min(3*Hz,frames.length-1)]){
+   seed=Math.imul(seed^Math.round(h.x*1000),16777619)
+   seed=Math.imul(seed^Math.round(h.y*1000),16777619)
+  }
+  const random=chaosRng(seed)
+  if(random()>=.35)return null
+  key=random()<.5?'sprint':'shuffle'
+  const remaining=250+Math.floor(random()*251)
+  const eligible=[]
+  for(let i=0;i<frames[0].length;i++){
+   if(frames[0][i].species!=='horse')continue
+   const k=frames.findIndex(frame=>frame[i].x>=DISTANCE-remaining)
+   if(k<0)continue
+   const h=frames[k][i]
+   if(h.riderState==='Mounted'&&h.speed>8&&!h.fallPose&&!h.rearPose&&!h.air&&!h.sinkDepth)eligible.push({id:i,k})
+  }
+  if(!eligible.length)return null
+  const chosen=eligible[Math.floor(random()*eligible.length)]
+  id=chosen.id;k=chosen.k
+ }else k=frames.findIndex(frame=>frame[id].x>=DISTANCE-600)
+ if(k<0)return null
+ const finish=recording.rank.find(r=>r.id===id)?.time??Infinity
+ return {id,key,start:k/Hz,finish}
+}
 function recordedGaitSampler(key){
- const sample=key==='sprint'?uprightSprintPreview:key==='shuffle'?shufflePreview:null
  const plans=new WeakMap()
  return (recording,id,time,h,stride)=>{
-  if(!sample||id!==0||!recording?.frames?.length)return h
-  if(!plans.has(recording)){
-   const k=recording.frames.findIndex(frame=>frame[id].x>=DISTANCE-600)
-   const start=k<0?Infinity:k/Hz
-   const finish=recording.rank.find(r=>r.id===id)?.time??Infinity
-   plans.set(recording,{start,finish})
-  }
-  const {start,finish}=plans.get(recording)
+  if(!recording?.frames?.length)return h
+  if(!plans.has(recording))plans.set(recording,recordedGaitPlan(recording,key))
+  const plan=plans.get(recording)
+  if(!plan||plan.id!==id)return h
+  const {start,finish}=plan
+  const sample=plan.key==='sprint'?uprightSprintPreview:shufflePreview
   if(time<start||time>=finish+gaitLanding||h.state==='Retired'||h.sinkDepth>0||h.fallPose>0||h.riderBlend>0)return h
   const pose=sample(time-start,stride,finish-start)
   const gait=pose.sprint||pose.shuffle
