@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs')
-const source=['field','race','chaos','jockey','runner-motion','shuffle-curves','shuffle','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
+const source=['field','race','chaos','jockey','runner-motion','shuffle-curves','shuffle','dust','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
 eval(source+`
 const clock=labPlayhead()
 clock.reset(10,8)
@@ -142,8 +142,30 @@ for(const finish of [12.5,19.35,41,Infinity]){
   assert.equal(rotor(finish+1.9).height,0)
  }
 }
-const lengths=Array.from({length:100},(_,i)=>elasticPreview(2+i/100,7).elastic.stretch)
-assert(Math.max(...lengths)>1.3&&Math.min(...lengths)<-.45)
+for(const finish of [8,12.5,40,Infinity]){
+ const atTime=t=>elasticPreview(t,7,finish).elastic
+ let previous=1
+ for(let i=0;i<=Math.min(finish,60)*30;i++){
+  const h=atTime(i/30)
+  assert(h.length>=previous&&h.length<=3)
+  previous=h.length
+ }
+ assert.equal(previous,3)
+ if(Number.isFinite(finish)){
+  assert.equal(atTime(finish).stretch,5.3)
+  assert.equal(atTime(finish+1.9).length,1)
+  assert.equal(atTime(finish).length,3)
+ }
+}
+const strikes=plan=>{
+ const frames=Array.from({length:301},(_,k)=>[{x:500+k/Hz*2,y:0,cycle:k/Hz*4*Math.PI,v:16,speed:16}])
+ const hits=[]
+ hoofDustEvents(frames,20,e=>hits.push(e.x),plan)
+ return hits
+}
+const normal=strikes(),long=strikes(new Map([[0,{key:'elastic',start:1,finish:30}]]))
+const shifts=normal.map((x,i)=>Math.round((x-long[i])*10))
+assert.deepEqual(new Set(shifts),new Set([0,53]))
 
 assert(Math.abs(counts.kangaroo/(counts.sprint+counts.shuffle+counts.kangaroo)-1/3)<.025)
 assert.equal(maxCount,Object.keys(specialGaits).length)

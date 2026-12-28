@@ -101,12 +101,13 @@ function trickPreview(key,time,stride,finish){
   q.surge=.095*Math.sin(2*a)*amount
   q.stage=t<.55?'Duck':t<1.12?'Tuck':after>.42?'Unfurl':'Roll'
  }else if(key==='elastic'){
-  // The shoulders surge first. The pelvis pauses and catches up with a snap.
-  const p=t/.98%1
-  q.stretch=amount*(1.38*motionEase(.04,.52,p)-1.88*motionEase(.55,.80,p)+.5*motionEase(.80,1,p))
-  q.surge=amount*(.46*Math.sin(tau*(p-.23))-.14*Math.sin(2*tau*p))
-  q.arch=amount*motionEase(.55,.8,p)*(1-motionEase(.8,1,p))
-  q.stage=q.stage||(p<.53?'Stretch':p<.8?'Snap':'Rebound')
+  // Grow once over 10 seconds of live broadcast, or fit a shorter run.
+  // Use a fixed muzzle-to-tail-root length so gallop bob cannot pump the spine.
+  const u=motionClamp(t/Math.max(.001,Math.min(15,finish*.85)))
+  const growth=u*(2-u)*(1-motionEase(.1,1.8,after))
+  q.length=1+2*growth
+  q.stretch=2.65*(q.length-1)
+  q.stage=after?'Recover':growth>=1?'Full stretch':'Stretch'
  }else{
   const p=t/2.6%1
   q.gap=amount*(1.22*motionEase(.04,.52,p)-1.62*motionEase(.56,.75,p)+.4*motionEase(.81,1,p))

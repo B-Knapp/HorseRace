@@ -64,6 +64,7 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
  const grid=new T.GridHelper(16,32,0xdaf4ee,0xdaf4ee)
  grid.position.y=.042;grid.material.transparent=true;grid.material.opacity=.48;grid.material.depthWrite=false
  scene.add(grid)
+ let extension=0
  let active=false,helper=null,yaw=0,elev=.085,drag=null
  function reset(){
   elev=select.value==='helicopter'?.36:.085
@@ -110,6 +111,7 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
   const time=clock.tick(now())
   const h=upright()?specialGaits[select.value](time,stride):motionPreview(+select.value,Math.min(time,clock.duration-1e-6),stride)
   const q=h[select.value],angle=q?.yaw||0
+  extension=h.elastic?.stretch||0
   runner.root.rotation.set(0,angle,0)
   runner.root.position.set(.74*(Math.cos(angle)-1),0,-.74*Math.sin(angle))
   runner.pose(h,stride,time)
@@ -127,14 +129,14 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
   if(helper)helper.visible=$('labBones').checked
   seek.value=time
   $('labTime').textContent=time.toFixed(2)+' / '+clock.duration.toFixed(2)+' s'
-  $('labPhase').textContent=q?q.stage+' · '+(h.speed*3.6).toFixed(1)+' km/h · '+(q.travel>=200?'Finished':(200-q.travel).toFixed(1)+' m to go'):''
+  $('labPhase').textContent=q?q.stage+(h.elastic?' · '+q.length.toFixed(2)+'×':'')+' · '+(h.speed*3.6).toFixed(1)+' km/h · '+(q.travel>=200?'Finished':(200-q.travel).toFixed(1)+' m to go'):''
   const label=clock.playing?'Pause':'Play'
   if($('labPlay').textContent!==label)$('labPlay').textContent=label
  }
  function camera(cam,tall){
   const shuffle=select.value==='shuffle',rear=(upright()&&!['tumbleweed','desync','elastic'].includes(select.value))||select.value==='12',incident=+select.value>=16
-  const x=shuffle?-.38:incident?-.48:0,y=select.value==='kangaroo'?2.05:rear?1.84:incident?1.13:tall?1.85:1.48,z=incident?.45:0
-  const d=Math.max(select.value==='kangaroo'?8.35:rear?7.65:tall?7.35:6.35,(select.value==='elastic'||select.value==='desync'?11:incident?10:9)/cam.aspect)/+zoom.value
+  const x=shuffle?-.38:incident?-.48:-extension/2,y=select.value==='kangaroo'?2.05:rear?1.84:incident?1.13:tall?1.85:1.48,z=incident?.45:0
+  const d=Math.max(select.value==='kangaroo'?8.35:rear?7.65:tall?7.35:6.35,(select.value==='elastic'?11+2*extension:select.value==='desync'?11:incident?10:9)/cam.aspect)/+zoom.value
   cam.fov=32;cam.updateProjectionMatrix()
   cam.position.set(x+d*Math.sin(yaw)*Math.cos(elev),y+d*Math.sin(elev),z+d*Math.cos(yaw)*Math.cos(elev))
   cam.lookAt(x,y,z)

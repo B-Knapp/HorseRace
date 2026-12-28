@@ -265,10 +265,6 @@ function makeStable(T,scene,part,asset){
     m.hipX=motionMix(m.hipX,-.24,w);m.grip=motionMix(m.grip,.25,w)
     m.handY=motionMix(m.handY,-.12,w);m.headPitch-=1.16*w
    }
-   if(rubber){
-    m.hipX-=.13*rubber.stretch;m.lean-=.28*rubber.surge
-    m.bounce+=.11*rubber.arch;m.handY+=.08*rubber.surge
-   }
    // Reindeer antlers sweep backwards: stay more upright and keep the hands lower.
    if(isCostume&&h.desync){
     m.headYaw+=.94*h.desync.glance;m.bounce+=.09*h.desync.scramble
@@ -278,7 +274,7 @@ function makeStable(T,scene,part,asset){
    if(isRhino){m.mountWidth=.52;m.lean=Math.min(m.lean,.80);m.bounce*=.65;m.pitch*=.64}
    if(isBuffalo){m.mountWidth=.56;m.lean=Math.min(m.lean,.72);m.bounce*=.58;m.pitch*=.58}
    if(isDeer){m.lean=Math.min(m.lean,isStag?.48:.65);m.grip=Math.min(m.grip,isStag?.48:.51);m.handY=Math.min(m.handY,.20)}
-   shadow.visible=!(h.sinkDepth>0);shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall;shadow.position.y=.035-(h.air||0)
+   shadow.visible=!(h.sinkDepth>0);shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.x=0;shadow.position.z=-.44*m.fall;shadow.position.y=.035-(h.air||0)
    if(wake)wake.visible=!!rotor&&rotor.spin>.001
    if(rotor){
     shadow.scale.multiplyScalar(1-.33*rotor.height)
@@ -355,20 +351,14 @@ function makeStable(T,scene,part,asset){
      bend('DEF-ear_01.L',.14*Math.sin(time*20)*spin)
      bend('DEF-ear_01.R',.14*Math.sin(time*20+.8)*spin)
     }else if(rubber){
-     const {stretch:l,surge,arch}=rubber
-     shift('DEF-pelvis',surge-l*.5,0)
-     shift('DEF-spine_02',l*.52,.16*arch)
-     shift('DEF-spine_03',l*.48,-.16*arch)
-     bend('DEF-neck_02',-.16*surge+.11*arch)
-     bend('DEF-head',-.18*arch)
-     bend('DEF-tail_01',-.38*surge)
-     // Pull the front pair forward on the reach and gather the hocks on recoil.
-     for(const side of ['L','R']){
-      bend('DEF-humerus.'+side,.17*l-.18*arch)
-      bend('DEF-femur.'+side,-.16*l+.24*arch)
-      bend('DEF-tibia.'+side,-.38*arch)
-      bend('DEF-metatarsus.'+side,.28*arch)
-     }
+     // Let the hindquarters trail. Keep the nose, reins and jockey
+     // at the recorded position, including in the finish-line camera.
+     const l=rubber.stretch
+     shift('DEF-pelvis',-l,0)
+     shift('DEF-spine_02',l*.52,0)
+     shift('DEF-spine_03',l*.48,0)
+     shadow.scale.x=1+l/3.55
+     shadow.position.x=-l/2
     }else if(roll){
      const w=roll.amount
      shift('DEF-spine_02',-.12*w,.09*w)
@@ -470,10 +460,6 @@ function makeStable(T,scene,part,asset){
    }
    const camelSeat=Number.isFinite(hump)?clamp(hump+(isStag||isHeavy?.018:.045),.02,.51):.13
    saddle.position.copy(local(back)).add(new T.Vector3(...(isAkhal?AKHAL_SEAT:isCostume?[0,.07,0]:isCow?[-.13,.41,0]:isCamel?[-.035,camelSeat,0]:isDonkey?[-.08,camelSeat,0]:isReindeer?[-.28,camelSeat,0]:isStag?[-.40,camelSeat,0]:isRhino?[-.10,camelSeat,0]:isBuffalo?[-.18,camelSeat,0]:[-.131,.35,0])).applyQuaternion(saddle.quaternion))
-   if(rubber){
-    saddle.position.x-=rubber.stretch*.47
-    saddle.position.y+=rubber.arch*.11-.045*rubber.stretch
-   }
    // The Akhal back rises toward the withers: pitch the fitted saddle along that surface.
    if(isAkhal)saddle.rotateZ(AKHAL_SEAT_PITCH)
    const mouth=head.localToWorld(point.clone())

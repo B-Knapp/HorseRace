@@ -46,7 +46,10 @@ function hoofDustEvents(frames,time,emit,gaits){
     let [cx,cz,yaw]=track(x-1.85,y)
     yaw-=clamp(Math.atan2(b.lateralSpeed||0,Math.max(4,b.v)),-.43,.43)
     const c=Math.cos(yaw),s=Math.sin(yaw)
-    emit({x:cx+forward*c+lateral*s,z:cz-forward*s+lateral*c,yaw,age,speed:b.speed,seed:k*127+id*19+foot*5,impact:false})
+    // Reconstruct the extension at hoof contact, not at the current replay frame.
+    const rear=plan?.key==='elastic'&&forward<0&&elapsed>0&&!b.riderBlend&&!b.fallPose
+    const offset=rear?forward-elasticPreview((k-1+f)/Hz-plan.start,7,plan.finish-plan.start).elastic.stretch:forward
+    emit({x:cx+offset*c+lateral*s,z:cz-offset*s+lateral*c,yaw,age,speed:b.speed,seed:k*127+id*19+foot*5,impact:false})
    }
   }
  }
