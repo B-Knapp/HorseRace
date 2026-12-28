@@ -53,7 +53,8 @@ function eventCommentaryCues(race,e,emit){
   break
  }
  case 'ufo':{
-  setup(17,.15,impact+.45)
+  // The sighting begins when the saucer appears, before the tractor beam.
+  call(e.start,17,111,Math.min(end,impact+.45))
   const lift=find(impact,end,(_,h)=>valid(h)&&h.state==='Abducted'&&(h.air||0)>1)
   call(lift,18,109,confirmed??end)
   call(lift===null?null:find(lift+1.3,end,(_,h)=>valid(h)&&h.state==='Abducted'&&(h.air||0)>1),19,105,confirmed??end)

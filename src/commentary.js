@@ -125,7 +125,16 @@ function createCommentary(ac,output,duck,assets=COMMENTARY_ASSETS){
   const candidates=cues.filter(c=>!played.has(c)&&c.at<=t&&c.until>=t&&(!finished||c.ids.some(id=>finalIds.has(id)))&&
    (!c.ids.includes('40')||distance>12)&&(!c.ids.includes('39')||distance>50)&&(!c.ids.includes('38')||distance>100))
     .sort((a,b)=>b.priority-a.priority||b.at-a.at)
-  for(const c of candidates)if(play(c.ids,Infinity,c.priority>=75?.27:.75)){played.add(c);return true}
+  // The UFO sighting is a time-critical editorial cue. Reserve just enough
+  // space to finish an earlier line (and its gap), without playing the sighting
+  // before its visible start or interrupting a recorded sentence.
+  const nextUfo=!finished&&!used.has('event17')?cues.find(c=>c.at>t&&c.ids.includes('event17')):null
+  const raceSecondsPerSecond=typeof LIVE_RATE==='number'?LIVE_RATE*1000:1.5
+  const untilUfo=nextUfo?(nextUfo.at-t)/raceSecondsPerSecond:Infinity
+  for(const c of candidates){
+   const gap=c.priority>=75?.27:.75,limit=Math.max(0,untilUfo-gap-.06)
+   if(play(c.ids,limit,gap)){played.add(c);return true}
+  }
  }
  function tick({phase,t,remaining,race,presentation,betting=true}){
   const changed=phase!==phaseRef,newRace=race!==raceRef,gate=phase===1&&remaining>0
