@@ -18,7 +18,21 @@ clock.toggle(18000);assert.equal(clock.tick(18100).toFixed(1),'0.2')
 const at=t=>shufflePreview(t,7)
 assert.equal(at(0).speed,at(8).speed)
 assert(Math.abs(at(gaitLabFinish.shuffle+gaitLanding).cycle-4*Math.PI)<1e-6)
-assert.equal(at(2).shuffle.stage,'Shuffle')
+assert.equal(at(2).shuffle.stage,'Can-can')
+// Alternating can-can kicks must finish cleanly even on a short last straight.
+for(const finish of [12.5,17.31,23.8,Infinity]){
+ const pose=t=>shufflePreview(t,7,finish).shuffle
+ const kicks=[]
+ for(let i=190;i<Math.min(finish,27)*100;i++){
+  const h=pose(i/100),prev=pose((i-1)/100)
+  assert(Math.abs(h.kick)<=Math.abs(h.knee))
+  if(Math.abs(h.kick)>.99&&Math.abs(prev.kick)<=.99)kicks.push(Math.sign(h.kick))
+ }
+ assert(kicks.length>=19&&kicks.every((s,i)=>s===(i%2?-1:1)))
+ if(Number.isFinite(finish)){
+  for(const field of ['height','knee','kick'])assert.equal(Math.abs(pose(finish)[field]),0)
+ }
+}
 assert.equal(at(8).shuffle.travel,128)
 assert.equal(at(4).shuffle.gallopSpeed,0)
 for(const stride of [6.5,7,7.4])for(let i=1;i<=240;i++){

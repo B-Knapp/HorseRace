@@ -55,7 +55,7 @@ function createAnimationLab(T,scene,canvas,akhal){
   select.add(new Option('Elastic Horse','elastic'))
   select.add(new Option('Kangaroo','kangaroo'))
   select.add(new Option('Upright Sprint','sprint'))
-  select.add(new Option('Sideways Shuffle','shuffle'))
+  select.add(new Option('Sideways Can-can','shuffle'))
  }
  const upright=()=>Object.hasOwn(specialGaits,select.value)
  motionPreviews.forEach(([label],i)=>{if(i!==7&&i!==8)select.add(new Option(label,i))})
