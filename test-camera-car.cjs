@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),read=n=>fs.readFileSync('src/'+n+'.js','utf8')
-eval(['field','race','chaos','jockey','camera','broadcast'].map(read).join('\n')+`
+eval(['field','race','chaos','jockey','camera','broadcast','runner-motion','shuffle-curves','shuffle'].map(read).join('\n')+`
 const frames=Array.from({length:1501},(_,k)=>Array.from({length:8},(_,i)=>({
  x:k*dt*12+Math.sin(k*dt*.6+i)*2-i*2,y:(i-3.5)*1.3,speed:12,state:'Cruising'
 })))
@@ -37,6 +37,39 @@ assert.deepEqual(broadcastPlan({...recording,events:minorEvents,frames:minorFram
 const majorPlan=broadcastPlan({...recording,events:[...minorEvents,{time:13,id:3,kind:'Falling'}]})
 assert(majorPlan.some(s=>s.kind==='Incident'&&s.label==='Falling'&&s.start<13&&s.end>13))
 assert(!majorPlan.some(s=>s.label==='Temper tantrum'||s.label==='Stumbling'))
+
+// Exercise forced previews through the same shared camera/pose sampler as live races.
+for(const key of Object.keys(specialGaits)){
+ const sample=recordedGaitSampler(key,directGaits),shots=sample.shotsFor(recording)
+ const shot=shots.find(s=>s.kind==='Gait'),start=frames.findIndex(row=>row[0].x>=600)/Hz
+ assert.equal(shot.id,0)
+ assert(Math.abs((start-shot.start)/(LIVE_RATE*1000)-.75)<.001)
+ assert(shot.end>=start+1.9+LIVE_RATE*1000)
+ const h=frames[Math.floor(start*Hz)][0]
+ assert.equal(sample(recording,0,shot.start,h,7),h)
+ assert(sample(recording,0,start+2,h,7)[key].dance>.98)
+ assert.deepEqual(sample.shotsFor(recording),recordedGaitSampler(key,directGaits).shotsFor(recording))
+ assert.deepEqual(shots.at(-1),plan.at(-1))
+ for(const aspect of [.7,1.78,3]){
+  const spec=gaitCameraSpec(h,shot,aspect)
+  assert(Object.values(spec).every(Number.isFinite))
+  assert.deepEqual(spec,gaitCameraSpec({...h,air:4},shot,aspect))
+ }
+}
+assert.deepEqual(recordedGaitSampler('none',directGaits).shotsFor(recording),plan)
+assert.equal(JSON.stringify(recording),saved)
+const busy={...recording,events:[{time:59,id:1,kind:'Falling'}]}
+const simultaneous=new Map([2,5].map(id=>[id,{id,key:id===2?'sprint':'shuffle',start:59,finish:98}]))
+const coverage=directGaits(busy,simultaneous)
+assert.equal(broadcastShot(coverage,59).kind,'Incident')
+assert.equal(broadcastShot(coverage,94).kind,'Finish')
+for(const {id,start} of simultaneous.values()){
+ const shot=broadcastShot(coverage,start-.1)
+ assert.equal(shot.kind,'Gait')
+ assert.equal(shot.id,id)
+ assert(shot.end>=start+1.9+LIVE_RATE*1000)
+}
+for(let i=1;i<coverage.length;i++)assert.equal(coverage[i-1].end,coverage[i].start)
 
 for(const aspect of [4,8,12]){
  for(const spread of [0,3,15,55,115]){

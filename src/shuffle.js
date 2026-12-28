@@ -126,12 +126,19 @@ function recordedGaitPlan(recording,key){
  }
  return plan
 }
-function recordedGaitSampler(key){
+function recordedGaitSampler(key,direct){
  const plans=new WeakMap()
- return (recording,id,time,h,stride)=>{
+ function planFor(recording){
+  if(!plans.has(recording)){
+   const gaits=recordedGaitPlan(recording,key)
+   const shots=direct?.(recording,gaits)
+   plans.set(recording,{gaits,shots})
+  }
+  return plans.get(recording)
+ }
+ function sampleAt(recording,id,time,h,stride){
   if(!recording?.frames?.length)return h
-  if(!plans.has(recording))plans.set(recording,recordedGaitPlan(recording,key))
-  const plan=plans.get(recording).get(id)
+  const plan=planFor(recording).gaits.get(id)
   if(!plan)return h
   const {start,finish}=plan
   const sample=specialGaits[plan.key]
@@ -147,4 +154,6 @@ function recordedGaitSampler(key){
   }
   return result
  }
+ sampleAt.shotsFor=recording=>planFor(recording).shots
+ return sampleAt
 }

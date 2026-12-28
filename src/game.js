@@ -160,7 +160,7 @@ function beginRace(){
  activePlayer=-1;phase=1;ready=false;overview=false
  $('result').textContent='';$('stake').disabled=$('go').disabled=$('newGame').disabled=true;$('skipBet').hidden=true;$('go').textContent='At the gate…'
  $('ticket').textContent=tickets.filter(Boolean).length+' / '+session.players.length+' tickets locked'
- showStandings(true);renderPlayers();race=simulate(field);cameraPath=cameraCarPath(race);shotPlan=broadcastPlan(race);halfwaySplit=firstCrossing(race.frames,LAP);start=performance.now();renderStandings(initial(field),0,true)
+ showStandings(true);renderPlayers();race=simulate(field);cameraPath=cameraCarPath(race);shotPlan=draw3?.shotsFor?.(race)??broadcastPlan(race);halfwaySplit=firstCrossing(race.frames,LAP);start=performance.now();renderStandings(initial(field),0,true)
  if(shotPlan[0]?.kind==='Start')shotPlan[0].mount=gateShot.mount
  if(race.rank.length)winnerShot={kind:'Winner',id:race.rank[0].id}
 }

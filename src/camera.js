@@ -70,7 +70,109 @@ function broadcastPlan(race){
   shots.push({...shot,start:t,end,mount:stationaryMount(shot,at)});previous=shot.kind;t=end;
  }
  shots.push({kind:'Finish',start:finishStart,end:Infinity});
- return shots;
+ return shots
+}
+
+// Use the same seeded assignments as the animator. All timestamps are race
+// seconds, except the desired lead and hold which are measured on television.
+function directGaits(race,gaits){
+ const shots=broadcastPlan(race)
+ if(!gaits.size)return shots
+ const rate=LIVE_RATE*1000,finish=shots.at(-1).start
+ const reserved=shots.filter(s=>s.kind==='Incident').map(s=>{
+  const gag=race.incidents?.find(e=>e.key===s.chaosKey&&e.start>=s.start&&e.start<s.end)
+  // Once the pack has cleared a hazard or a punchline has played, we can cut.
+  const release=gag?.category==='Global'?gag.start+5.5:gag?.end??s.start+6
+  return {start:s.start,end:Math.min(s.end,Math.max(s.start+6,release))}
+ })
+ const cues=[]
+ for(const gait of [...gaits.values()].sort((a,b)=>a.start-b.start)){
+  const {id,key}=gait
+  // Keep the original visual onset whenever possible. Search nearby recorded
+  // frames for a clear window if a fall, another gait or a gag has the camera.
+  const origin=Math.round(gait.start*Hz)
+  let cue=null
+  // In busy stretches allow a shorter lead and one full second in gait.
+  for(const [before,after,limit] of [[.75,1.6,5],[.5,1.1,10],[.5,1.1,16]]){
+   if(cue)break
+   const lead=before*rate,hold=(key==='kangaroo'?1.42:1.9)+after*rate
+   for(let delta=0;delta<=limit*Hz&&!cue;delta++){
+    for(const k of [origin-delta,origin+delta]){
+     const onset=k/Hz,start=onset-lead,end=onset+hold
+     if(start<0||end>finish||end>gait.finish)continue
+     if(reserved.some(s=>s.start<end&&s.end>start))continue
+     const h=race.frames[k]?.[id]
+     if(!h||h.x<DISTANCE-700||h.x>DISTANCE-155||h.speed<8||h.air||h.rearPose)continue
+     if(race.frames.slice(Math.floor(start*Hz),Math.ceil(end*Hz)).some(row=>{
+      const r=row[id]
+      return r.fallPose||r.sinkDepth||r.riderBlend||r.state==='Retired'
+     }))continue
+     if(race.incidents?.some(e=>e.key==='ufo'&&e.target===id&&e.end>start&&e.start<end))continue
+     // These assignments belong solely to this sampler, never the simulation.
+     gait.start=onset
+     cue={kind:'Gait',id,start,end}
+     cues.push(cue);reserved.push(cue)
+     break
+    }
+   }
+  }
+ }
+ if(!cues.length)return shots
+ let plan=shots
+ for(const cue of cues.sort((a,b)=>a.start-b.start)){
+  cue.offset=gaitCameraOffset(race.frames,cue)
+  const next=[]
+  for(const s of plan){
+   if(s.end<=cue.start||s.start>=cue.end){next.push(s);continue}
+   if(s.start<cue.start)next.push({...s,end:cue.start})
+   if(s.start<=cue.start)next.push(cue)
+   // Never cut back to a finished incident.
+   if(s.end>cue.end)next.push(s.kind==='Incident'?{kind:'Tracking',start:cue.end,end:s.end}:{...s,start:cue.end})
+  }
+  plan=next
+ }
+ // Absorb short pieces of ordinary coverage left between deliberate cuts.
+ for(let i=1;i<plan.length-1;i++){
+  const s=plan[i],prev=plan[i-1],next=plan[i+1]
+  if(s.kind==='Incident'||s.kind==='Gait'||s.end-s.start>=6*rate)continue
+  if(next.kind==='Gait'&&prev.kind!=='Incident'&&prev.kind!=='Gait')prev.end=s.end
+  else if(prev.kind==='Gait'&&next.kind!=='Incident'&&next.kind!=='Gait'&&next.kind!=='Finish')next.start=s.start
+  else if(prev.kind==='Gait'&&s.end-s.start<rate)prev.end=s.end
+  else if(next.kind==='Gait'&&s.end-s.start<rate)next.start=s.start
+  else continue
+  plan.splice(i--,1)
+ }
+ for(const shot of plan){
+  if(shot.kind!=='Finish')shot.mount=stationaryMount(shot,race.frames[Math.floor(shot.start*Hz)])
+ }
+ return plan
+}
+
+// Score rail positions once per shot. Prefer the outside unless another
+// runner screens the subject. Never swivel between rails during a bound.
+function gaitCameraOffset(frames,shot){
+ let best=Infinity,offset
+ for(const lane of [14,-14])for(const ahead of [2.5,-3.5,6,-6]){
+  let score=0
+  for(let i=Math.floor(shot.start*Hz);i<shot.end*Hz;i+=3){
+   const frame=frames[i],h=frame[shot.id],distance=lane-h.y
+   for(const other of frame){
+    if(other===h||other.state==='Retired')continue
+    const depth=(other.y-h.y)/distance
+    if(depth>0&&depth<1)score+=Math.max(0,3.4-Math.abs(other.x-h.x-ahead*depth))
+   }
+  }
+  if(score<best){best=score;offset={lane,ahead}}
+ }
+ return offset
+}
+function gaitCameraSpec(h,shot,aspect){
+ const m=h.x-1.85,{lane,ahead}=shot.offset
+ const [cx,cz]=cameraRail(m+ahead,lane),[tx,tz]=cameraRail(m-.28,h.y)
+ const cy=3.05,ty=2.02,d=Math.hypot(cx-tx,cy-ty,cz-tz)
+ // Constant headroom includes the airborne jockey. Do not chase vertical motion.
+ const height=Math.max(5.35,7.8/Math.max(.55,aspect))
+ return {cx,cy,cz,tx,ty,tz,fov:2*Math.atan(height/(2*d))*180/Math.PI}
 }
 function broadcastShot(plan,t,lead){
  return plan.find(s=>t>=s.start&&t<s.end)||{kind:'Tracking'};
@@ -119,10 +221,10 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  if(!shot.mount)shot.mount=stationaryMount(shot,frame);
  const [cx,cy,cz]=shot.mount;
  cam.position.set(cx,cy,cz);
- const focusY=globalFocus?2.1:shot.chaosKey==='ufo'?8.5:shot.chaosKey==='boot'?4.3:shot.chaosKey==='piano'?3.8:1.4+(h.air||0)*.75
+ const focusY=shot.kind==='Gait'?2.02:globalFocus?2.1:shot.chaosKey==='ufo'?8.5:shot.chaosKey==='boot'?4.3:shot.chaosKey==='piano'?3.8:1.4+(h.air||0)*.75
  cam.lookAt(x,focusY,z);
  const distance=Math.hypot(cx-x,cy-focusY,cz-z);
- const width=opening?opening.width:shot.kind==='Incident'?(globalFocus?38:shot.chaosKey==='ufo'?42:shot.chaosKey==='hounds'?38:shot.chaosKey==='milk'?15:shot.chaosKey==='carrot'?12:shot.chaosKey==='boot'?32:shot.chaosKey==='piano'?26:18):shot.kind==='Winner'?13:32;
+ const width=shot.kind==='Gait'?Math.max(8,5.6*cam.aspect):opening?opening.width:shot.kind==='Incident'?(globalFocus?38:shot.chaosKey==='ufo'?42:shot.chaosKey==='hounds'?38:shot.chaosKey==='milk'?15:shot.chaosKey==='carrot'?12:shot.chaosKey==='boot'?32:shot.chaosKey==='piano'?26:18):shot.kind==='Winner'?13:32;
  cam.fov=Math.max(12,Math.min(65,2*Math.atan(width/(2*Math.max(.5,cam.aspect)*Math.max(1,distance)))*180/Math.PI));
  cam.updateProjectionMatrix();
 }

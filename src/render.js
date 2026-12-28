@@ -80,7 +80,7 @@ async function init3(asset){
  const horses=makeStable(T,s,part,asset)
  const dust=makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s,houndPack)
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
- const gaitAt=recordedGaitSampler(asset.akhal?new URLSearchParams(location.search).get('gait'):'none')
+ const gaitAt=recordedGaitSampler(asset.akhal?new URLSearchParams(location.search).get('gait'):'none',directGaits)
  function placeRecorded(active,h,i,time,wardrobeTime=time){
   active.setMarkings?.(field[i].markings)
   active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
@@ -148,6 +148,8 @@ async function init3(asset){
  $('angle').textContent=overview?'Broadcast':'Oval view'
  if(preview)lab.camera(cam,!!field[choice].costume||field[choice].species!=='horse')
  else if(presentation&&(!overview||presentation.kind!=='parade'))presentationCamera(cam,s,T,presentation)
+ else if(racing&&!overview&&currentShot.kind==='Gait'&&cameraMode!=='stationary')
+  applyCameraSpec(cam,s,T,gaitCameraSpec(frame[currentShot.id],currentShot,cam.aspect))
  else if(racing&&!overview&&cameraMode!=='stationary'&&movingShot(currentShot)&&cameraPath.length)
   applyCameraSpec(cam,s,T,cameraCarSpec(carSample(cameraPath,t),cam.aspect))
  else editorialCamera(cam,s,T,frame,lead,overview&&phase!==3,false,currentShot)
@@ -176,6 +178,9 @@ async function init3(asset){
  raceAudio?.tick({phase,t,remaining,race,presentation,cam,betting:!!session})
  if(phase===2&&race?.rank.length)photoController.step(race)
  }
+ draw3.shotsFor=gaitAt.shotsFor
+ // Models may finish loading during the gate sequence.
+ if(race?.frames)shotPlan=draw3.shotsFor(race)
 }
 window.addEventListener('DOMContentLoaded',()=>{
  loadRunner().then(init3).catch(error=>{
