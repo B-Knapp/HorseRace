@@ -83,6 +83,13 @@ function createRaceAudio(){
   else if(e.key==='loop')sweep(impact?180:410,impact?780:150,impact?1.3:.52,.07*gain,pan)
 
  }
+ // Outcome sounds occur at the observed release, not on the initial sighting.
+ function ufoReleaseSound(e,cam){
+  const [x,z]=track(e.impactX??e.x,e.impactLane??e.lane),{atten,pan}=spatial({x,z},cam),gain=Math.max(.3,atten)
+  if(e.outcome==='Rejected specimen'){sweep(860,100,.38,.10*gain,pan);play(thump,.27*gain,.8,pan,.27)}
+  else if(e.outcome==='Alien turbo charge'){sweep(150,1150,.7,.095*gain,pan);sweep(575,1550,.5,.055*gain,pan)}
+  else sweep(620,240,.55,.058*gain,pan)
+ }
  function spatial(hit,cam){
   if(!cam)return {atten:.54,pan:0}
   const dx=hit.x-cam.position.x,dz=hit.z-cam.position.z,dist=Math.hypot(dx,dz,cam.position.y)
@@ -107,6 +114,7 @@ function createRaceAudio(){
    for(const e of race?.incidents||[]){
     if(e.start>lastTime&&e.start<=t)chaosSound(e,false,cam)
     if(e.impact>e.start&&e.impact>lastTime&&e.impact<=t)chaosSound(e,true,cam)
+    if(e.key==='ufo'){const timing=ufoVisualTiming(e),cue=timing.rejected?timing.release-.72:timing.release;if(cue>lastTime&&cue<=t)ufoReleaseSound(e,cam)}
     if(e.key==='sinkhole')for(const c of Object.values(e.contacts)){
      if(Number.isFinite(c.fallTime)&&c.fallTime>lastTime&&c.fallTime<=t){
       const [x,z]=track(c.fallX,c.fallLane),{pan,atten}=spatial({x,z},cam)

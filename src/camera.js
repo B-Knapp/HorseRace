@@ -104,10 +104,10 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  if(!shot.mount)shot.mount=stationaryMount(shot,frame);
  const [cx,cy,cz]=shot.mount;
  cam.position.set(cx,cy,cz);
- const focusY=globalFocus?2.1:shot.chaosKey==='ufo'?7:shot.chaosKey==='loop'?4.2:shot.chaosKey==='boot'?4.3:shot.chaosKey==='piano'?3.8:1.4+(h.air||0)*.75
+ const focusY=globalFocus?2.1:shot.chaosKey==='ufo'?8.5:shot.chaosKey==='loop'?4.2:shot.chaosKey==='boot'?4.3:shot.chaosKey==='piano'?3.8:1.4+(h.air||0)*.75
  cam.lookAt(x,focusY,z);
  const distance=Math.hypot(cx-x,cy-focusY,cz-z);
- const width=opening?opening.width:shot.kind==='Incident'?(globalFocus?38:shot.chaosKey==='ufo'?32:shot.chaosKey==='loop'?27:shot.chaosKey==='hounds'?38:shot.chaosKey==='milk'?15:shot.chaosKey==='carrot'?12:shot.chaosKey==='boot'?32:shot.chaosKey==='piano'?26:18):shot.kind==='Winner'?13:32;
+ const width=opening?opening.width:shot.kind==='Incident'?(globalFocus?38:shot.chaosKey==='ufo'?42:shot.chaosKey==='loop'?27:shot.chaosKey==='hounds'?38:shot.chaosKey==='milk'?15:shot.chaosKey==='carrot'?12:shot.chaosKey==='boot'?32:shot.chaosKey==='piano'?26:18):shot.kind==='Winner'?13:32;
  cam.fov=Math.max(12,Math.min(65,2*Math.atan(width/(2*Math.max(.5,cam.aspect)*Math.max(1,distance)))*180/Math.PI));
  cam.updateProjectionMatrix();
 }

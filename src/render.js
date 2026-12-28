@@ -83,11 +83,11 @@ async function init3(asset){
  function placeRecorded(active,h,i,time,wardrobeTime=time){
   active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
   const [x,z,yaw]=track(h.x-1.85,h.y)
-  const loop=loopPose(race,i,time),depth=h.sinkDepth||0
+  const loop=loopPose(race,i,time),depth=h.sinkDepth||0,ufo=!loop?ufoRacerPose(race,time,i,h):null
   if(depth>=4.8){active.hide();return}
   const plunge=clamp(depth/4.8,0,1),offset=loop?.offset||plunge*.95
-  active.root.position.set(x+offset*Math.cos(yaw),(loop?.height??h.air??0)-depth,z-offset*Math.sin(yaw))
-  active.root.rotation.set(0,yaw-clamp(Math.atan2(h.lateralSpeed||0,Math.max(4,h.v)), -.43,.43),loop?.angle||(-1.1*Math.sin(plunge*Math.PI*.5)),'YXZ')
+  active.root.position.set(x+offset*Math.cos(yaw),(loop?.height??ufo?.height??h.air??0)-depth,z-offset*Math.sin(yaw))
+  active.root.rotation.set(ufo?.roll??0,yaw-clamp(Math.atan2(h.lateralSpeed||0,Math.max(4,h.v)), -.43,.43)+(ufo?.yaw??0),loop?.angle||((ufo?.pitch??0)-1.1*Math.sin(plunge*Math.PI*.5)),'YXZ')
   active.pose(loop?{...h,loopVisual:true,air:loop.height}:h,field[i].stride,time,wardrobeTime)
  }
  const photoMoved=new Set()

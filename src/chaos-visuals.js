@@ -40,6 +40,47 @@ function houndPose(race,e,t,i){
  const yaw=Math.atan2(-(b.z-a.z),b.x-a.x),speed=Math.hypot(b.x-a.x,b.z-a.z)/.07
  return {...p,yaw,speed,visible,age:t-w.entryStart}
 }
+// The simulation's outcome durations are unchanged. This timeline is a visual
+// interpretation of the recorded UFO incident, including its exact release.
+function ufoVisualTiming(e){
+ const hold=e.outcome==='Rejected specimen'?2.9:e.outcome==='Alien turbo charge'?4.2:5.6
+ const release=e.impact+hold
+ return {hold,release,rejected:e.outcome==='Rejected specimen',turbo:e.outcome==='Alien turbo charge'}
+}
+function ufoRacerPose(race,t,id,h){
+ const e=race?.incidents?.find(e=>e.key==='ufo'&&e.target===id&&t>=e.impact&&t<e.end)
+ if(!e||h.state==='Retired'||h.state==='Finished'||(h.sinkDepth||0)>0)return null
+ const {hold,release,rejected,turbo}=ufoVisualTiming(e),age=t-e.impact,air=h.air||0
+ const floating=motionEase(.12,.85,age)*(1-motionEase(hold-.7,hold,age))
+ // The rejected specimen hangs briefly, then is expelled in a fast drop
+ // that joins the recorded ground position at the original release time.
+ const eject= rejected?motionEase(release-.76,release-.54,t)*(1-motionEase(release-.16,release+.20,t)):0
+ const drop=clamp((t-(release-.76))/.76,0,1)
+ const height=rejected&&age<hold?Math.max(air,8*clamp(age/1.15,0,1)*(1-drop**1.7)):air
+ return {height:height+(!rejected&&!turbo?floating*.12*Math.sin(age*4):0),
+  pitch:rejected?-.39*eject:.08*floating*Math.sin(age*3.2),
+  roll:.12*floating*Math.sin(age*4.1),yaw:.16*floating*Math.sin(age*2.6)}
+}
+function ufoVisualPose(race,e,t,h){
+ const {hold,release,rejected,turbo}=ufoVisualTiming(e),age=t-e.start,after=t-e.impact
+ const approach=motionEase(0,1.4,age),exit=motionEase(release,release+1.65,t)
+ const eject=rejected?motionEase(release-.83,release-.65,t)*(1-motionEase(release,release+.34,t)):0
+ const charge=turbo?motionEase(release-.48,release+.18,t)*(1-motionEase(release+1.15,release+2.30,t)):0
+ const charging=turbo?motionEase(release-.62,release-.2,t)*(1-motionEase(release,release+.20,t)):0
+ const anchor=t>=release?houndRecordedPosition(race,e.target,release):h
+ // Once the runner is released the craft leaves along its own trajectory
+ // instead of being attached to the galloping horse.
+ const m=anchor.x-1.85+exit*(rejected?-17:24),lane=anchor.y-exit*16
+ const beamOpacity=motionEase(.38,.72,age)*(1-motionEase(release-.05,release+.22,t))
+ const brightness=.12+.07*Math.sin(age*8)**2
+ return {m,lane,height:13+12*(1-approach)+exit*34+eject*1.25,
+  spin:age*.65,tilt:.12*Math.sin(age*2.5)*(1-approach)-.24*eject+.22*exit,
+  beamOpacity:beamOpacity*(brightness+.19*eject+.10*charging),
+  beamColor:eject>.04?0xff6633:charging>.04?0x75ff42:0x89dcff,
+  rimColor:eject>.04?0xff7040:charging>.04?0x9bff49:0x8ddfff,
+  eject,charge,exit,age,after,release,
+  visible:t>=e.start&&t<e.end,runnerFx:eject>.01||charge>.01}
+}
 function makeChaosVisuals(T,scene,houndPack=null){
  const cache=new Map(),ball=new T.SphereGeometry(1,12,8),boxGeo=new T.BoxGeometry(1,1,1)
  const mat=(color,options={})=>new T.MeshStandardMaterial({color,roughness:.62,...options})
@@ -121,7 +162,7 @@ function makeChaosVisuals(T,scene,houndPack=null){
  function strideActor(a,t,speed=1){for(const [i,l] of a.legs.entries())l.rotation.z=Math.sin(t*9+i*Math.PI*.73)*.62*speed}
  function build(key){
   const g=new T.Group(),dark=mat(0x1a1a20),metal=mat(0xb6bec2,{metalness:.62,roughness:.36}),red=mat(0x9b2427)
-  let flame=[],smoke=[],keys=[],actors=[],attendant=null,handle=null,pail=null,beam=null,lights=[],carrot=null
+  let flame=[],smoke=[],keys=[],actors=[],attendant=null,handle=null,pail=null,beam=null,lights=[],carrot=null,ufo=null
   if(key==='marbles'){
    // Instancing keeps the hundreds of glassy marbles inexpensive.
    const n=320,inst=new T.InstancedMesh(ball,mat(0xffffff,{roughness:.18,metalness:.25}),n),o=new T.Object3D(),rng=chaosRng(7832)
@@ -168,11 +209,27 @@ function makeChaosVisuals(T,scene,houndPack=null){
    for(let i=0;i<3;i++)box(g,mat(0xcda759,{metalness:.55}),.59,.15,(i-1)*.18,.21,.06,.085)
    for(let i=0;i<12;i++){const k=box(g,i%3?white:dark,0,0,0,.25,.06,.12);k.visible=false;keys.push(k)}
   }else if(key==='ufo'){
-   const alloy=mat(0x92aeb5,{metalness:.72,roughness:.25}),glass=mat(0x7cb8c7,{metalness:.35,roughness:.17})
-   ell(g,alloy,0,0,0,3.6,.60,3.6);ell(g,alloy,0,-.32,0,2.4,.55,2.4);ell(g,glass,0,.57,0,1.5,1.12,1.5)
-   for(let i=0;i<12;i++){const a=i*Math.PI/6;lights.push(ell(g,new T.MeshBasicMaterial({color:i%2?0x91ff8c:0x74dfff}),3.12*Math.cos(a),-.15,3.12*Math.sin(a),.25,.16,.25))}
-   beam=mesh(g,new T.CylinderGeometry(.35,2.3,1,32,1,true),new T.MeshBasicMaterial({color:0x8bffd0,transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide}),0,-5,0,1,10,1)
-   ell(g,new T.MeshBasicMaterial({color:0xc3ffe2}),0,-.78,0,.65,.1,.65)
+   const ship=new T.Group();g.add(ship)
+   const alloy=mat(0x92aeb5,{metalness:.72,roughness:.25}),glass=mat(0x7cb8c7,{metalness:.35,roughness:.17}),darkMetal=mat(0x344b52,{metalness:.7})
+   ell(ship,alloy,0,0,0,3.6,.60,3.6);ell(ship,alloy,0,-.32,0,2.4,.55,2.4);ell(ship,glass,0,.57,0,1.5,1.12,1.5)
+   // An illuminated ring around the emitter changes colour with the observed action.
+   cyl(ship,darkMetal,0,-.68,0,1.10,1.10,.22)
+   const glowMaterial=(color,opacity=.35)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending})
+   const rim=mesh(ship,new T.TorusGeometry(.91,.105,12,40),glowMaterial(0x89dcff,.9),0,-.81,0);rim.rotation.x=Math.PI/2
+   const core=ell(ship,glowMaterial(0xc3ffe2,.85),0,-.82,0,.68,.13,.68)
+   for(let i=0;i<12;i++){const a=i*Math.PI/6;lights.push(ell(ship,new T.MeshBasicMaterial({color:0x8ddfff}),3.12*Math.cos(a),-.15,3.12*Math.sin(a),.25,.16,.25))}
+   beam=mesh(g,new T.CylinderGeometry(.65,2.45,1,32,1,true),new T.MeshBasicMaterial({color:0x89dcff,transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide}),0,-5,0,1,10,1)
+   const rings=[]
+   for(let i=0;i<4;i++){const ring=mesh(g,new T.TorusGeometry(1,.035,6,32),glowMaterial(0x89dcff,.5),0,0,0);ring.rotation.x=Math.PI/2;rings.push(ring)}
+   // Runner-local effects remain separate from the departing UFO.
+   const fx=new T.Group();scene.add(fx);fx.visible=false
+   const halo=ell(fx,glowMaterial(0x71ff26,.13),0,1.3,0,2.25,1.12,.76)
+   const chargeRing=mesh(fx,new T.TorusGeometry(1,.035,8,36),glowMaterial(0xbaff43,.55),0,1.15,0,1.75,.75,1);chargeRing.rotation.x=Math.PI/2
+   const burst=mesh(fx,new T.TorusGeometry(1,.055,8,36),glowMaterial(0xff6527,.8),0,1.25,0,1,1,1);burst.rotation.x=Math.PI/2
+   const streaks=[]
+   for(let i=0;i<9;i++)streaks.push(ell(fx,glowMaterial(0xaaff35,.5),0,0,0,.45,.045,.045))
+   const light=new T.PointLight(0x72ff23,0,8,2);light.position.set(0,1.5,0);fx.add(light)
+   ufo={ship,rim,core,rings,fx,halo,chargeRing,burst,streaks,light}
   }else if(key==='milk'){
    attendant=human(g)
    pail=new T.Group();g.add(pail)
@@ -208,16 +265,16 @@ function makeChaosVisuals(T,scene,houndPack=null){
    for(let i=0;i<44;i++){const a=2*Math.PI*i/44,b=box(g,i%3?lane:rail,3.5*Math.sin(a),3.5*(1-Math.cos(a)),0,.53,.12,1.85);b.rotation.z=a}
    for(const side of [-1,1]){box(g,steel,-.25,.17,side*1.1,5.7,.30,.17);const brace=box(g,steel,-2.0,1.42,side*1.05,.13,2.9,.15);brace.rotation.z=-.47}
   }
-  scene.add(g);g.visible=false;return {g,flame,smoke,keys,actors,attendant,handle,pail,beam,lights,carrot}
+  scene.add(g);g.visible=false;return {g,flame,smoke,keys,actors,attendant,handle,pail,beam,lights,carrot,ufo}
  }
  function place(group,m,lane,height=0){const [x,z,yaw]=track(m,lane);group.position.set(x,height,z);group.rotation.set(0,yaw,0)}
  const v=new T.Vector3(),q=new T.Quaternion(),offset=new T.Vector3()
  return {draw(recording,t,frame,variants){
-  for(const p of cache.values())p.g.visible=false
+  for(const p of cache.values()){p.g.visible=false;if(p.ufo)p.ufo.fx.visible=false}
   const effects=activeChaos(recording,t).filter(e=>e.key!=='hounds')
   for(const e of recording?.incidents||[])if(e.key==='hounds'&&t>=houndWindow(e,0).entryStart&&t<houndWindow(e,2).leaveEnd)effects.push(e)
   for(const e of effects){
-   const key=e.key==='hounds'?'hounds:'+e.uid:e.key
+   const key=['hounds','ufo'].includes(e.key)?e.key+':'+e.uid:e.key
    let p=cache.get(key);if(!p){p=build(e.key);cache.set(key,p)}
    const {g}=p,age=t-e.start,h=e.target===null?null:frame[e.target],n=e.target===null?null:variants[e.target]
    if(h&&e.key!=='hounds'&&(h.state==='Finished'||h.state==='Retired'))continue
@@ -244,13 +301,42 @@ function makeChaosVisuals(T,scene,houndPack=null){
     g.rotation.z=after>0?-.15*Math.sin(after*8)*Math.exp(-after):.06*Math.sin(age*4)
     for(const [i,k] of p.keys.entries()){k.visible=after>0&&after<1.4;k.position.set(Math.sin(i*2.9)*after*2,Math.max(0,1.4+after*(2+i%3)-after*after*4),Math.cos(i*2.9)*after*2);k.rotation.set(after*4+i,after*5,0)}
    }else if(e.key==='ufo'){
-    const hold=e.outcome==='Rejected specimen'?2.9:e.outcome==='Alien turbo charge'?4.2:5.6
-    const after=t-e.impact,exit=motionEase(hold,hold+1.65,after)
-    place(g,h.x-1.85,h.y,11.5+12*(1-motionEase(0,1.4,age))+exit*21)
-    g.rotateY(age*.65);p.beam.visible=age>.6&&after<hold+.1
-    p.beam.scale.y=Math.max(.01,g.position.y-.6);p.beam.position.y=-p.beam.scale.y/2-.45
-    p.beam.material.opacity=.12+.10*Math.sin(age*7)**2
-    for(const [i,l] of p.lights.entries())l.scale.set(.20+.08*Math.sin(age*9+i)**2,.16,.20+.08*Math.sin(age*9+i)**2)
+    const u=ufoVisualPose(recording,e,t,h),f=p.ufo
+    place(g,u.m,u.lane,u.height)
+    f.ship.rotation.set(0,u.spin,u.tilt,'YXZ')
+    f.rim.material.color.setHex(u.rimColor);f.core.material.color.setHex(u.rimColor)
+    f.core.scale.set(.68+.25*u.eject,.13+.14*u.eject,.68+.25*u.eject)
+    p.beam.visible=u.beamOpacity>.005
+    const length=Math.max(.01,u.height-.84)
+    p.beam.scale.y=length;p.beam.position.y=-length/2-.83
+    p.beam.material.color.setHex(u.beamColor);p.beam.material.opacity=u.beamOpacity
+    for(const [i,l] of p.lights.entries()){
+     l.material.color.setHex(u.rimColor);const pulse=.20+.10*Math.sin(u.age*9+i)**2+.1*u.eject
+     l.scale.set(pulse,.16,pulse)
+    }
+    for(const [i,r] of f.rings.entries()){
+     const progress=((u.age*.8+u.eject*.15+i*.25)%1+1)%1
+     r.visible=p.beam.visible;r.position.y=-.85-length*progress
+     r.scale.setScalar(.70+progress*1.75);r.material.color.setHex(u.beamColor);r.material.opacity=u.beamOpacity*(1-progress)*1.8
+    }
+    f.fx.visible=u.runnerFx
+    if(f.fx.visible){
+     const [x,z,yaw]=track(h.x-1.85,h.y)
+     if(n?.root?.visible)f.fx.position.copy(n.root.position)
+     else f.fx.position.set(x,ufoRacerPose(recording,t,e.target,h)?.height??h.air??0,z)
+     f.fx.rotation.y=yaw
+     f.halo.visible=u.charge>.01;f.halo.material.opacity=.12*u.charge
+     f.chargeRing.visible=u.charge>.01;f.chargeRing.material.opacity=.68*u.charge
+     f.chargeRing.position.y=1.15+.25*Math.sin(u.age*14)
+     f.burst.visible=u.eject>.01;f.burst.material.opacity=.75*u.eject
+     f.burst.scale.setScalar(.55+2.7*motionEase(u.release-.76,u.release+.28,t))
+     for(const [i,streak] of f.streaks.entries()){
+      const q=((u.age*3+i*.173)%1+1)%1,theta=i*2.4
+      streak.visible=u.charge>.01;streak.position.set(-.6-4.7*q,1.25+.70*Math.sin(theta+q),.64*Math.cos(theta+q))
+      streak.scale.set(.48+q*.8,.04,.04);streak.material.opacity=.58*u.charge*(1-q)
+     }
+     f.light.color.setHex(u.charge>.01?0x82ff30:0xff5a26);f.light.intensity=9*u.charge+4*u.eject
+    }else f.light.intensity=0
    }else if(e.key==='milk'){
     const after=t-e.impact,hold=e.outcome==='Interrupted milking'?2.6:e.outcome==='Full milk pail'?5.1:4
     const entering=motionEase(0,2.1,age),leaving=motionEase(hold,hold+2,after)
