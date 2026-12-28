@@ -104,8 +104,8 @@ function trickPreview(key,time,stride,finish){
   // Grow once over 10 seconds of live broadcast, or fit a shorter run.
   // Use a fixed muzzle-to-tail-root length so gallop bob cannot pump the spine.
   q.stretch=elasticReach(t,finish)
-  q.length=1+q.stretch/2.65
-  q.stage=after?'Recover':q.length>=3?'Full stretch':'Stretch'
+  q.length=1+q.stretch/ELASTIC_REACH
+  q.stage=after?'Recover':q.length>=2?'Full stretch':'Stretch'
  }else{
   const p=t/2.6%1
   q.gap=amount*(1.22*motionEase(.04,.52,p)-1.62*motionEase(.56,.75,p)+.4*motionEase(.81,1,p))
@@ -123,7 +123,7 @@ function trickPreview(key,time,stride,finish){
  return h
 }
 function tumbleweedPreview(t,stride,finish=gaitLabFinish.tumbleweed){return trickPreview('tumbleweed',t,stride,finish)}
-const ELASTIC_REACH=5.3
+const ELASTIC_REACH=2.65 // One extra body length, measured from muzzle to tail base.
 function elasticReach(t,finish){
  const u=motionClamp(t/Math.max(.001,Math.min(15,finish*.85)))
  return ELASTIC_REACH*u*(2-u)*(1-motionEase(.1,1.8,t-finish))

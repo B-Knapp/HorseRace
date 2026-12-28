@@ -147,14 +147,15 @@ for(const finish of [8,12.5,40,Infinity]){
  let previous=1
  for(let i=0;i<=Math.min(finish,60)*30;i++){
   const h=atTime(i/30)
-  assert(h.length>=previous&&h.length<=3)
+  assert(h.length>=previous&&h.length<=2)
   previous=h.length
  }
- assert.equal(previous,3)
+ assert.equal(previous,2)
+ assert.equal(atTime(Math.min(finish,60)).stage,'Full stretch')
  if(Number.isFinite(finish)){
-  assert.equal(atTime(finish).stretch,5.3)
+  assert.equal(atTime(finish).stretch,2.65)
   assert.equal(atTime(finish+1.9).length,1)
-  assert.equal(atTime(finish).length,3)
+  assert.equal(atTime(finish).length,2)
  }
 }
 const strikes=plan=>{
@@ -164,8 +165,8 @@ const strikes=plan=>{
  return hits
 }
 const normal=strikes(),long=strikes(new Map([[0,{key:'elastic',start:1,finish:30}]]))
-const shifts=normal.map((x,i)=>Math.round((x-long[i])*10))
-assert.deepEqual(new Set(shifts),new Set([0,53]))
+const shifts=normal.map((x,i)=>Math.round((x-long[i])*100))
+assert.deepEqual(new Set(shifts),new Set([0,265]))
 
 assert(Math.abs(counts.kangaroo/(counts.sprint+counts.shuffle+counts.kangaroo)-1/3)<.025)
 assert.equal(maxCount,Object.keys(specialGaits).length)
