@@ -182,12 +182,23 @@ function makeStable(T,scene,part,asset){
   const floorSkin=[];if(alternate||isAkhal)model.traverse(o=>{if(o.isSkinnedMesh)floorSkin.push({mesh:o,step:isAkhal?Math.max(1,Math.floor(o.geometry.attributes.position.count/320)):isCamel||isDonkey||isDeer||isHeavy?Math.max(1,Math.floor(o.geometry.attributes.position.count/1400)):1})})
   // Three's mixer skips unchanged tracks. Restore overrides even on a repeated
   // frame, or the rotations accumulate during slow motion and freeze frames.
-  const unposed=new Map()
+  const unposed=new Map(),translations=new Map()
+  // Rotate the assembled horse, tack and accessories about the folded body.
+  // The shadow and the detached rider stay in their original coordinate spaces.
+  const wheel=isAkhal?new T.Group():null
+  if(wheel){
+   for(const child of [...root.children])if(child!==shadow)wheel.add(child)
+   root.add(wheel)
+  }
   const hindFeet=isAkhal?['L','R'].map(side=>boneByName('DEF-hind_hoof.'+side)):[]
   function pose(h,stride,time=0,wardrobeTime=time){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
    for(const [bone,q] of unposed)bone.quaternion.copy(q)
    unposed.clear()
+   for(const [bone,pos] of translations)bone.position.copy(pos)
+   translations.clear()
+   if(wheel){wheel.position.set(0,0,0);wheel.quaternion.identity()}
+   const roll=isAkhal?h.tumbleweed:null,rubber=isAkhal?h.elastic:null
    // Blending between gallop and upright poses is independent of ground speed.
    const sprint=isAkhal?h.sprint:null
    const hop=isAkhal?h.kangaroo:null
@@ -237,7 +248,22 @@ function makeStable(T,scene,part,asset){
    }
    m.bootFit=jockeyBootFits[visualSpecies]
    if(isAkhal){m.mountWidth=.44;m.bounce*=.75;m.lean=Math.min(m.lean,1.02)}
+   if(roll){
+    const w=roll.amount
+    for(const name of ['Gallop','Walk']){m.weights.Idle+=m.weights[name]*w;m.weights[name]*=1-w}
+    m.pitch*=1-w;m.lean=motionMix(m.lean,1.67,w);m.bounce*=1-w
+    m.hipX=motionMix(m.hipX,-.24,w);m.grip=motionMix(m.grip,.25,w)
+    m.handY=motionMix(m.handY,-.12,w);m.headPitch-=1.16*w
+   }
+   if(rubber){
+    m.hipX-=.13*rubber.stretch;m.lean-=.28*rubber.surge
+    m.bounce+=.11*rubber.arch;m.handY+=.08*rubber.surge
+   }
    // Reindeer antlers sweep backwards: stay more upright and keep the hands lower.
+   if(isCostume&&h.desync){
+    m.headYaw+=.94*h.desync.glance;m.bounce+=.09*h.desync.scramble
+    m.lean-=.44*h.desync.drag
+   }
    if(isCostume){m.mountWidth=.46;m.lean=Math.min(m.lean,.82);m.bounce*=.7}
    if(isRhino){m.mountWidth=.52;m.lean=Math.min(m.lean,.80);m.bounce*=.65;m.pitch*=.64}
    if(isBuffalo){m.mountWidth=.56;m.lean=Math.min(m.lean,.72);m.bounce*=.58;m.pitch*=.58}
@@ -246,7 +272,7 @@ function makeStable(T,scene,part,asset){
    if(hop)shadow.scale.multiplyScalar(1-.43*hop.height)
    for(const [name,action] of actions){
     const d=action.getClip().duration
-    if(isAkhal){const sample=akhalGaitSample(name,d,m,upright?motionMix(time,1.5,upright.brace):time,id);action.time=sample.time;action.setEffectiveWeight(sample.weight);continue}
+    if(isAkhal){const sample=akhalGaitSample(name,d,m,roll?motionMix(time,1.5,roll.amount):upright?motionMix(time,1.5,upright.brace):time,id);action.time=sample.time;action.setEffectiveWeight(sample.weight);continue}
     const fraction=name==='Idle'?time/d+id*.173:m.phase/(2*Math.PI)
     action.time=name==='Death'?d*Math.min(.999999,m.fall):d*((fraction%1+1)%1)
     action.setEffectiveWeight((m.weights[name]||0)+(alternate&&name==='Idle'?(m.weights.Death||0)+(m.weights.Idle_HitReact_Left||0):0))
@@ -257,9 +283,9 @@ function makeStable(T,scene,part,asset){
    const pivot=.85
    horseRig.position.set(m.rear?pivot*(Math.cos(m.pitch)-1):0,
     m.rear?pivot*Math.sin(m.pitch):Math.abs(m.pitch)*.6+(isCostume?.48*cowFall:0),0)
-   mixer.update(0);if(costume)costume.pose(m,time)
+   mixer.update(0);if(costume)costume.pose(m,time,h.desync)
    root.updateMatrixWorld(true)
-   if(rear||m.rear>.001){
+   if(rear||m.rear>.001||roll||rubber){
     const worldAxis=new T.Vector3(0,0,1).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
     const bend=(name,angle,rotationAxis=worldAxis)=>{
      const bone=boneByName(name)
@@ -269,7 +295,49 @@ function makeStable(T,scene,part,asset){
      bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,angle))
      bone.updateWorldMatrix(false,true)
     }
-    if(rear){
+    // Translate spine joints along the lane in metres, preserving distal limb
+    // and skull sizes. Restore translations before the next mixer evaluation.
+    const shift=(name,x,y)=>{
+     const bone=boneByName(name)
+     if(!bone)return
+     translations.set(bone,bone.position.clone())
+     const pos=local(bone).add(new T.Vector3(x,y,0))
+     bone.position.copy(bone.parent.worldToLocal(root.localToWorld(pos)))
+     bone.updateWorldMatrix(false,true)
+    }
+    if(rubber){
+     const {stretch:l,surge,arch}=rubber
+     shift('DEF-pelvis',surge-l*.5,0)
+     shift('DEF-spine_02',l*.52,.16*arch)
+     shift('DEF-spine_03',l*.48,-.16*arch)
+     bend('DEF-neck_02',-.16*surge+.11*arch)
+     bend('DEF-head',-.18*arch)
+     bend('DEF-tail_01',-.38*surge)
+     // Pull the front pair forward on the reach and gather the hocks on recoil.
+     for(const side of ['L','R']){
+      bend('DEF-humerus.'+side,.17*l-.18*arch)
+      bend('DEF-femur.'+side,-.16*l+.24*arch)
+      bend('DEF-tibia.'+side,-.38*arch)
+      bend('DEF-metatarsus.'+side,.28*arch)
+     }
+    }else if(roll){
+     const w=roll.amount
+     shift('DEF-spine_02',-.12*w,.09*w)
+     shift('DEF-spine_03',-.12*w,-.09*w)
+     for(const side of ['L','R']){
+      for(const [joint,angle] of [['femur',.97],['tibia',-1.25],['metatarsus',1.46],['hind_pastern',.48],
+       ['humerus',.65],['radius',-.79],['metacarpus',-1.93],['fore_pastern',-.35]])
+       bend('DEF-'+joint+'.'+side,w*angle)
+     }
+     bend('DEF-neck_01',-.90*w);bend('DEF-neck_02',-.57*w)
+     bend('DEF-neck_03',-.41*w);bend('DEF-neck_04',-.31*w)
+     bend('DEF-head',-.28*w)
+     bend('DEF-tail_01',-1.63*w)
+     bend('DEF-tail_03',(-.92+.15*Math.sin(roll.angle))*w)
+     bend('DEF-tail_05',-.77*w)
+     bend('DEF-tail_hair_01',(-.66+.25*Math.sin(roll.angle+.9))*w)
+     bend('DEF-tail_hair_03',-.42*w)
+    }else if(rear){
      const {lift,load,fold,paw,reach,settle}=rear
      // Measure the hind stance before articulation in the unpitched gait frame.
      const stance=()=>local(hindFeet[0]).lerp(local(hindFeet[1]),.5)
@@ -341,17 +409,22 @@ function makeStable(T,scene,part,asset){
    const bodyDelta=localBack.multiply(restBack)
    saddle.quaternion.identity().slerp(bodyDelta,Math.max(m.rear,motionEase(0,.25,m.fall),isAkhal?.78:alternate||isCostume?.65:0))
    let hump=-Infinity
-   if((alternate||isAkhal&&(m.fall>.001||m.rear>.001||Math.abs(m.pitch)>.1||Math.abs(m.roll)>.08))&&!h.sinkDepth){
+   if((alternate||isAkhal&&(rubber||m.fall>.001||m.rear>.001||Math.abs(m.pitch)>.1||Math.abs(m.roll)>.08))&&!h.sinkDepth){
     let floor=Infinity;const v=new T.Vector3(),offset=new T.Vector3(),anchor=back.getWorldPosition(new T.Vector3())
     const inverseSaddle=root.getWorldQuaternion(new T.Quaternion()).multiply(saddle.quaternion).invert()
-    for(const {mesh,step} of floorSkin)for(let i=0;i<mesh.geometry.attributes.position.count;i+=step){
+    for(const {mesh,step} of floorSkin)for(let i=0;i<mesh.geometry.attributes.position.count;i+=(rubber?Math.max(1,step>>2):step)){
      mesh.getVertexPosition(i,v);v.applyMatrix4(mesh.matrixWorld);floor=Math.min(floor,v.y)
      if(isCamel||isDonkey||isDeer||isHeavy){offset.copy(v).sub(anchor).applyQuaternion(inverseSaddle);if(Math.abs(offset.x+(isBuffalo?.18:isRhino?.10:isStag?.40:isReindeer?.28:isDonkey?.08:.035))<.25&&Math.abs(offset.z)<.31)hump=Math.max(hump,offset.y)}
     }
-    if(Number.isFinite(floor)&&floor<.022){horseRig.position.y+=.022-floor;root.updateMatrixWorld(true)}
+    const clearance=rubber?.057:.022
+    if(Number.isFinite(floor)&&floor<clearance){horseRig.position.y+=clearance-floor;root.updateMatrixWorld(true)}
    }
    const camelSeat=Number.isFinite(hump)?clamp(hump+(isStag||isHeavy?.018:.045),.02,.51):.13
    saddle.position.copy(local(back)).add(new T.Vector3(...(isAkhal?AKHAL_SEAT:isCostume?[0,.07,0]:isCow?[-.13,.41,0]:isCamel?[-.035,camelSeat,0]:isDonkey?[-.08,camelSeat,0]:isReindeer?[-.28,camelSeat,0]:isStag?[-.40,camelSeat,0]:isRhino?[-.10,camelSeat,0]:isBuffalo?[-.18,camelSeat,0]:[-.131,.35,0])).applyQuaternion(saddle.quaternion))
+   if(rubber){
+    saddle.position.x-=rubber.stretch*.47
+    saddle.position.y+=rubber.arch*.11-.045*rubber.stretch
+   }
    // The Akhal back rises toward the withers: pitch the fitted saddle along that surface.
    if(isAkhal)saddle.rotateZ(AKHAL_SEAT_PITCH)
    const mouth=head.localToWorld(point.clone())
@@ -400,6 +473,34 @@ function makeStable(T,scene,part,asset){
    if(racingTack){
     const headDelta=root.getWorldQuaternion(new T.Quaternion()).invert().multiply(skull.getWorldQuaternion(new T.Quaternion())).multiply(restSkull)
     racingTack.update(root.worldToLocal(mouth.clone()),headDelta,riderRoot,jockey.contacts)
+   }
+   if(roll){
+    const w=roll.amount,center=new T.Vector3(.13,1.24,0)
+    wheel.rotation.z=roll.angle
+    wheel.position.copy(center).sub(center.clone().applyQuaternion(wheel.quaternion))
+    wheel.position.y+=w*(roll.bounce-.018-.32*Math.max(0,Math.cos(roll.angle))**4)
+    // During the tuck and release, sweep the hoof and muzzle anchors against
+    // the ground. A gallop can be on either lead when the stunt starts.
+    if(w<1){
+     wheel.updateMatrixWorld(true)
+     const footPoints=[boneByName('DEF-ear_03.L'),boneByName('DEF-ear_03.R'),...hindFeet,boneByName('DEF-fore_hoof.L'),boneByName('DEF-fore_hoof.R'),boneByName('DEF-muzzle')]
+     const low=Math.min(...footPoints.map(b=>local(b).y))
+     const v=new T.Vector3()
+     let lift=Math.max(0,.165-low)
+     for(const {mesh,step} of floorSkin)for(let i=0;i<mesh.geometry.attributes.position.count;i+=step){
+      mesh.getVertexPosition(i,v);v.applyMatrix4(mesh.matrixWorld)
+      lift=Math.max(lift,.045-v.y)
+     }
+     wheel.position.y+=lift*motionEase(0,.2,w)
+    }
+    wheel.position.x+=roll.surge
+    wheel.updateMatrixWorld(true)
+    const pos=root.worldToLocal(riderRoot.position.clone())
+    riderRoot.position.copy(wheel.localToWorld(pos))
+    const q=root.getWorldQuaternion(new T.Quaternion())
+    riderRoot.quaternion.premultiply(q.clone().multiply(wheel.quaternion).multiply(q.invert()))
+    riderRoot.updateMatrixWorld(true)
+    shadow.scale.multiplyScalar(1-w*(.25+roll.bounce))
    }
    riderShadowRoot.visible=root.visible&&blend>.70;riderShadowRoot.position.set(riderRoot.position.x,0,riderRoot.position.z);riderShadow.scale.set(1,1+1.1*m.freeGround,1)
   }

@@ -95,7 +95,7 @@ function directGaits(race,gaits){
   // In busy stretches allow a shorter lead and one full second in gait.
   for(const [before,after,limit] of [[.75,1.6,5],[.5,1.1,10],[.5,1.1,16]]){
    if(cue)break
-   const lead=before*rate,hold=(key==='kangaroo'?1.42:1.9)+after*rate
+   const lead=before*rate,hold=(key==='kangaroo'?1.42:key==='desync'?2.6:1.9)+after*rate
    for(let delta=0;delta<=limit*Hz&&!cue;delta++){
     for(const k of [origin-delta,origin+delta]){
      const onset=k/Hz,start=onset-lead,end=onset+hold
@@ -110,7 +110,7 @@ function directGaits(race,gaits){
      if(race.incidents?.some(e=>e.key==='ufo'&&e.target===id&&e.end>start&&e.start<end))continue
      // These assignments belong solely to this sampler, never the simulation.
      gait.start=onset
-     cue={kind:'Gait',id,start,end}
+     cue={kind:'Gait',id,key,start,end}
      cues.push(cue);reserved.push(cue)
      break
     }
@@ -169,7 +169,7 @@ function gaitCameraOffset(frames,shot){
 function gaitCameraSpec(h,shot,aspect){
  const m=h.x-1.85,{lane,ahead}=shot.offset
  const [cx,cz]=cameraRail(m+ahead,lane),[tx,tz]=cameraRail(m-.28,h.y)
- const cy=3.05,ty=2.02,d=Math.hypot(cx-tx,cy-ty,cz-tz)
+ const cy=3.05,ty=['tumbleweed','elastic','desync'].includes(shot.key)?1.45:2.02,d=Math.hypot(cx-tx,cy-ty,cz-tz)
  // Constant headroom includes the airborne jockey. Do not chase vertical motion.
  const height=Math.max(5.35,7.8/Math.max(.55,aspect))
  return {cx,cy,cz,tx,ty,tz,fov:2*Math.atan(height/(2*d))*180/Math.PI}

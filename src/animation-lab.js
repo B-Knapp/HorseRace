@@ -48,6 +48,9 @@ function createAnimationLab(T,scene,canvas,akhal){
  </div>`
  const select=$('labMotion'),seek=$('labSeek'),zoom=$('labZoom')
  if(akhal){
+  select.add(new Option('Tumbleweed','tumbleweed'))
+  select.add(new Option('Pantomime • Out of Sync','desync'))
+  select.add(new Option('Elastic Horse','elastic'))
   select.add(new Option('Kangaroo','kangaroo'))
   select.add(new Option('Upright Sprint','sprint'))
   select.add(new Option('Sideways Shuffle','shuffle'))
@@ -126,15 +129,15 @@ function createAnimationLab(T,scene,canvas,akhal){
   if($('labPlay').textContent!==label)$('labPlay').textContent=label
  }
  function camera(cam,tall){
-  const shuffle=select.value==='shuffle',rear=upright()||select.value==='12',incident=+select.value>=16
+  const shuffle=select.value==='shuffle',rear=(upright()&&!['tumbleweed','desync','elastic'].includes(select.value))||select.value==='12',incident=+select.value>=16
   const x=shuffle?-.38:incident?-.48:0,y=select.value==='kangaroo'?2.05:rear?1.84:incident?1.13:tall?1.85:1.48,z=incident?.45:0
-  const d=Math.max(select.value==='kangaroo'?8.35:rear?7.65:tall?7.35:6.35,(incident?10:9)/cam.aspect)/+zoom.value
+  const d=Math.max(select.value==='kangaroo'?8.35:rear?7.65:tall?7.35:6.35,(select.value==='elastic'||select.value==='desync'?11:incident?10:9)/cam.aspect)/+zoom.value
   cam.fov=32;cam.updateProjectionMatrix()
   cam.position.set(x+d*Math.sin(yaw)*Math.cos(elev),y+d*Math.sin(elev),z+d*Math.cos(yaw)*Math.cos(elev))
   cam.lookAt(x,y,z)
  }
  setOpen(link==='rear'||Object.hasOwn(specialGaits,link))
- return {draw,camera,get horseOnly(){return upright()},update(){
+ return {draw,camera,get horseOnly(){return upright()},get pantomime(){return select.value==='desync'},update(){
   if(active&&phase!==0)setOpen(false)
   button.hidden=phase!==0
   if(active)$('cameraMode').disabled=true

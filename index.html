@@ -43,29 +43,29 @@
 <div id=setup hidden role="dialog" aria-modal="true" aria-labelledby="setupTitle"><form id=setupForm><h2 id=setupTitle>New game</h2><p>Play solo or share the screen. Each player starts with 10,000 fictional credits and places one bet per race.</p><div id=playerFields></div><div class="setup-actions"><button type=button id=addPlayer>+ Add player</button><button type=button id=removePlayer>− Remove player</button></div><p id=setupError role=alert></p><div class="setup-actions"><button type=button id=cancelSetup>Cancel</button><button type=submit id=startGame>Start game</button></div></form></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script>const cowAssetPath="./assets/cow.glb?v=0.9.0";const camelAssetPath="./assets/camel.glb?v=0.9.1";const donkeyAssetPath="./assets/donkey.glb?v=0.9.2";const reindeerAssetPath="./assets/reindeer.glb?v=0.9.3";const stagAssetPath="./assets/red-deer-stag.glb?v=0.9.4";const rhinoAssetPath="./assets/rhino.glb?v=0.9.5";const costumeEnabled=true;const buffaloEnabled=false;const buffaloAssetPath=buffaloEnabled?"./assets/buffalo.glb?v=0.9.7":null;</script>
-<script src="src/field.js?v=0.21.0"></script>
+<script src="src/field.js?v=0.26.0"></script>
 <script src="src/jockey.js?v=0.24.0"></script>
 <script src="src/race.js?v=0.24.1"></script>
 <script src="src/chaos.js?v=0.24.1"></script>
 <script src="src/market.js?v=0.9.6"></script>
-<script src="src/camera.js?v=0.25.1"></script>
+<script src="src/camera.js?v=0.26.0"></script>
 <script src="src/runner-data.js?v=0.9.6"></script>
 <script src="src/runner-motion.js?v=0.22.1"></script>
 <script src="src/jockey-data.js?v=0.9.6"></script>
 <script src="src/jockey-incidents.js?v=0.13.5"></script>
 <script src="src/race-jockey.js?v=0.13.5"></script>
 <script src="src/jockey-model.js?v=0.15.0"></script>
-<script src="src/costume.js?v=0.12.2"></script>
+<script src="src/costume.js?v=0.26.0"></script>
 <script src="src/racing-tack.js?v=0.15.3"></script>
 <script src="src/akhal.js?v=0.15.2"></script>
 <script src="src/wardrobe.js?v=0.16.0"></script>
 <script src="src/markings.js?v=0.22.0"></script>
-<script src="src/runner.js?v=0.25.0"></script>
+<script src="src/runner.js?v=0.26.0"></script>
 <script src="src/gate.js?v=0.20.0"></script>
 <script src="src/venue.js?v=0.9.6"></script>
 <script src="src/scenery.js?v=0.14.0"></script>
 <script src="src/racecourse.js?v=0.14.1"></script>
-<script src="src/dust.js?v=0.12.2"></script>
+<script src="src/dust.js?v=0.26.0"></script>
 <script src="src/presentation.js?v=0.20.1"></script>
 <script src="src/spectators.js?v=0.14.1"></script>
 <script src="src/photo-finish.js?v=0.10.2"></script>
@@ -75,13 +75,13 @@
 <script src="src/race-audio.js?v=0.24.1"></script>
 <script src="src/chaos-visuals.js?v=0.24.1"></script>
 <script src="src/shuffle-curves.js?v=0.23.0"></script>
-<script src="src/shuffle.js?v=0.25.1"></script>
-<script src="src/animation-lab.js?v=0.25.0"></script>
-<script src="src/render.js?v=0.25.1"></script>
+<script src="src/shuffle.js?v=0.26.0"></script>
+<script src="src/animation-lab.js?v=0.26.0"></script>
+<script src="src/render.js?v=0.26.0"></script>
 <script src="src/standings.js?v=0.21.0"></script>
 <script src="src/leaderboard.js?v=0.21.0"></script>
 <script src="src/hotseat.js?v=0.21.0"></script>
 <script src="src/broadcast.js?v=0.24.1"></script>
 <script src="src/game.js?v=0.25.1"></script>
 <script src="src/theater.js?v=0.10.3"></script>
-<small>ITRF 0.25.1-dev　 /　 <span id="horseBuild">Loading horses…</span> · <a style="color:#abcbc6" href="assets/akhal/CREDITS.md" target="_blank" rel="noopener">Horse credits</a>　 /　 <span id="jockeyBuild">Loading jockeys…</span> / <span id="tackBuild">Loading tack…</span> / <a style="color:#abcbc6" href="assets/equipped-jockeys/credits.html" target="_blank" rel="noopener">Equipment credits</a> / <a style="color:#abcbc6" href="assets/racecourse/credits.html" target="_blank" rel="noopener">Racecourse credits</a> / <span id="crowdBuild">Loading spectators…</span> / <a style="color:#abcbc6" href="assets/hounds/CREDITS.md" target="_blank" rel="noopener">Hound credits</a> / Cow by <a style="color:#abcbc6" href="https://www.fab.com/listings/01a64d14-45b2-461c-ad7e-f35f8199406c" target="_blank" rel="noopener">RetroStyle Games</a> / Camel, donkey, reindeer, stag, rhino &amp; buffalo: user-supplied GLBs; fitted animations adapted from CC0 horse</small>
+<small>ITRF 0.26.0-dev　 /　 <span id="horseBuild">Loading horses…</span> · <a style="color:#abcbc6" href="assets/akhal/CREDITS.md" target="_blank" rel="noopener">Horse credits</a>　 /　 <span id="jockeyBuild">Loading jockeys…</span> / <span id="tackBuild">Loading tack…</span> / <a style="color:#abcbc6" href="assets/equipped-jockeys/credits.html" target="_blank" rel="noopener">Equipment credits</a> / <a style="color:#abcbc6" href="assets/racecourse/credits.html" target="_blank" rel="noopener">Racecourse credits</a> / <span id="crowdBuild">Loading spectators…</span> / <a style="color:#abcbc6" href="assets/hounds/CREDITS.md" target="_blank" rel="noopener">Hound credits</a> / Cow by <a style="color:#abcbc6" href="https://www.fab.com/listings/01a64d14-45b2-461c-ad7e-f35f8199406c" target="_blank" rel="noopener">RetroStyle Games</a> / Camel, donkey, reindeer, stag, rhino &amp; buffalo: user-supplied GLBs; fitted animations adapted from CC0 horse</small>

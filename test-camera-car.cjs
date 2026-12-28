@@ -40,15 +40,16 @@ assert(!majorPlan.some(s=>s.label==='Temper tantrum'||s.label==='Stumbling'))
 
 // Exercise forced previews through the same shared camera/pose sampler as live races.
 for(const key of Object.keys(specialGaits)){
- const sample=recordedGaitSampler(key,directGaits),shots=sample.shotsFor(recording)
+ const fieldRace={...recording,frames:frames.map(row=>row.map((h,i)=>({...h,species:key==='desync'&&i===0?'costume':'horse'})))}
+ const sample=recordedGaitSampler(key,directGaits),shots=sample.shotsFor(fieldRace)
  const shot=shots.find(s=>s.kind==='Gait'),start=frames.findIndex(row=>row[0].x>=600)/Hz
  assert.equal(shot.id,0)
  assert(Math.abs((start-shot.start)/(LIVE_RATE*1000)-.75)<.001)
  assert(shot.end>=start+1.9+LIVE_RATE*1000)
  const h=frames[Math.floor(start*Hz)][0]
- assert.equal(sample(recording,0,shot.start,h,7),h)
- assert(sample(recording,0,start+2,h,7)[key].dance>.98)
- assert.deepEqual(sample.shotsFor(recording),recordedGaitSampler(key,directGaits).shotsFor(recording))
+ assert.equal(sample(fieldRace,0,shot.start,h,7),h)
+ const pose=sample(fieldRace,0,start+2,h,7)[key];assert((pose.dance??pose.amount)>.98)
+ assert.deepEqual(sample.shotsFor(fieldRace),recordedGaitSampler(key,directGaits).shotsFor(fieldRace))
  assert.deepEqual(shots.at(-1),plan.at(-1))
  for(const aspect of [.7,1.78,3]){
   const spec=gaitCameraSpec(h,shot,aspect)

@@ -64,18 +64,19 @@ for(let i=0;i<1440;i++){
  assert(Math.abs(q.height-hop(t+.01).height)<.09)
  assert.equal(q.travel,16*t)
 }
+const strength=g=>g.amount??g.lift
 for(const key of Object.keys(specialGaits)){
  const preview=t=>specialGaits[key](t,7),finish=gaitLabFinish[key]
  assert(Math.abs(preview(finish)[key].travel-200)<1e-6)
- assert(preview(finish)[key].lift>.9)
- assert.equal(preview(finish+gaitLanding)[key].lift,0)
- const frame={x:650,speed:15,cycle:7,state:'Cruising'}
- const race={frames:[[{x:0}],[frame]],rank:[{id:1,time:62},{id:0,time:81}]}
+ assert(strength(preview(finish)[key])>.9)
+ assert.equal(strength(preview(finish+gaitLanding)[key]),0)
+ const frame={species:key==='desync'?'costume':'horse',x:650,speed:15,cycle:7,state:'Cruising'}
+ const race={frames:[[{...frame,x:0}],[frame]],rank:[{id:1,time:62},{id:0,time:81}]}
  const sample=recordedGaitSampler(key),pose=t=>sample(race,0,t,frame,7)
  assert.equal(pose(0),frame)
  for(const t of [80,62,12,81,30,80]){
   const h=pose(t)
-  assert(h[key].lift>.9&&h[key].dance>.99)
+  assert(strength(h[key])>.9&&(h[key].dance??h[key].amount)>.99)
   assert.equal(h.speed,15)
   assert.equal(h.cycle,7)
   assert.deepEqual(h,pose(t))
@@ -87,9 +88,9 @@ for(const key of Object.keys(specialGaits)){
 }
 // Replays are order independent, even with simultaneous gaits.
 let activeRaces=0,multiple=0,maxCount=0
-const counts={sprint:0,shuffle:0,kangaroo:0},ids=new Set()
+const counts=Object.fromEntries(Object.keys(specialGaits).map(k=>[k,0])),ids=new Set()
 for(let seed=1;seed<=10000;seed++){
- const row=x=>Array.from({length:8},(_,i)=>({x,y:i,species:i===7?'cow':'horse',riderState:i===6?'Chasing':'Mounted',speed:16}))
+ const row=x=>Array.from({length:8},(_,i)=>({x,y:i,species:i===7?'cow':i===5?'costume':'horse',riderState:i===6?'Chasing':'Mounted',speed:16}))
  const frames=[row(0),...Array(45).fill(row(40+seed/1000)),row(951)]
  const recording={frames,rank:frames[0].map((_,id)=>({id,time:70+id}))}
  const plans=recordedGaitPlan(recording,null)
@@ -102,14 +103,29 @@ for(let seed=1;seed<=10000;seed++){
  const run=recordedGaitSampler(null)
  for(const [id,plan] of plans){
   counts[plan.key]++;ids.add(id)
-  assert(id<6)
+  assert(id<6);assert.equal(plan.key==='desync',id===5)
   const h=frames.at(-1)[id]
-  assert(run(recording,id,plan.finish,h,7)[plan.key].lift>.9)
+  assert(strength(run(recording,id,plan.finish,h,7)[plan.key])>.9)
   assert.equal(run(recording,id,0,h,7),h)
   assert.equal(run(recording,7,60,h,7),h)
  }
 }
 assert.equal(ids.size,6)
+for(const n of Object.values(counts))assert(n>800)
+for(const finish of [12.5,19.35,41,Infinity]){
+ const roll=t=>tumbleweedPreview(t,7,finish).tumbleweed
+ if(Number.isFinite(finish)){
+  assert(Math.abs(Math.sin(roll(finish+.5).angle))<1e-8)
+  assert.equal(roll(finish+1.9).amount,0)
+ }
+ for(let i=1;i<1500;i++){
+  const a=roll(i/100),b=roll((i-1)/100)
+  assert(a.turns>=b.turns-1e-8&&a.turns-b.turns<.02)
+ }
+}
+const lengths=Array.from({length:100},(_,i)=>elasticPreview(2+i/100,7).elastic.stretch)
+assert(Math.max(...lengths)>1.3&&Math.min(...lengths)<-.45)
+
 assert(Math.abs(counts.kangaroo/(counts.sprint+counts.shuffle+counts.kangaroo)-1/3)<.025)
 assert.equal(maxCount,Object.keys(specialGaits).length)
 assert(Math.abs(activeRaces/10000-.80)<.02)
@@ -118,7 +134,7 @@ assert(Math.abs(counts.sprint/(counts.sprint+counts.shuffle)-.5)<.03)
 console.log({activeRaces,multiple,maxCount})
 console.log(counts)
 let phase,location,document,Option
-for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo']){
+for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','?lab=tumbleweed','?lab=desync','?lab=elastic']){
  phase=0;location={search:link};const nodes={}
  const element=()=>({classList:{toggle(k,v){this[k]=v}},after(child){this.next=child},add(){},setAttribute(k,v){this[k]=v}})
  document={createElement:element,getElementById:id=>nodes[id]??=element()}
@@ -128,11 +144,12 @@ for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo'])
  assert.equal(lab.update(),!!link)
  if(!link)button.onclick()
  assert.equal(panel.hidden,false)
+ assert.equal(lab.pantomime,link==='?lab=desync')
  assert.equal(lab.horseOnly,link!=='?lab=rear')
  button.onclick();assert.equal(panel.hidden,true)
  assert.equal($('angle').hidden,false)
  button.onclick();phase=1;assert.equal(lab.update(),false)
  assert.equal(button.hidden,true)
 }
-console.log('Animation lab controls, frame stepping, playback, links, automatic exit and all three gait curves passed')
+console.log('Animation lab controls, frame stepping, playback, links, automatic exit and all six gait curves passed')
 `)

@@ -126,12 +126,13 @@ async function init3(asset){
  gate.pose(t,phase===0,presentation?.kind==='gate'?presentation:null)
  attendants.draw(presentation?.kind==='gate'?presentation:null)
  horses.forEach((variants,i)=>{
-  const active=preview&&lab.horseOnly?variants.horse:variants[field[i].species]||variants.horse
+  const active=preview&&lab.pantomime?variants.costume:preview&&lab.horseOnly?variants.horse:variants[field[i].species]||variants.horse
   for(const variant of Object.values(variants))if(variant!==active)variant.hide()
+  if(!active)return
   const {root,pose}=active
   active.setMarkings?.(field[i].markings)
   active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
-  root.visible=preview?choice===i:presentation?.kind==='enclosure'?presentation.id===i:true
+  root.visible=preview?(lab.pantomime?i===7:choice===i):presentation?.kind==='enclosure'?presentation.id===i:true
   if(!root.visible){active.hide();return}
   if(preview){
    lab.draw(active,field[i].stride)
@@ -156,7 +157,7 @@ async function init3(asset){
  chaosVisuals.draw((phase===1||phase===3)&&!remaining&&!preview?race:null,t,frame,horses.map((variants,i)=>variants[field[i].species]||variants.horse))
  const excitement=phase===2?.95:phase===1&&!remaining&&DISTANCE-lead<100?.88:phase===1?.32:.12
  crowd.draw(performance.now()/1000,excitement)
- dust.draw(race?.frames,t,cam,panes.main.h*r.getPixelRatio(),(phase===1||phase===3)&&!remaining&&!preview)
+ dust.draw(race?.frames,t,cam,panes.main.h*r.getPixelRatio(),(phase===1||phase===3)&&!remaining&&!preview,race?.frames?gaitAt.assignments(race):null)
  // Scissored passes use the same already-posed scene. Restore full viewport
  // before anything else renders (including incremental slit-scan photography).
  if(panes.upper){

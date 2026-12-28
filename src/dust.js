@@ -3,7 +3,7 @@
 const HOOF_CONTACTS=[[0,.866,-.191],[.50,-.101,.205],[.78,-.530,-.205],[.86,.859,.191]]
 const DUST_AGE=1.08,DUST_CAPACITY=640
 // Reconstruct the last second of hoof strikes from recorded frames, even during replay.
-function hoofDustEvents(frames,time,emit){
+function hoofDustEvents(frames,time,emit,gaits){
  if(!frames||frames.length<2||time<=0)return
  const end=Math.min(frames.length-1,Math.ceil(time*Hz))
  const start=Math.max(1,Math.floor((time-DUST_AGE)*Hz))
@@ -13,6 +13,19 @@ function hoofDustEvents(frames,time,emit){
   for(let id=0;id<after.length;id++){
    const a=before[id],b=after[id]
    if(b.state==='Retired'||b.state==='Down'||b.rearPose>.22||b.fallPose>.2||(b.air||0)>.12||b.speed<3.5||b.cycle<=a.cycle)continue
+   const plan=gaits?.get(id),elapsed=k/Hz-(plan?.start??Infinity)
+   if(plan?.key==='tumbleweed'&&elapsed>.85&&k/Hz<plan.finish+.5&&!b.riderBlend&&!b.fallPose){
+    const t=roll=>tumbleweedPreview(roll,7,plan.finish-plan.start).tumbleweed.turns
+    const prev=t(elapsed-dt),now=t(elapsed)
+    if(Math.floor(now)>Math.floor(prev)){
+     const f=(Math.floor(now)-prev)/(now-prev),age=time-(k-1+f)/Hz
+     if(age>=0&&age<DUST_AGE){
+      const [x,z,yaw]=track(a.x+(b.x-a.x)*f-1.85,a.y+(b.y-a.y)*f)
+      emit({x,z,yaw,age,speed:b.speed,seed:k*127+id*19,impact:true})
+     }
+    }
+    continue
+   }
    const costume=b.species==='costume'&&typeof costumePhase==='function'
    const p=(costume?costumePhase(a.cycle+id*.73,(k-1)/Hz):a.cycle+id*.73)/tau,q=(costume?costumePhase(b.cycle+id*.73,k/Hz):b.cycle+id*.73)/tau
    const contacts=costume?COSTUME_PHASES.map((phase,i)=>[(1-phase)%1,(i<2?.56:-.72)+.53,(i%2?1:-1)*.175]):HOOF_CONTACTS
@@ -86,7 +99,7 @@ function makeHoofDust(T,scene){
  })
  const points=new T.Points(geometry,material);points.frustumCulled=false;points.renderOrder=1
  scene.add(points);geometry.setDrawRange(0,0)
- function draw(frames,time,camera,pixelHeight,enabled){
+ function draw(frames,time,camera,pixelHeight,enabled,gaits){
   let count=0
   if(enabled)hoofDustEvents(frames,time,e=>{
    const n=e.impact?12:4
@@ -106,7 +119,7 @@ function makeHoofDust(T,scene){
     tint[j]=(clod?.25:.48)*shade;tint[j+1]=(clod?.20:.39)*shade;tint[j+2]=(clod?.12:.245)*shade
     count++
    }
-  })
+  },gaits)
   geometry.setDrawRange(0,count)
   for(const a of attributes)a.needsUpdate=true
   material.uniforms.pointScale.value=pixelHeight/(2*Math.tan(camera.fov*Math.PI/360))

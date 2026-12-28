@@ -1,6 +1,6 @@
 // The first gait owns the rest of this runner's race. Playback reads the
 // individual crossing from the recording, never the leader or a clip timer.
-const gaitLabFinish={kangaroo:200/16,shuffle:200/16,sprint:(200+2*1.53)/18}
+const gaitLabFinish={tumbleweed:12.5,elastic:12.5,desync:12.5,kangaroo:200/16,shuffle:200/16,sprint:(200+2*1.53)/18}
 const gaitLanding=1.9
 function gaitClock(time,finish){
  const elapsed=Math.max(0,time),after=Math.max(0,elapsed-finish)
@@ -84,10 +84,53 @@ function kangarooPreview(time,stride,finish=gaitLabFinish.kangaroo){
  return h
 }
 
+// Deformation and rotation are evaluated from absolute replay time. Ease the
+// angular speed at either end and complete an integer number of revolutions.
+function trickPreview(key,time,stride,finish){
+ const t=Math.max(0,time),after=Math.max(0,t-finish),tau=2*Math.PI
+ const amount=motionEase(.22,1.12,t)*(1-motionEase(.65,1.8,after))
+ const q={travel:16*t,amount,stage:t<1?'Gather':after?'Recover':'',yaw:0}
+ const h={state:'Cruising',speed:16,energy:85,cycle:tau*q.travel/stride,[key]:q}
+ if(key==='tumbleweed'){
+  const span=finish-.55,ramp=.42
+  const integral=x=>{const u=motionClamp(x/ramp);return Math.max(0,x-ramp)+ramp*(u**3-.5*u**4)}
+  const hz=Number.isFinite(span)&&span>1?Math.round(span/.78)/span:1/.78
+  const turns=hz*(integral(t-.55)-integral(after)),a=tau*turns
+  q.turns=turns;q.angle=-a-.085*Math.sin(2*a)
+  q.bounce=.14*Math.abs(Math.sin(a))+.055*Math.sin(a)**2
+  q.surge=.095*Math.sin(2*a)*amount
+  q.stage=t<.55?'Duck':t<1.12?'Tuck':after>.42?'Unfurl':'Roll'
+ }else if(key==='elastic'){
+  // The shoulders surge first. The pelvis pauses and catches up with a snap.
+  const p=t/.98%1
+  q.stretch=amount*(1.38*motionEase(.04,.52,p)-1.88*motionEase(.55,.80,p)+.5*motionEase(.80,1,p))
+  q.surge=amount*(.46*Math.sin(tau*(p-.23))-.14*Math.sin(2*tau*p))
+  q.arch=amount*motionEase(.55,.8,p)*(1-motionEase(.8,1,p))
+  q.stage=q.stage||(p<.53?'Stretch':p<.8?'Snap':'Rebound')
+ }else{
+  const p=t/2.6%1
+  q.gap=amount*(1.22*motionEase(.04,.52,p)-1.62*motionEase(.56,.75,p)+.4*motionEase(.81,1,p))
+  q.drag=amount*motionEase(.29,.44,p)*(1-motionEase(.56,.64,p))
+  q.glance=amount*motionEase(.31,.49,p)*(1-motionEase(.62,.8,p))
+  q.scramble=amount*motionEase(.57,.62,p)*(1-motionEase(.77,.94,p))
+  q.beat=tau*t/2.6
+  // Take three extra little steps every argument. End on a whole cycle
+  // so the rear pair never run backwards as the cloth relaxes.
+  const run=t-Math.max(0,t-finish)
+  const count=Number.isFinite(finish)&&finish>0?Math.round(3*finish/2.6)*run/finish:3*t/2.6
+  q.extra=tau*count*motionEase(.22,1.12,t)
+  q.stage=q.stage||(q.drag>.6?'Hang on!':p<.55?'Pull apart':p<.82?'Catch up':'Regroup')
+ }
+ return h
+}
+function tumbleweedPreview(t,stride,finish=gaitLabFinish.tumbleweed){return trickPreview('tumbleweed',t,stride,finish)}
+function elasticPreview(t,stride,finish=gaitLabFinish.elastic){return trickPreview('elastic',t,stride,finish)}
+function desyncPreview(t,stride,finish=gaitLabFinish.desync){return trickPreview('desync',t,stride,finish)}
+
 // Use the recorded break as a visual seed. Neither the simulation nor pricing
 // consumes extra random draws. Rebuilding a replay makes the same selection.
 const SPECIAL_GAIT_CHANCE=.80, ADDITIONAL_GAIT_CHANCE=.45
-const specialGaits=Object.freeze({kangaroo:kangarooPreview,sprint:uprightSprintPreview,shuffle:shufflePreview})
+const specialGaits=Object.freeze({tumbleweed:tumbleweedPreview,elastic:elasticPreview,desync:desyncPreview,kangaroo:kangarooPreview,sprint:uprightSprintPreview,shuffle:shufflePreview})
 function recordedGaitPlan(recording,key){
  const frames=recording.frames,plan=new Map()
  if(key==='none'||!frames.length)return plan
@@ -96,8 +139,9 @@ function recordedGaitPlan(recording,key){
   plan.set(id,{id,key:gait,start:k/Hz,finish})
  }
  if(Object.hasOwn(specialGaits,key)){
-  const k=frames.findIndex(frame=>frame[0].x>=DISTANCE-600)
-  if(k>=0)assign(0,k,key)
+  const id=key==='desync'?frames[0].findIndex(h=>h.species==='costume'):0
+  const k=id<0?-1:frames.findIndex(frame=>frame[id].x>=DISTANCE-600)
+  if(k>=0)assign(id,k,key)
   return plan
  }
  let seed=0x63ac80bf
@@ -110,17 +154,19 @@ function recordedGaitPlan(recording,key){
  // Each eligible runner gets a separate start point. Draw without replacement.
  const eligible=[]
  for(let id=0;id<frames[0].length;id++){
-  if(frames[0][id].species!=='horse')continue
+  if(!['horse','costume'].includes(frames[0][id].species))continue
   const remaining=250+Math.floor(random()*251)
   const k=frames.findIndex(frame=>frame[id].x>=DISTANCE-remaining)
   if(k<0)continue
   const h=frames[k][id]
   if(h.riderState==='Mounted'&&h.speed>8&&!h.fallPose&&!h.rearPose&&!h.air&&!h.sinkDepth)eligible.push({id,k})
  }
- const available=Object.keys(specialGaits)
- while(eligible.length&&available.length){
+ const available=Object.keys(specialGaits).filter(k=>k!=='desync')
+ while(eligible.length){
   const [{id,k}]=eligible.splice(Math.floor(random()*eligible.length),1)
-  const [gait]=available.splice(Math.floor(random()*available.length),1)
+  const pantomime=frames[0][id].species==='costume'
+  if(!pantomime&&!available.length)continue
+  const gait=pantomime?'desync':available.splice(Math.floor(random()*available.length),1)[0]
   assign(id,k,gait)
   if(random()>=ADDITIONAL_GAIT_CHANCE)break
  }
@@ -146,6 +192,7 @@ function recordedGaitSampler(key,direct){
   const pose=sample(time-start,stride,finish-start)
   const gait=pose[plan.key]
   // Keep recorded progress, rider state, energy and stride phase intact.
+  if(gait.amount!==undefined)return {...h,[plan.key]:gait}
   gait.gallopSpeed*=h.speed/(stride*2)
   const result={...h,[plan.key]:gait,rearPose:pose.rearPose}
   if(pose.kangaroo){
@@ -154,6 +201,7 @@ function recordedGaitSampler(key,direct){
   }
   return result
  }
+ sampleAt.assignments=recording=>planFor(recording).gaits
  sampleAt.shotsFor=recording=>planFor(recording).shots
  return sampleAt
 }
