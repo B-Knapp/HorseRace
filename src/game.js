@@ -118,6 +118,11 @@ async function openRace(){
  $('card').innerHTML='';$('result').textContent='';$('go').textContent='Pricing…'
  $('heading').textContent='RACE '+num+' / BELLWEATHER PARK · 1200 M TURF'+(chaosPreview()?' · INCIDENT PREVIEW: '+chaosDefinitions[chaosPreview()].label.toUpperCase():'')+(costumeLabel(costumePreview())?' · COSTUME PREVIEW: '+costumeLabel(costumePreview()).toUpperCase():'')
  renderPlayers();marketUI(true);await price(field)
+ // The lab and oval view both override the pre-race camera. Hand the
+ // broadcast back to the parade before enabling the first betting turn.
+ const wasPreviewing=draw3?.closeLab?.()
+ if(overview||wasPreviewing)paradeStart=performance.now()
+ overview=false
  ready=true;pricing=false;$('newGame').disabled=false
  if(activePlayer<0){$('go').textContent='New game';$('go').disabled=false;$('result').textContent='All players are out of credits. Start a new game.';return}
  turn()

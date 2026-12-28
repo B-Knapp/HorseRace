@@ -406,27 +406,8 @@ function makeStable(T,scene,part,asset){
        bend('DEF-fore_pastern.'+side,-.37*fold)
        continue
       }
-      const step=paw*sign
-      if(h.shuffle){
-       // Lead with a bent knee, then flick the hock straight and point
-       // the toe. Fan each hip outward to show the kick to the rail camera.
-       const knee=Math.max(0,sign*h.shuffle.knee),kick=Math.max(0,sign*h.shuffle.kick)
-       const tuck=.21*load+.11*settle+.09*lift+.59*(knee-kick)
-       bend('DEF-femur.'+side,-.85*lift+tuck-.34*kick)
-       bend('DEF-tibia.'+side,-.12*lift-1.85*tuck+1.05*kick)
-       bend('DEF-metatarsus.'+side,.03*lift+.85*tuck-.99*kick)
-       const axis=worldAxis.clone().multiplyScalar(.67).addScaledVector(lateral,.74*sign).normalize()
-       bend('DEF-femur.'+side,.72*knee+1.56*kick,axis)
-       bend('DEF-hind_pastern.'+side,-.22*kick)
-       bend('DEF-humerus.'+side,.36*fold-.1*step+.18*h.shuffle.dance+.14*reach)
-       bend('DEF-humerus.'+side,sign*(.85*h.shuffle.dance+.33*knee),lateral)
-       bend('DEF-radius.'+side,-.48*fold+.12*step+.08*reach)
-       bend('DEF-radius.'+side,sign*(1.46*h.shuffle.dance+.49*knee),lateral)
-       bend('DEF-metacarpus.'+side,-1.42*fold+1.16*h.shuffle.dance-.25*step-.18*settle)
-       bend('DEF-fore_pastern.'+side,-.32*fold)
-       continue
-      }
       const up=upright?Math.max(0,-sign*upright.step)**2:0
+      const step=paw*(side==='L'?1:-1)
       // The recovering leg folds at the hock as the opposite arm drives forward.
       const drive=sprint?sign*sprint.swing:0
       const crouch=.21*load+.11*settle+.09*lift+(sprint?.51:.32)*up
@@ -456,10 +437,6 @@ function makeStable(T,scene,part,asset){
       // Let the feet sweep relative to the body without dragging the saddle back.
       correction.x=motionMix(correction.x,.08,hop.dance)
       correction.y+=hop.height
-     }
-     if(h.shuffle){
-      correction.x=motionMix(correction.x,.08,h.shuffle.dance)
-      correction.y+=h.shuffle.height
      }
      if(upright)correction.y+=upright.dance*Math.abs(local(hindFeet[0]).y-local(hindFeet[1]).y)*.5
      if(sprint){

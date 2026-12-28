@@ -195,7 +195,11 @@ eval(['field','race','chaos','jockey','market','camera','runner-motion','standin
  assert.equal(session.players[1].name,'Guest');assert.deepEqual(session.players.map(p=>p.balance),balance);assert.equal(JSON.stringify(session.profiles),originalProfiles);for(const h of field)assert.deepEqual(h.profile,session.profiles[h.profileKey])
  const nextStart=paradeStart
  assert(pricing&&!ready);tick(nextStart+750);assert.equal(broadcastPresentation.slot,0);assert.equal($('tvStatus').textContent,'PRICING')
- completePricing();await Promise.resolve();assert.equal(paradeStart,nextStart);assert($('runnerProfile').hidden&&!$('profileToggle').hidden);assert.equal($('profileToggle').textContent,'Show stats & attributes')
+ let labActive=true
+ draw3.closeLab=()=>{const wasActive=labActive;labActive=false;return wasActive}
+ overview=true
+ completePricing();await Promise.resolve()
+ assert(!labActive&&!overview);assert(paradeStart>=nextStart);assert($('runnerProfile').hidden&&!$('profileToggle').hidden);assert.equal($('profileToggle').textContent,'Show stats & attributes')
  tick(paradeStart+PARADE_MS*2+750);assert.equal($('tvStatus').textContent,'BETTING OPEN');assert.equal(broadcastPresentation.slot,0)
  $('skipBet').onclick();assert.equal(activePlayer,1);assert.equal(tickets[0],null)
  tick(paradeStart+PARADE_MS*2+PARADE_SLOT_MS+1500);assert.equal(broadcastPresentation.slot,1)

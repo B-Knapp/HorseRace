@@ -110,7 +110,8 @@ async function init3(asset){
   })
  },()=>{for(const obj of photoMoved)s.add(obj);photoMoved.clear()})
  let canvas=r.domElement;canvas.id='view';view.replaceWith(canvas)
- const lab=createAnimationLab(T,s,canvas,asset.akhal)
+ // Late model loads must not reopen a URL preview once betting is open.
+ const lab=createAnimationLab(T,s,canvas,asset.akhal,!ready)
  // Start the introductions from runner one when the 3D broadcast first becomes ready.
  if(phase===0)paradeStart=performance.now()
  $('angle').onclick=()=>{overview=!overview;$('angle').textContent=overview?'Broadcast':'Oval view'}
@@ -181,6 +182,7 @@ async function init3(asset){
  raceAudio?.tick({phase,t,remaining,race,presentation,cam,betting:!!session})
  if(phase===2&&race?.rank.length)photoController.step(race)
  }
+ draw3.closeLab=lab.close
  draw3.shotsFor=gaitAt.shotsFor
  // Models may finish loading during the gate sequence.
  if(race?.frames)shotPlan=draw3.shotsFor(race)

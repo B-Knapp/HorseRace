@@ -13,24 +13,20 @@ function shufflePreview(time,stride,finish=gaitLabFinish.shuffle){
   const values=shuffleCurves[key],x=Math.min(values.length-1,at*20),i=Math.floor(x)
   return motionMix(values[i],values[i+1]??values[i],x-i)
  }
- // Fit whole alternating kicks before this runner crosses the line.
- // Keep the planted-foot exchange independent of recorded forward speed.
- const speed=16,travel=elapsed*speed,start=1.9,span=finish-start
- const period=Number.isFinite(span)&&span>1?span/Math.round(span/.53):.53
- const beat=Math.max(0,Math.min(elapsed,finish)-start)/period,phase=beat%1
- const dance=motionEase(1.6,start,t)*(1-motionEase(6.1,6.4,t))
- const side=Math.floor(beat)%2===0?1:-1
- const pulse=(a,b,c,d)=>motionEase(a,b,phase)*(1-motionEase(c,d,phase))*dance
- const knee=pulse(.03,.28,.65,.97),kick=pulse(.24,.47,.56,.85)
- const hop=pulse(.05,.32,.38,.72)
- const swing=side*knee,nod=.85*hop-.32*knee
+ // Lane speed is independent of the gallop blend. Each shuffle cycle spans
+ // several metres, giving the short sideways steps a deliberate skating effect.
+ const speed=16,travel=elapsed*speed
+ const beat=Math.max(0,elapsed-1.9)*10/4.2,phase=beat%1
+ const dance=motionEase(1.6,1.9,t)*(1-motionEase(6.1,6.4,t))
+ const swing=sample('swing',phase*.7)*dance,nod=sample('nod',phase*.7)*dance
  const lift=sample('lift'),turn=sample('turn'),load=sample('load'),settle=sample('settle')
- const shuffle={lift,turn,load,settle,fold:sample('fold'),reach:sample('reach'),paw:-swing,nod,
+ const shuffle={lift,turn,load,settle,fold:sample('fold'),reach:sample('reach'),paw:swing,nod,
   brace:motionEase(.55,1,t)*(1-motionEase(7.18,7.55,t)),dance,
-  knee:side*knee,kick:side*kick,height:.115*hop,
-  stroke:0,step:swing,travel,
-  yaw:-1.39*turn+.105*swing,
-  stage:t<.8?'Gather':t<1.3?'Rise':t<1.9?'Turn':elapsed<=finish?'Can-can':t<7.23?'Land':'Recover'}
+  // The unloaded hoof returns in an arc.
+  stroke:(phase<.5?.145-.58*phase:-.145+.29*motionEase(.5,1,phase))*dance,
+  step:Math.sin(phase*2*Math.PI)*dance,travel,
+  yaw:-1.39*turn+.053*swing,
+  stage:t<.8?'Gather':t<1.3?'Rise':t<1.9?'Turn':elapsed<=finish?'Shuffle':t<7.23?'Land':'Recover'}
  const run=1-motionEase(.18,.82,t)+motionEase(7.18,7.82,t)
  const integral=x=>{const u=motionClamp(x/.64);return .64*(u**3-.5*u**4)+Math.max(0,x-.64)}
  const distance=t-integral(t-.18)+integral(t-7.18)

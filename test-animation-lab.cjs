@@ -18,21 +18,7 @@ clock.toggle(18000);assert.equal(clock.tick(18100).toFixed(1),'0.2')
 const at=t=>shufflePreview(t,7)
 assert.equal(at(0).speed,at(8).speed)
 assert(Math.abs(at(gaitLabFinish.shuffle+gaitLanding).cycle-4*Math.PI)<1e-6)
-assert.equal(at(2).shuffle.stage,'Can-can')
-// Alternating can-can kicks must finish cleanly even on a short last straight.
-for(const finish of [12.5,17.31,23.8,Infinity]){
- const pose=t=>shufflePreview(t,7,finish).shuffle
- const kicks=[]
- for(let i=190;i<Math.min(finish,27)*100;i++){
-  const h=pose(i/100),prev=pose((i-1)/100)
-  assert(Math.abs(h.kick)<=Math.abs(h.knee))
-  if(Math.abs(h.kick)>.99&&Math.abs(prev.kick)<=.99)kicks.push(Math.sign(h.kick))
- }
- assert(kicks.length>=19&&kicks.every((s,i)=>s===(i%2?-1:1)))
- if(Number.isFinite(finish)){
-  for(const field of ['height','knee','kick'])assert.equal(Math.abs(pose(finish)[field]),0)
- }
-}
+assert.equal(at(2).shuffle.stage,'Shuffle')
 assert.equal(at(8).shuffle.travel,128)
 assert.equal(at(4).shuffle.gallopSpeed,0)
 for(const stride of [6.5,7,7.4])for(let i=1;i<=240;i++){
@@ -181,8 +167,17 @@ for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','
  assert.equal(lab.horseOnly,link!=='?lab=rear')
  button.onclick();assert.equal(panel.hidden,true)
  assert.equal($('angle').hidden,false)
+ button.onclick()
+ assert.equal(lab.close(),true);assert.equal(lab.close(),false)
+ assert.equal(lab.update(),false);assert.equal(panel.hidden,true)
+ assert.equal($('broadcastScreen').classList.lab,false)
  button.onclick();phase=1;assert.equal(lab.update(),false)
  assert.equal(button.hidden,true)
+ phase=0
+ const late=createAnimationLab(T,{add(){}},{addEventListener(){}},true,false)
+ assert.equal(late.update(),false)
+ $('angle').next.onclick();assert.equal(late.update(),true)
+ assert.equal(late.pantomime,link==='?lab=desync')
 }
 console.log('Animation lab controls, frame stepping, playback, links, automatic exit and all seven gait curves passed')
 `)

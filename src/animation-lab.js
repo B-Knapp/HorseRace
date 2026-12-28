@@ -20,7 +20,7 @@ function labPlayhead(){
   speed(now,value){tick(now);rate=value},
   repeat(value){loop=value}}
 }
-function createAnimationLab(T,scene,canvas,akhal){
+function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
  const clock=labPlayhead(),now=()=>performance.now()
  const button=document.createElement('button'),panel=document.createElement('div')
  button.type='button';panel.id='labPanel';button.setAttribute('aria-controls',panel.id)
@@ -55,7 +55,7 @@ function createAnimationLab(T,scene,canvas,akhal){
   select.add(new Option('Elastic Horse','elastic'))
   select.add(new Option('Kangaroo','kangaroo'))
   select.add(new Option('Upright Sprint','sprint'))
-  select.add(new Option('Sideways Can-can','shuffle'))
+  select.add(new Option('Sideways Shuffle','shuffle'))
  }
  const upright=()=>Object.hasOwn(specialGaits,select.value)
  motionPreviews.forEach(([label],i)=>{if(i!==7&&i!==8)select.add(new Option(label,i))})
@@ -139,8 +139,13 @@ function createAnimationLab(T,scene,canvas,akhal){
   cam.position.set(x+d*Math.sin(yaw)*Math.cos(elev),y+d*Math.sin(elev),z+d*Math.cos(yaw)*Math.cos(elev))
   cam.lookAt(x,y,z)
  }
- setOpen(link==='rear'||Object.hasOwn(specialGaits,link))
- return {draw,camera,get horseOnly(){return upright()},get pantomime(){return select.value==='desync'},update(){
+ setOpen(autoOpen&&(link==='rear'||Object.hasOwn(specialGaits,link)))
+ function close(){
+  if(!active)return false
+  setOpen(false)
+  return true
+ }
+ return {draw,camera,close,get horseOnly(){return upright()},get pantomime(){return select.value==='desync'},update(){
   if(active&&phase!==0)setOpen(false)
   button.hidden=phase!==0
   if(active)$('cameraMode').disabled=true
