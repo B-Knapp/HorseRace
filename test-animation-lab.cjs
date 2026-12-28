@@ -79,6 +79,7 @@ for(let seed=1;seed<=10000;seed++){
  const recording={frames,rank:frames[0].map((_,id)=>({id,time:70+id}))}
  const plans=recordedGaitPlan(recording,null)
  if(!plans.size)continue
+ assert.equal(new Set([...plans.values()].map(p=>p.key)).size,plans.size)
  activeRaces++
  if(plans.size>1)multiple++
  maxCount=Math.max(maxCount,plans.size)
@@ -94,8 +95,8 @@ for(let seed=1;seed<=10000;seed++){
  }
 }
 assert.equal(ids.size,6)
-assert.equal(maxCount,6)
-assert(Math.abs(activeRaces/10000-.45)<.02)
+assert.equal(maxCount,Object.keys(specialGaits).length)
+assert(Math.abs(activeRaces/10000-.80)<.02)
 assert(Math.abs(multiple/activeRaces-.45)<.03)
 assert(Math.abs(counts.sprint/(counts.sprint+counts.shuffle)-.5)<.03)
 console.log({activeRaces,multiple,maxCount})
