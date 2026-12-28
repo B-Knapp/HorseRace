@@ -180,9 +180,30 @@ function makeStable(T,scene,part,asset){
    }catch(error){console.warn('Tack fitting failed; using classic saddle',species,error);const label=document.getElementById('tackBuild');if(label)label.textContent='Fitted tack + classic fallback'}
   }
   const floorSkin=[];if(alternate||isAkhal)model.traverse(o=>{if(o.isSkinnedMesh)floorSkin.push({mesh:o,step:isAkhal?Math.max(1,Math.floor(o.geometry.attributes.position.count/320)):isCamel||isDonkey||isDeer||isHeavy?Math.max(1,Math.floor(o.geometry.attributes.position.count/1400)):1})})
+  // Three's mixer skips unchanged tracks. Restore overrides even on a repeated
+  // frame, or the rotations accumulate during slow motion and freeze frames.
+  const unposed=new Map()
+  const hindFeet=isAkhal?['L','R'].map(side=>boneByName('DEF-hind_hoof.'+side)):[]
   function pose(h,stride,time=0,wardrobeTime=time){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
+   for(const [bone,q] of unposed)bone.quaternion.copy(q)
+   unposed.clear()
    const m=runnerMotion(h,id,time)
+   const age=h.rearAge??h.motion?.rearAge
+   const rear=isAkhal&&Number.isFinite(age)?rearChoreography(age,id):null
+   if(rear){
+    const {lift,load,settle}=rear
+    m.rear=lift
+    m.pitch=.83*lift+.024*m.pull*(1-lift)
+    const brace=motionEase(.24,.65,age)*(1-motionEase(1.72,1.95,age))
+    for(const key of ['Walk','Gallop']){m.weights.Idle+=m.weights[key]*brace;m.weights[key]*=1-brace}
+    m.lean+=.79*lift+.21*settle
+    m.hipX+=.18*lift-.035*load
+    m.handY-=.12*lift+.055*settle
+    m.grip+=.14*lift
+    m.bounce=m.bounce*(1-brace)-.042*settle
+    m.headPitch-=.20*lift
+   }
    m.bootFit=jockeyBootFits[visualSpecies]
    if(isAkhal){m.mountWidth=.44;m.bounce*=.75;m.lean=Math.min(m.lean,1.02)}
    // Reindeer antlers sweep backwards: stay more upright and keep the hands lower.
@@ -206,15 +227,42 @@ function makeStable(T,scene,part,asset){
     m.rear?pivot*Math.sin(m.pitch):Math.abs(m.pitch)*.6+(isCostume?.48*cowFall:0),0)
    mixer.update(0);if(costume)costume.pose(m,time)
    root.updateMatrixWorld(true)
-   // Flex the forelegs while rearing; the mixer restores their animated pose each draw.
-   if(m.rear>.001){
+   if(rear||m.rear>.001){
     const worldAxis=new T.Vector3(0,0,1).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
-    for(const side of ['L','R'])for(const [name,angle] of [['FrontUpperLeg',.48],['FrontLowerLeg',-1.15]]){
-     const bone=boneByName(isAkhal?(name==='FrontUpperLeg'?'DEF-humerus.':'DEF-radius.')+side:isCow?(name==='FrontUpperLeg'?'DEF-front_thigh.':'DEF-front_shin.')+side:isCamel?(name==='FrontUpperLeg'?'frontUpr.':'frontLwr.')+side:name+'.'+side)
-     if(!bone)continue
+    const bend=(name,angle)=>{
+     const bone=boneByName(name)
+     if(!bone||!angle)return
+     unposed.set(bone,bone.quaternion.clone())
      const axis=worldAxis.clone().applyQuaternion(bone.parent.getWorldQuaternion(new T.Quaternion()).invert())
-     bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,angle*m.rear))
+     bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,angle))
      bone.updateWorldMatrix(false,true)
+    }
+    if(rear){
+     const {lift,load,fold,paw,reach,settle}=rear
+     // Measure the hind stance before articulation in the unpitched gait frame.
+     const stance=()=>local(hindFeet[0]).lerp(local(hindFeet[1]),.5)
+     const contact=horseRig.worldToLocal(root.localToWorld(stance()))
+     for(const side of ['L','R']){
+      const step=paw*(side==='L'?1:-1)
+      const crouch=.21*load+.11*settle+.09*lift
+      bend('DEF-femur.'+side,-.74*lift+crouch)
+      bend('DEF-tibia.'+side,-.12*lift-1.85*crouch)
+      bend('DEF-metatarsus.'+side,.03*lift+.85*crouch)
+      bend('DEF-humerus.'+side,.36*fold+.13*step+.14*reach)
+      bend('DEF-radius.'+side,-.48*fold+.12*step+.08*reach)
+      bend('DEF-metacarpus.'+side,-1.42*fold-.25*step-.18*settle)
+      bend('DEF-fore_pastern.'+side,-.32*fold)
+     }
+     bend('DEF-neck_02',-.23*lift+.075*load-.065*settle)
+     bend('DEF-neck_04',-.20*lift+.06*paw)
+     bend('DEF-head',-.18*lift+.09*load-.08*settle)
+     const correction=contact.sub(stance())
+     correction.z=0
+     horseRig.position.addScaledVector(correction,motionEase(.28,.66,age)*(1-motionEase(1.73,1.95,age)))
+    }else{
+     for(const side of ['L','R'])for(const [name,angle] of [['FrontUpperLeg',.48],['FrontLowerLeg',-1.15]]){
+      bend(isAkhal?(name==='FrontUpperLeg'?'DEF-humerus.':'DEF-radius.')+side:isCow?(name==='FrontUpperLeg'?'DEF-front_thigh.':'DEF-front_shin.')+side:isCamel?(name==='FrontUpperLeg'?'frontUpr.':'frontLwr.')+side:name+'.'+side,angle*m.rear)
+     }
     }
    }
    root.updateMatrixWorld(true)

@@ -34,7 +34,21 @@ function motionAt(frames,frameIndex,id){
   total+=w
  }
  for(const key of keys)result[key]/=total
+ // Recover elapsed incident time from already-visible samples, even after a seek.
+ const k=motionClamp(Math.floor(frameIndex),0,frames.length-1)
+ if(frames[k][id].state==='Rearing'){
+  let first=k
+  while(first>0&&frames[first-1][id].state==='Rearing')first--
+  result.rearAge=(frameIndex-first)/Hz
+ }
  return result
+}
+function rearChoreography(age,id){
+ const pulse=(a,b,c,d)=>motionEase(a,b,age)*(1-motionEase(c,d,age))
+ const load=pulse(.08,.39,.45,.75),lift=pulse(.39,1.04,1.18,1.78)
+ const settle=pulse(1.65,1.80,1.81,1.95)
+ const paw=pulse(.72,.94,1.30,1.55)*Math.sin((age-.72)*10.4)*(id%2?-1:1)
+ return {load,lift,settle,paw,fold:pulse(.42,.92,1.23,1.70),reach:pulse(1.28,1.57,1.61,1.79)}
 }
 function runnerMotion(h,id,time){
  const m=h.motion||motionIntent(h),speed=Math.max(0,h.speed)
@@ -96,8 +110,18 @@ function motionPreview(index,time,stride){
   }
   return {state,speed,energy,cycle:time*speed*2*Math.PI/stride,fallPose:0,rearPose:0,...demo}
  }
- if(index===12||index===13){
-  const t=time%(index===12?4:7),p=incidentProfile(index===12?'Rearing':'Falling',Math.max(0,t-1),1.7)
+ if(index===12){
+  const t=time%4,age=t-1,p=incidentProfile('Rearing',Math.max(0,age)),active=age>=0&&!!p.state
+  const speed=age<0?14:14*(1-motionEase(0,.68,age)+motionEase(1.95,2.95,age))
+  const integral=(x,d)=>{const u=motionClamp(x/d);return d*(u**3-.5*u**4)+Math.max(0,x-d)}
+  const distance=14*(t-integral(age,.68)+integral(age-1.95,1))
+  const pose={state:active?'Rearing':'Cruising',speed,energy,cycle:distance*2*Math.PI/stride,fallPose:0,rearPose:p.rear,rearAge:active?age:undefined}
+  pose.motion=motionIntent(pose)
+  pose.motion.pull=motionEase(0,.32,age)*(1-motionEase(1.95,2.27,age))
+  return pose
+ }
+ if(index===13){
+  const t=time%7,p=incidentProfile('Falling',Math.max(0,t-1),1.7)
   if(t<1){state='Cruising';speed=Math.max(0,14*(1-t));}
   else{state=p.state||'Cruising';speed=p.state?0:12;rearPose=p.rear;fallPose=p.fall}
  }else if(index===14)fallPose=1

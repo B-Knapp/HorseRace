@@ -169,10 +169,11 @@ async function init3(asset){
   applyCameraSpec(cam,s,T,cameraCarSpec(carSample(cameraPath,t),cam.aspect))
  else editorialCamera(cam,s,T,frame,lead,overview&&phase!==3,false,currentShot)
  if(preview){
-  const incident=+previewSelect.value>=16
+  const incident=+previewSelect.value>=16, rearPreview=+previewSelect.value===12
   cam.fov=incident?33:32;cam.updateProjectionMatrix()
   const tall=!!field[choice].costume
-  cam.position.set(incident?-.1:.7,tall?2.65:2.25,Math.max(tall?7.3:incident?6.3:5.6,(tall?9.4:incident?8.8:7.6)/cam.aspect));cam.lookAt(incident?-.48:0,incident?1.13:tall?1.90:['camel','reindeer','stag'].includes(field[choice].species)?1.65:1.35,incident?.45:0)
+  if(rearPreview){cam.position.set(.6,2.3,Math.max(7.5,8.6/cam.aspect));cam.lookAt(0,1.83,0)}
+  else cam.position.set(incident?-.1:.7,tall?2.65:2.25,Math.max(tall?7.3:incident?6.3:5.6,(tall?9.4:incident?8.8:7.6)/cam.aspect));cam.lookAt(incident?-.48:0,incident?1.13:tall?1.90:['camel','reindeer','stag'].includes(field[choice].species)?1.65:1.35,incident?.45:0)
  }
  chaosVisuals.draw((phase===1||phase===3)&&!remaining&&!preview?race:null,t,frame,horses.map((variants,i)=>variants[field[i].species]||variants.horse))
  const excitement=phase===2?.95:phase===1&&!remaining&&DISTANCE-lead<100?.88:phase===1?.32:.12
