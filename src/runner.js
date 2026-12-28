@@ -128,6 +128,8 @@ function makeStable(T,scene,part,asset){
    if(m.name==='Hair')m.color.setHex([0x32201c,0x19171b,0x884327,0xf2eddf,0x24181a,0x181821,0x493427,0x291c1c][id])
    if(m.name==='Hooves'&&id%3===1)m.color.setHex(0x635844)
   })
+  const setMarkings=isAkhal&&typeof configureHorseMarkings==="function"?configureHorseMarkings(T,model):null
+  if(setMarkings)setMarkings({coat:id,face:0,legs:[0,0,0,0],mane:0,tail:0,seed:id})
   const mixer=new T.AnimationMixer(model)
   const actions=(isCostume?[]:runnerAsset.animations).map(clip=>[isAkhal?AKHAL_GAIT[clip.name]:clip.name.split('|').pop(),mixer.clipAction(clip).play()])
   if(isAkhal){for(const [name,action] of actions){action.time=0;action.setEffectiveWeight(name==='Idle'?1:0)}mixer.update(0)}
@@ -284,7 +286,7 @@ function makeStable(T,scene,part,asset){
    }
    riderShadowRoot.visible=root.visible&&blend>.70;riderShadowRoot.position.set(riderRoot.position.x,0,riderRoot.position.z);riderShadow.scale.set(1,1+1.1*m.freeGround,1)
   }
-  return {root,pose,jockey,saddle,setCostume:key=>{wardrobe.equip(key);horseWardrobe?.equip(key)},photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
+  return {root,pose,jockey,saddle,setMarkings,setCostume:key=>{wardrobe.equip(key);horseWardrobe?.equip(key)},photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
  }
  return names.map((_,id)=>{
   const variants={horse:create(id,'horse')}

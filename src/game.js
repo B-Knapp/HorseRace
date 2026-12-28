@@ -110,7 +110,7 @@ function turn(){
  select(0);renderPlayers()
 }
 async function openRace(){
- num=session.raceNumber+1;phase=0;choice=0;market=0;field=assignCountries(createField(Math.random,costumePreview(),session.profiles),session.countries);race=null;ready=false;pricing=true;overview=false;paradeStart=performance.now()
+ num=session.raceNumber+1;phase=0;choice=0;market=0;field=dressHorses(assignCountries(createField(Math.random,costumePreview(),session.profiles),session.countries),session.profiles);race=null;ready=false;pricing=true;overview=false;paradeStart=performance.now()
  gateShot={kind:'Start'};winnerShot={kind:'Finish'};replayClip=replayShot=null;halfwaySplit=null;broadcastPresentation=null;photoController?.reset();$('photoPanel').hidden=true;$('photoButton').hidden=true
  tickets=session.players.map(p=>p.balance>0?undefined:null);outcomes=[];activePlayer=nextPlayer(session,tickets)
  $('stake').disabled=true;showStandings(false);$('skipBet').hidden=true
@@ -136,7 +136,7 @@ function renderRunnerProfile(){
  const expanded=available&&profileExpanded
  toggle.hidden=!available;toggle.textContent=expanded?'Hide stats & attributes':'Show stats & attributes'
  toggle.setAttribute('aria-expanded',String(expanded));panel.hidden=!expanded
- if(expanded)panel.innerHTML='<strong>'+countryFlag(h.country)+h.name+' · '+h.style+'</strong><div>'+Object.entries(profileStats).map(([key,label])=>'<span><small>'+label+'</small><b>'+h.profile[key]+'</b><i><i style="width:'+h.profile[key]+'%"></i></i></span>').join('')+'</div>'
+ if(expanded)panel.innerHTML='<strong>'+countryFlag(h.country)+h.name+' · '+h.style+'</strong>'+(h.markings?'<p>'+markingDescription(h.markings)+'</p>':'')+'<div>'+Object.entries(profileStats).map(([key,label])=>'<span><small>'+label+'</small><b>'+h.profile[key]+'</b><i><i style="width:'+h.profile[key]+'%"></i></i></span>').join('')+'</div>'
 }
 const profileToggle=$('profileToggle')
 if(profileToggle)profileToggle.onclick=()=>{if(phase===0&&ready&&activePlayer>=0){profileExpanded=!profileExpanded;renderRunnerProfile()}}

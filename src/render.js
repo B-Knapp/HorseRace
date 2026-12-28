@@ -81,6 +81,7 @@ async function init3(asset){
  const dust=makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s,houndPack)
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
  function placeRecorded(active,h,i,time,wardrobeTime=time){
+  active.setMarkings?.(field[i].markings)
   active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
   const [x,z,yaw]=track(h.x-1.85,h.y)
   const loop=loopPose(race,i,time),depth=h.sinkDepth||0,ufo=!loop?ufoRacerPose(race,time,i,h):null
@@ -144,6 +145,7 @@ async function init3(asset){
   const active=variants[field[i].species]||variants.horse
   for(const variant of Object.values(variants))if(variant!==active)variant.hide()
   const {root,pose}=active
+  active.setMarkings?.(field[i].markings)
   active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
   root.visible=preview?choice===i:presentation?.kind==='enclosure'?presentation.id===i:true
   if(!root.visible){active.hide();return}
