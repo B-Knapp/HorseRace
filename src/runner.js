@@ -273,10 +273,14 @@ function makeStable(T,scene,part,asset){
       if(upright)bend('DEF-femur.'+side,sign*upright.stroke/1.25,lateral)
       bend('DEF-tibia.'+side,-.12*lift-1.85*crouch-.12*drive)
       bend('DEF-metatarsus.'+side,.03*lift+.85*crouch+.14*drive)
-      bend('DEF-humerus.'+side,.36*fold+(sprint?.62:upright?.48:.13)*step+.14*reach)
-      bend('DEF-radius.'+side,-.48*fold+.12*step+(sprint?.19*up:0)+.08*reach)
-      bend('DEF-metacarpus.'+side,-1.42*fold-.25*step-.18*settle)
-      bend('DEF-fore_pastern.'+side,-.32*fold)
+      // Sprint only: treat the carpus as a human elbow. Draw the upper
+      // limb back so the reversed forearm clears the muzzle on the upswing.
+      const pump=sprint?sprint.dance:0
+      if(pump)bend('DEF-humerus.'+side,.12*sign*pump,lateral)
+      bend('DEF-humerus.'+side,.36*fold+(sprint?.50:upright?.48:.13)*step+.14*reach-.54*pump)
+      bend('DEF-radius.'+side,-.48*fold+.12*step+.08*reach-.12*pump)
+      bend('DEF-metacarpus.'+side,-1.42*fold-.25*step-.18*settle+3.16*pump+.32*step*pump)
+      bend('DEF-fore_pastern.'+side,-.32*fold+.14*pump)
      }
      bend('DEF-neck_02',-.23*lift+.075*load-.065*settle-(sprint?.16*sprint.dance:0))
      bend('DEF-neck_04',-.20*lift+(sprint?0:.06*paw)+(upright?.105*upright.nod:0))
