@@ -161,7 +161,7 @@ function recordedGaitPlan(recording,key){
  }
  if(Object.hasOwn(specialGaits,key)){
   const id=key==='desync'?frames[0].findIndex(h=>h.species==='costume'):0
-  const k=id<0?-1:frames.findIndex(frame=>frame[id].x>=DISTANCE-600)
+  const k=id<0?-1:frames.findIndex(frame=>frame[id].x>=DISTANCE/3)
   if(k>=0)assign(id,k,key)
   return plan
  }
@@ -172,23 +172,25 @@ function recordedGaitPlan(recording,key){
  }
  const random=chaosRng(seed)
  if(random()>=SPECIAL_GAIT_CHANCE)return plan
- // Each eligible runner gets a separate start point. Draw without replacement.
+ // Draw without replacement. Start at one third, then space the
+ // remaining reveals by roughly one broadcast close-up per runner.
  const eligible=[]
  for(let id=0;id<frames[0].length;id++){
-  if(!['horse','costume'].includes(frames[0][id].species))continue
-  const remaining=250+Math.floor(random()*251)
-  const k=frames.findIndex(frame=>frame[id].x>=DISTANCE-remaining)
-  if(k<0)continue
-  const h=frames[k][id]
-  if(h.riderState==='Mounted'&&h.speed>8&&!h.fallPose&&!h.rearPose&&!h.air&&!h.sinkDepth)eligible.push({id,k})
+  if(['horse','costume'].includes(frames[0][id].species))eligible.push({id,gap:85+Math.floor(random()*11)})
  }
  const available=Object.keys(specialGaits).filter(k=>k!=='desync')
+ let mark=DISTANCE/3
  while(eligible.length){
-  const [{id,k}]=eligible.splice(Math.floor(random()*eligible.length),1)
+  const [{id,gap}]=eligible.splice(Math.floor(random()*eligible.length),1)
+  const k=frames.findIndex(frame=>frame[id].x>=mark)
+  if(k<0)continue
+  const h=frames[k][id]
+  if(h.riderState!=='Mounted'||!(h.speed>8)||h.fallPose||h.rearPose||h.air||h.sinkDepth)continue
   const pantomime=frames[0][id].species==='costume'
   if(!pantomime&&!available.length)continue
   const gait=pantomime?'desync':available.splice(Math.floor(random()*available.length),1)[0]
   assign(id,k,gait)
+  mark+=gap
   if(random()>=ADDITIONAL_GAIT_CHANCE)break
  }
  return plan

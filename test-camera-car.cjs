@@ -38,11 +38,32 @@ const majorPlan=broadcastPlan({...recording,events:[...minorEvents,{time:13,id:3
 assert(majorPlan.some(s=>s.kind==='Incident'&&s.label==='Falling'&&s.start<13&&s.end>13))
 assert(!majorPlan.some(s=>s.label==='Temper tantrum'||s.label==='Stumbling'))
 
+// The first selected runner starts at one third. Later runners stagger their starts.
+const ordinary={...recording,frames:frames.map(row=>row.map(h=>({...h,species:'horse',riderState:'Mounted'})))}
+const starts=[]
+for(let seed=0;seed<100;seed++){
+ ordinary.frames[3*Hz][0].x=36+seed/1000
+ const gaits=recordedGaitPlan(ordinary)
+ let previous=0
+ for(const {id,start} of gaits.values()){
+  const x=ordinary.frames[Math.round(start*Hz)][id].x
+  if(!previous)assert(x>=400&&x<401)
+  else assert(x-previous>=84&&x-previous<=96)
+  previous=x
+  starts.push(x)
+ }
+}
+assert(starts.length>100&&Math.max(...starts)>725)
+const early={id:0,key:'shuffle',start:34,finish:98}
+const directed=directGaits(ordinary,new Map([[0,early]]))
+assert.equal(early.start,34)
+assert.equal(broadcastShot(directed,33.9).kind,'Gait')
+console.log('Sampled gait starts',starts.length,Math.round(Math.min(...starts)),Math.round(Math.max(...starts)))
 // Exercise forced previews through the same shared camera/pose sampler as live races.
 for(const key of Object.keys(specialGaits)){
  const fieldRace={...recording,frames:frames.map(row=>row.map((h,i)=>({...h,species:key==='desync'&&i===0?'costume':'horse'})))}
  const sample=recordedGaitSampler(key,directGaits),shots=sample.shotsFor(fieldRace)
- const shot=shots.find(s=>s.kind==='Gait'),start=frames.findIndex(row=>row[0].x>=600)/Hz
+ const shot=shots.find(s=>s.kind==='Gait'),start=frames.findIndex(row=>row[0].x>=DISTANCE/3)/Hz
  assert.equal(shot.id,0)
  assert(Math.abs((start-shot.start)/(LIVE_RATE*1000)-.75)<.001)
  assert(shot.end>=start+1.9+LIVE_RATE*1000)

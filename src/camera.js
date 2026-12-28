@@ -102,7 +102,7 @@ function directGaits(race,gaits){
      if(start<0||end>finish||end>gait.finish)continue
      if(reserved.some(s=>s.start<end&&s.end>start))continue
      const h=race.frames[k]?.[id]
-     if(!h||h.x<DISTANCE-700||h.x>DISTANCE-155||h.speed<8||h.air||h.rearPose)continue
+     if(!h||h.x<DISTANCE/3||h.x>DISTANCE-155||h.speed<8||h.air||h.rearPose)continue
      if(race.frames.slice(Math.floor(start*Hz),Math.ceil(end*Hz)).some(row=>{
       const r=row[id]
       return r.fallPose||r.sinkDepth||r.riderBlend||r.state==='Retired'
