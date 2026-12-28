@@ -35,8 +35,23 @@ for(let frame=0;frame<=240;frame++){
  assert(Math.abs(h.shuffle.yaw-at(t+.01).shuffle.yaw)<.05)
  assert.equal(motionPreview(12,t,7).shuffle,undefined)
 }
+const sprint=t=>uprightSprintPreview(t,7)
+for(let i=0;i<=240;i++){
+ const t=i/30,h=sprint(t)
+ assert.deepEqual(h,sprint(t))
+ assert.equal(h.sprint.yaw,0)
+ assert.equal(h.shuffle,undefined)
+ assert(h.speed>=16&&h.speed<=18)
+ if(i>0&&i<240)assert(Math.abs((sprint(t+.001).sprint.travel-sprint(t-.001).sprint.travel)/.002-h.speed)<.0001)
+ if(t>=2&&t<=6){
+  assert.equal(h.speed,18)
+  assert.equal(h.sprint.gallopSpeed,0)
+  assert.equal(h.sprint.paw,-h.sprint.swing)
+ }
+}
+assert.equal(sprint(8).sprint.lift,0)
 let phase,location,document,$,Option
-for(const link of ['','?lab=rear','?lab=shuffle']){
+for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint']){
  phase=0;location={search:link};const nodes={}
  const element=()=>({classList:{toggle(k,v){this[k]=v}},after(child){this.next=child},add(){},setAttribute(k,v){this[k]=v}})
  document={createElement:element},$=id=>nodes[id]??=element()
@@ -46,7 +61,7 @@ for(const link of ['','?lab=rear','?lab=shuffle']){
  assert.equal(lab.update(),!!link)
  if(!link)button.onclick()
  assert.equal(panel.hidden,false)
- assert.equal(lab.shuffle,link!=='?lab=rear')
+ assert.equal(lab.horseOnly,link!=='?lab=rear')
  button.onclick();assert.equal(panel.hidden,true)
  assert.equal($('angle').hidden,false)
  button.onclick();phase=1;assert.equal(lab.update(),false)

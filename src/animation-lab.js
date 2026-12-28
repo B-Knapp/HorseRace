@@ -47,16 +47,20 @@ function createAnimationLab(T,scene,canvas,akhal){
   <small>Drag to rotate · Scroll to zoom</small>
  </div>`
  const select=$('labMotion'),seek=$('labSeek'),zoom=$('labZoom')
- if(akhal)select.add(new Option('Sideways Shuffle','shuffle'))
+ if(akhal){
+  select.add(new Option('Upright Sprint','sprint'))
+  select.add(new Option('Sideways Shuffle','shuffle'))
+ }
+ const upright=()=>select.value==='sprint'||select.value==='shuffle'
  motionPreviews.forEach(([label],i)=>select.add(new Option(label,i)))
  const link=new URLSearchParams(location.search).get('lab')
- select.value=link==='rear'||!akhal?'12':'shuffle'
+ select.value=link==='rear'||!akhal?'12':link==='shuffle'?'shuffle':'sprint'
  const grid=new T.GridHelper(16,32,0xdaf4ee,0xdaf4ee)
  grid.position.y=.042;grid.material.transparent=true;grid.material.opacity=.48;grid.material.depthWrite=false
  scene.add(grid)
  let active=false,helper=null,yaw=0,elev=.085,drag=null
  function reset(){
-  const duration=({shuffle:8,12:4,13:7,15:4,16:.7+JOCKEY_FALL_TIME+1.1+JOCKEY_RISE_TIME+1.4,18:JOCKEY_MOUNT_TIME+2})[select.value]||6
+  const duration=({sprint:8,shuffle:8,12:4,13:7,15:4,16:.7+JOCKEY_FALL_TIME+1.1+JOCKEY_RISE_TIME+1.4,18:JOCKEY_MOUNT_TIME+2})[select.value]||6
   seek.max=duration;clock.reset(now(),duration)
  }
  function setOpen(open){
@@ -97,8 +101,8 @@ function createAnimationLab(T,scene,canvas,akhal){
  },{passive:false})
  function draw(runner,stride){
   const time=clock.tick(now()),shuffle=select.value==='shuffle'
-  const h=shuffle?shufflePreview(time,stride):motionPreview(+select.value,Math.min(time,clock.duration-1e-6),stride)
-  const q=h.shuffle,angle=q?.yaw||0
+  const h=select.value==='sprint'?uprightSprintPreview(time,stride):shuffle?shufflePreview(time,stride):motionPreview(+select.value,Math.min(time,clock.duration-1e-6),stride)
+  const q=h.sprint||h.shuffle,angle=q?.yaw||0
   runner.root.rotation.set(0,angle,0)
   runner.root.position.set(.74*(Math.cos(angle)-1),0,-.74*Math.sin(angle))
   runner.pose(h,stride,time)
@@ -121,15 +125,15 @@ function createAnimationLab(T,scene,canvas,akhal){
   if($('labPlay').textContent!==label)$('labPlay').textContent=label
  }
  function camera(cam,tall){
-  const shuffle=select.value==='shuffle',rear=shuffle||select.value==='12',incident=+select.value>=16
+  const shuffle=select.value==='shuffle',rear=upright()||select.value==='12',incident=+select.value>=16
   const x=shuffle?-.38:incident?-.48:0,y=rear?1.84:incident?1.13:tall?1.85:1.48,z=incident?.45:0
   const d=Math.max(rear?7.65:tall?7.35:6.35,(incident?10:9)/cam.aspect)/+zoom.value
   cam.fov=32;cam.updateProjectionMatrix()
   cam.position.set(x+d*Math.sin(yaw)*Math.cos(elev),y+d*Math.sin(elev),z+d*Math.cos(yaw)*Math.cos(elev))
   cam.lookAt(x,y,z)
  }
- setOpen(link==='rear'||link==='shuffle')
- return {draw,camera,get shuffle(){return select.value==='shuffle'},update(){
+ setOpen(link==='rear'||link==='shuffle'||link==='sprint')
+ return {draw,camera,get horseOnly(){return upright()},update(){
   if(active&&phase!==0)setOpen(false)
   button.hidden=phase!==0
   if(active)$('cameraMode').disabled=true

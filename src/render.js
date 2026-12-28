@@ -121,7 +121,7 @@ async function init3(asset){
  gate.pose(t,phase===0,presentation?.kind==='gate'?presentation:null)
  attendants.draw(presentation?.kind==='gate'?presentation:null)
  horses.forEach((variants,i)=>{
-  const active=preview&&lab.shuffle?variants.horse:variants[field[i].species]||variants.horse
+  const active=preview&&lab.horseOnly?variants.horse:variants[field[i].species]||variants.horse
   for(const variant of Object.values(variants))if(variant!==active)variant.hide()
   const {root,pose}=active
   active.setMarkings?.(field[i].markings)

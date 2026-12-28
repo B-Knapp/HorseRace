@@ -27,3 +27,25 @@ function shufflePreview(time,stride){
  h.motion=motionIntent(h);h.motion.pull=motionEase(.2,.8,t)*(1-motionEase(7.25,7.8,t))
  return h
 }
+
+// Share the Blender takeoff and landing curves. Unlike the shuffle, this gait
+// never yaws: the legs drive fore and aft, with a brief flight at each exchange.
+function uprightSprintPreview(time,stride){
+ const t=motionClamp(time,0,8)
+ const {shuffle:base,...h}=shufflePreview(t,stride)
+ const drive=motionEase(1.18,1.88,t)-motionEase(6.12,6.82,t)
+ const ramp=x=>{
+  const u=motionClamp(x/.7)
+  return .7*(u**3-.5*u**4)+Math.max(0,x-.7)
+ }
+ // Integrate the speed curve directly so scrubbing and playback agree.
+ const boost=ramp(t-1.18)-ramp(t-6.12)
+ h.speed=16+2*drive
+ const travel=16*t+2*boost
+ const phase=2*Math.PI*travel/7.6
+ const swing=Math.cos(phase)*drive,stance=Math.sin(phase)*drive
+ h.sprint={...base,travel,yaw:0,turn:0,stroke:0,dance:drive,
+  swing,step:stance,paw:-swing,nod:Math.cos(2*phase)*drive,
+  stage:t<.8?'Gather':t<1.45?'Rise':t<1.88?'Accelerate':t<6.12?'Sprint':t<7.23?'Land':'Recover'}
+ return h
+}

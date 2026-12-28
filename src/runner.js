@@ -189,15 +189,16 @@ function makeStable(T,scene,part,asset){
    for(const [bone,q] of unposed)bone.quaternion.copy(q)
    unposed.clear()
    // Blending between gallop and upright poses is independent of ground speed.
-   const m=runnerMotion(h.shuffle?{...h,speed:h.shuffle.gallopSpeed}:h,id,time)
+   const sprint=isAkhal?h.sprint:null
+   const upright=sprint||(isAkhal?h.shuffle:null)
+   const m=runnerMotion(upright?{...h,speed:upright.gallopSpeed}:h,id,time)
    const age=h.rearAge??h.motion?.rearAge
-   const shuffle=isAkhal?h.shuffle:null
-   const rear=shuffle||(isAkhal&&Number.isFinite(age)?rearChoreography(age,id):null)
+   const rear=upright||(isAkhal&&Number.isFinite(age)?rearChoreography(age,id):null)
    if(rear){
     const {lift,load,settle}=rear
     m.rear=lift
     m.pitch=.83*lift+.024*m.pull*(1-lift)
-    const brace=shuffle?shuffle.brace:motionEase(.24,.65,age)*(1-motionEase(1.72,1.95,age))
+    const brace=upright?upright.brace:motionEase(.24,.65,age)*(1-motionEase(1.72,1.95,age))
     for(const key of ['Walk','Gallop']){m.weights.Idle+=m.weights[key]*brace;m.weights[key]*=1-brace}
     m.lean+=.79*lift+.21*settle
     m.hipX+=.18*lift-.035*load
@@ -205,13 +206,21 @@ function makeStable(T,scene,part,asset){
     m.grip+=.14*lift
     m.bounce=m.bounce*(1-brace)-.042*settle
     m.headPitch-=.20*lift
-    if(shuffle){
-     m.pitch+=.11*lift+.027*shuffle.nod
-     m.sway+=.09*shuffle.step
-     m.lean+=.08*shuffle.nod-.095*shuffle.dance
-     m.handY+=.055*shuffle.paw
-     m.headYaw-=.48*shuffle.turn
-     m.bounce+=.028*shuffle.nod
+    if(upright){
+     m.pitch+=.11*lift+.027*upright.nod
+     m.sway+=(sprint?.035:.09)*upright.step
+     m.lean+=.08*upright.nod-.095*upright.dance
+     m.handY+=.055*upright.paw
+     m.headYaw-=.48*upright.turn
+     m.bounce+=.028*upright.nod
+     if(sprint){
+      m.pitch-=.075*sprint.dance
+      m.lean+=.23*sprint.dance
+      m.hipX+=.055*sprint.dance
+      m.grip+=.065*sprint.dance
+      m.headPitch+=.13*sprint.dance
+      m.handY-=.06*sprint.dance
+     }
     }
    }
    m.bootFit=jockeyBootFits[visualSpecies]
@@ -224,7 +233,7 @@ function makeStable(T,scene,part,asset){
    shadow.visible=!h.loopVisual&&!(h.sinkDepth>0);shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall;shadow.position.y=.035-(h.air||0)
    for(const [name,action] of actions){
     const d=action.getClip().duration
-    if(isAkhal){const sample=akhalGaitSample(name,d,m,shuffle?motionMix(time,1.5,shuffle.brace):time,id);action.time=sample.time;action.setEffectiveWeight(sample.weight);continue}
+    if(isAkhal){const sample=akhalGaitSample(name,d,m,upright?motionMix(time,1.5,upright.brace):time,id);action.time=sample.time;action.setEffectiveWeight(sample.weight);continue}
     const fraction=name==='Idle'?time/d+id*.173:m.phase/(2*Math.PI)
     action.time=name==='Death'?d*Math.min(.999999,m.fall):d*((fraction%1+1)%1)
     action.setEffectiveWeight((m.weights[name]||0)+(alternate&&name==='Idle'?(m.weights.Death||0)+(m.weights.Idle_HitReact_Left||0):0))
@@ -252,28 +261,34 @@ function makeStable(T,scene,part,asset){
      // Measure the hind stance before articulation in the unpitched gait frame.
      const stance=()=>local(hindFeet[0]).lerp(local(hindFeet[1]),.5)
      const contact=horseRig.worldToLocal(root.localToWorld(stance()))
-     const lateral=shuffle&&new T.Vector3(1,0,0).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
+     const lateral=upright&&new T.Vector3(1,0,0).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
      for(const side of ['L','R']){
       const sign=side==='L'?1:-1
-      const up=shuffle?Math.max(0,-sign*shuffle.step)**2:0
+      const up=upright?Math.max(0,-sign*upright.step)**2:0
       const step=paw*(side==='L'?1:-1)
-      const crouch=.21*load+.11*settle+.09*lift+.32*up
-      bend('DEF-femur.'+side,-.74*lift+crouch-(shuffle?.11*lift:0))
-      if(shuffle)bend('DEF-femur.'+side,sign*shuffle.stroke/1.25,lateral)
-      bend('DEF-tibia.'+side,-.12*lift-1.85*crouch)
-      bend('DEF-metatarsus.'+side,.03*lift+.85*crouch)
-      bend('DEF-humerus.'+side,.36*fold+(shuffle?.48:.13)*step+.14*reach)
-      bend('DEF-radius.'+side,-.48*fold+.12*step+.08*reach)
+      // The recovering leg folds at the hock as the opposite arm drives forward.
+      const drive=sprint?sign*sprint.swing:0
+      const crouch=.21*load+.11*settle+.09*lift+(sprint?.51:.32)*up
+      bend('DEF-femur.'+side,-.74*lift+crouch+.56*drive-(upright?.11*lift:0))
+      if(upright)bend('DEF-femur.'+side,sign*upright.stroke/1.25,lateral)
+      bend('DEF-tibia.'+side,-.12*lift-1.85*crouch-.12*drive)
+      bend('DEF-metatarsus.'+side,.03*lift+.85*crouch+.14*drive)
+      bend('DEF-humerus.'+side,.36*fold+(sprint?.62:upright?.48:.13)*step+.14*reach)
+      bend('DEF-radius.'+side,-.48*fold+.12*step+(sprint?.19*up:0)+.08*reach)
       bend('DEF-metacarpus.'+side,-1.42*fold-.25*step-.18*settle)
       bend('DEF-fore_pastern.'+side,-.32*fold)
      }
-     bend('DEF-neck_02',-.23*lift+.075*load-.065*settle)
-     bend('DEF-neck_04',-.20*lift+.06*paw+(shuffle?.105*shuffle.nod:0))
+     bend('DEF-neck_02',-.23*lift+.075*load-.065*settle-(sprint?.16*sprint.dance:0))
+     bend('DEF-neck_04',-.20*lift+(sprint?0:.06*paw)+(upright?.105*upright.nod:0))
      bend('DEF-head',-.18*lift+.09*load-.08*settle)
      const correction=contact.sub(stance())
-     if(shuffle)correction.y+=shuffle.dance*Math.abs(local(hindFeet[0]).y-local(hindFeet[1]).y)*.5
+     if(upright)correction.y+=upright.dance*Math.abs(local(hindFeet[0]).y-local(hindFeet[1]).y)*.5
+     if(sprint){
+      // Keep the body moving smoothly as support changes from hoof to hoof.
+      correction.y+=.095*Math.max(0,sprint.nod)**2
+     }
      correction.z=0
-     horseRig.position.addScaledVector(correction,shuffle?shuffle.brace:motionEase(.28,.66,age)*(1-motionEase(1.73,1.95,age)))
+     horseRig.position.addScaledVector(correction,upright?upright.brace:motionEase(.28,.66,age)*(1-motionEase(1.73,1.95,age)))
     }else{
      for(const side of ['L','R'])for(const [name,angle] of [['FrontUpperLeg',.48],['FrontLowerLeg',-1.15]]){
       bend(isAkhal?(name==='FrontUpperLeg'?'DEF-humerus.':'DEF-radius.')+side:isCow?(name==='FrontUpperLeg'?'DEF-front_thigh.':'DEF-front_shin.')+side:isCamel?(name==='FrontUpperLeg'?'frontUpr.':'frontLwr.')+side:name+'.'+side,angle*m.rear)
