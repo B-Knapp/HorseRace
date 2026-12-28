@@ -14,19 +14,6 @@ function hoofDustEvents(frames,time,emit,gaits){
    const a=before[id],b=after[id]
    if(b.state==='Retired'||b.state==='Down'||b.rearPose>.22||b.fallPose>.2||(b.air||0)>.12||b.speed<3.5||b.cycle<=a.cycle)continue
    const plan=gaits?.get(id),elapsed=k/Hz-(plan?.start??Infinity)
-   if(plan?.key==='moonwalk'&&elapsed>1.6&&k/Hz<plan.finish+.7&&!b.riderBlend&&!b.fallPose){
-    // Two hind-hoof exchanges per cycle, not the four ordinary gallop strikes.
-    const prev=(elapsed-dt-1.6)*2/.76,now=(elapsed-1.6)*2/.76
-    if(Math.floor(now)>Math.floor(prev)){
-     const f=(Math.floor(now)-prev)/(now-prev),age=time-(k-1+f)/Hz
-     if(age>=0&&age<DUST_AGE){
-      const [x,z,yaw]=track(a.x+(b.x-a.x)*f-1.85,a.y+(b.y-a.y)*f)
-      const side=Math.floor(now)%2?1:-1
-      emit({x:x+.65*Math.cos(yaw)+side*.16*Math.sin(yaw),z:z-.65*Math.sin(yaw)+side*.16*Math.cos(yaw),yaw,age,speed:b.speed,seed:k*127+id*19,impact:false})
-     }
-    }
-    continue
-   }
    if(plan?.key==='tumbleweed'&&elapsed>.85&&k/Hz<plan.finish+.5&&!b.riderBlend&&!b.fallPose){
     const t=roll=>tumbleweedPreview(roll,7,plan.finish-plan.start).tumbleweed.turns
     const prev=t(elapsed-dt),now=t(elapsed)

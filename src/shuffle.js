@@ -1,6 +1,6 @@
 // The first gait owns the rest of this runner's race. Playback reads the
 // individual crossing from the recording, never the leader or a clip timer.
-const gaitLabFinish={moonwalk:200/16,tumbleweed:12.5,elastic:12.5,desync:12.5,kangaroo:200/16,shuffle:200/16,sprint:(200+2*1.53)/18}
+const gaitLabFinish={tumbleweed:12.5,elastic:12.5,desync:12.5,kangaroo:200/16,shuffle:200/16,sprint:(200+2*1.53)/18}
 const gaitLanding=1.9
 function gaitClock(time,finish){
  const elapsed=Math.max(0,time),after=Math.max(0,elapsed-finish)
@@ -55,27 +55,6 @@ function uprightSprintPreview(time,stride,finish=gaitLabFinish.sprint){
  h.sprint={...base,travel,yaw:0,turn:0,stroke:0,dance:drive,
   swing,step:stance,paw:-swing,nod:Math.cos(2*phase)*drive,
   stage:t<.8?'Gather':t<1.45?'Rise':t<1.88?'Accelerate':t<=finish?'Sprint':after<1.13?'Land':'Recover'}
- return h
-}
-
-// A backward glide: the horse turns 180 degrees while race progress remains
-// forward. Alternating a raised heel/flat sliding hoof is the distinctive step.
-function moonwalkFoot(beat){
- const p=((beat%1)+1)%1
- const swing=p<.5?motionMix(-1,1,motionEase(0,.5,p)):motionMix(1,-1,motionEase(.5,1,p))
- const toe=motionEase(.43,.54,p)*(1-motionEase(.93,1,p))
- return {swing,toe}
-}
-function moonwalkPreview(time,stride,finish=gaitLabFinish.moonwalk){
- const {elapsed:t,after,pose}=gaitClock(time,finish)
- const {shuffle:base,...h}=shufflePreview(t,stride,finish)
- const dance=base.dance,beat=Math.max(0,t-1.6)/.76,phase=beat%1
- const left=moonwalkFoot(phase),right=moonwalkFoot(phase+.5)
- h.moonwalk={...base,travel:16*t,turn:base.turn,yaw:-Math.PI*base.turn,
-  stroke:0,step:Math.sin(2*Math.PI*phase)*dance*.26,paw:Math.cos(2*Math.PI*phase)*dance*.20,
-  nod:.23*Math.sin(4*Math.PI*phase)*dance,beat,dance,
-  leftSweep:left.swing*dance,rightSweep:right.swing*dance,leftToe:left.toe*dance,rightToe:right.toe*dance,
-  stage:pose<.8?'Gather':pose<1.4?'Rise':pose<1.9?'Turn backwards':t<=finish?'Moonwalk':after<1.13?'Turn and land':'Recover'}
  return h
 }
 
@@ -151,7 +130,7 @@ function desyncPreview(t,stride,finish=gaitLabFinish.desync){return trickPreview
 // Use the recorded break as a visual seed. Neither the simulation nor pricing
 // consumes extra random draws. Rebuilding a replay makes the same selection.
 const SPECIAL_GAIT_CHANCE=.80, ADDITIONAL_GAIT_CHANCE=.45
-const specialGaits=Object.freeze({moonwalk:moonwalkPreview,tumbleweed:tumbleweedPreview,elastic:elasticPreview,desync:desyncPreview,kangaroo:kangarooPreview,sprint:uprightSprintPreview,shuffle:shufflePreview})
+const specialGaits=Object.freeze({tumbleweed:tumbleweedPreview,elastic:elasticPreview,desync:desyncPreview,kangaroo:kangarooPreview,sprint:uprightSprintPreview,shuffle:shufflePreview})
 function recordedGaitPlan(recording,key){
  const frames=recording.frames,plan=new Map()
  if(key==='none'||!frames.length)return plan

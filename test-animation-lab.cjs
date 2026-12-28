@@ -64,18 +64,6 @@ for(let i=0;i<1440;i++){
  assert(Math.abs(q.height-hop(t+.01).height)<.09)
  assert.equal(q.travel,16*t)
 }
-const moon=t=>moonwalkPreview(t,7).moonwalk
-assert(Math.abs(moon(3).yaw+Math.PI)<.05)
-assert(Math.abs(moon(11).yaw+Math.PI)<.05)
-assert(Math.abs(moon(gaitLabFinish.moonwalk+gaitLanding).yaw)<.001)
-assert.equal(moon(4).gallopSpeed,0)
-for(let i=0;i<1400;i++){
- const t=i/100,q=moon(t)
- assert.deepEqual(q,moon(t))
- assert(q.leftToe>=0&&q.rightToe>=0&&q.leftToe<=1&&q.rightToe<=1)
- assert(Math.abs(q.leftSweep+q.rightSweep)<1e-6)
- assert(Math.abs(q.yaw-moon(t+.01).yaw)<.13)
-}
 const strength=g=>g.amount??g.lift
 for(const key of Object.keys(specialGaits)){
  const preview=t=>specialGaits[key](t,7),finish=gaitLabFinish[key]
@@ -139,14 +127,14 @@ const lengths=Array.from({length:100},(_,i)=>elasticPreview(2+i/100,7).elastic.s
 assert(Math.max(...lengths)>1.3&&Math.min(...lengths)<-.45)
 
 assert(Math.abs(counts.kangaroo/(counts.sprint+counts.shuffle+counts.kangaroo)-1/3)<.025)
-assert.equal(maxCount,6) // fixture has five eligible horses and one costume
+assert.equal(maxCount,Object.keys(specialGaits).length)
 assert(Math.abs(activeRaces/10000-.80)<.02)
 assert(Math.abs(multiple/activeRaces-.45)<.03)
 assert(Math.abs(counts.sprint/(counts.sprint+counts.shuffle)-.5)<.03)
 console.log({activeRaces,multiple,maxCount})
 console.log(counts)
 let phase,location,document,Option
-for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','?lab=tumbleweed','?lab=desync','?lab=elastic','?lab=moonwalk']){
+for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','?lab=tumbleweed','?lab=desync','?lab=elastic']){
  phase=0;location={search:link};const nodes={}
  const element=()=>({classList:{toggle(k,v){this[k]=v}},after(child){this.next=child},add(){},setAttribute(k,v){this[k]=v}})
  document={createElement:element,getElementById:id=>nodes[id]??=element()}
@@ -163,5 +151,5 @@ for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','
  button.onclick();phase=1;assert.equal(lab.update(),false)
  assert.equal(button.hidden,true)
 }
-console.log('Animation lab controls, frame stepping, playback, links, automatic exit and all seven gait curves passed')
+console.log('Animation lab controls, frame stepping, playback, links, automatic exit and all six gait curves passed')
 `)

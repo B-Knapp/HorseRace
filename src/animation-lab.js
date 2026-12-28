@@ -48,7 +48,6 @@ function createAnimationLab(T,scene,canvas,akhal){
  </div>`
  const select=$('labMotion'),seek=$('labSeek'),zoom=$('labZoom')
  if(akhal){
-  select.add(new Option('Moonwalk','moonwalk'))
   select.add(new Option('Tumbleweed','tumbleweed'))
   select.add(new Option('Pantomime • Out of Sync','desync'))
   select.add(new Option('Elastic Horse','elastic'))
