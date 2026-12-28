@@ -1,4 +1,4 @@
-// Original props built in Three.js. Every motion is a function of recorded time;
+// Original and sourced props built in Three.js. Every motion is a function of recorded time;
 // no frame-dependent animation or gameplay decisions happen in the renderer.
 // CC0 Quaternius dog asset with the original in-place gallop.
 async function loadHoundPack(){
@@ -9,6 +9,13 @@ async function loadHoundPack(){
   if(!gallop)throw Error('Hound gallop not found')
   return {data,gallop,clone}
  }catch(error){console.warn('Hound asset unavailable; using original procedural dogs',error);return null}
+}
+// CC0 Mint cowboy boot, fitted offline to the kick pivot.
+async function loadCowboyBoot(){
+ try{
+  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
+  return (await new GLTFLoader().loadAsync('./assets/props/cowboy-boot.glb?v=0.30.2')).scene
+ }catch(error){console.warn('Cowboy boot unavailable; using original procedural boot',error);return null}
 }
 // Visual-only extension: approach and retreat never change the recorded incident.
 function houndWindow(e,i){
@@ -81,7 +88,15 @@ function ufoVisualPose(race,e,t,h){
   eject,charge,exit,age,after,release,
   visible:t>=e.start&&t<e.end,runnerFx:eject>.01||charge>.01}
 }
-function makeChaosVisuals(T,scene,houndPack=null){
+// The fitted boot has a deeper sole than the procedural one. Its offline
+// convex hull prevents turf penetration without changing the recorded kick.
+function cowboyBootHeight(pose,hull){
+ if(!hull?.length)return pose.height
+ const s=Math.sin(pose.angle),c=Math.cos(pose.angle)
+ const bottom=Math.min(...hull.map(([x,y])=>x*s+y*c))*pose.scale
+ return Math.max(pose.height,.015-bottom)
+}
+function makeChaosVisuals(T,scene,houndPack=null,cowboyBoot=null){
  const cache=new Map(),ball=new T.SphereGeometry(1,12,8),boxGeo=new T.BoxGeometry(1,1,1)
  const mat=(color,options={})=>new T.MeshStandardMaterial({color,roughness:.62,...options})
  function mesh(group,geometry,material,x,y,z,sx=1,sy=1,sz=1){
@@ -216,6 +231,8 @@ function makeChaosVisuals(T,scene,houndPack=null){
    }
    box(g,dark,0,.03,0,.23,.10,1.5)
   }else if(key==='boot'){
+   if(cowboyBoot)g.add(cowboyBoot.clone(true))
+   else{
    const leather=mat(0x57321f),sole=mat(0x272226),trim=mat(0xa6794b)
    ell(g,leather,.51,.82,0,1.65,.67,.74);box(g,sole,.37,.30,0,3.05,.24,1.48);box(g,sole,-.65,.10,0,.85,.28,1.46)
    ell(g,leather,-.67,2.08,0,.72,1.65,.73);cyl(g,trim,-.67,3.35,0,.74,.74,.25)
@@ -223,6 +240,7 @@ function makeChaosVisuals(T,scene,houndPack=null){
    cyl(g,mat(0xd5d8cf),-.67,4.10,0,.60,.6,1.45)
    // Rebase the model on the top of the shaft for a proper swinging leg.
    for(const part of g.children){part.position.x+=.67;part.position.y-=4.10}
+   }
   }else if(key==='piano'){
    const wood=mat(0x271b1a,{roughness:.36}),polish=mat(0x442b24,{roughness:.29}),white=mat(0xf6f1df)
    // Upright piano with recognisable keyboard, brass pedals, legs and lid.
@@ -305,11 +323,21 @@ function makeChaosVisuals(T,scene,houndPack=null){
  // races and replays, regardless of its index in the recorded incidents.
  const saucer=build('ufo')
  cache.set('ufo',saucer)
+ // Prepare the detailed boot before the race, including texture uploads.
+ const boot=cowboyBoot?build('boot'):null
+ if(boot)cache.set('boot',boot)
+ async function warmBoot(renderer,camera){
+  if(!boot)return
+  const textures=new Set()
+  boot.g.traverse(o=>{if(o.isMesh)for(const key of ['map','normalMap','roughnessMap','metalnessMap'])if(o.material[key])textures.add(o.material[key])})
+  for(const texture of textures)renderer.initTexture(texture)
+  await renderer.compileAsync(boot.g,camera,scene)
+ }
  function warmUfo(renderer,camera){
   return Promise.all([saucer.g,saucer.ufo.fx].map(group=>
    renderer.compileAsync(group,camera,scene)))
  }
- return {warmUfo,draw(recording,t,frame,variants){
+ return {warmUfo,warmBoot,draw(recording,t,frame,variants){
   for(const p of cache.values()){p.g.visible=false;if(p.ufo)p.ufo.fx.visible=false}
   const effects=activeChaos(recording,t).filter(e=>e.key!=='hounds')
   for(const e of recording?.incidents||[])if(e.key==='hounds'&&t>=houndWindow(e,0).entryStart&&t<houndWindow(e,2).leaveEnd)effects.push(e)
@@ -344,7 +372,7 @@ function makeChaosVisuals(T,scene,houndPack=null){
     for(const [i,o] of p.smoke.entries()){o.visible=age>.6;o.position.y=.10*Math.sin(i*.9+age*4);o.scale.setScalar(.17+i%7*.048+Math.sin(age*3+i)*.04)}
    }else if(e.key==='boot'){
     const kick=bootKickPose(e,t,h)
-    place(g,kick.m,kick.lane,kick.height);g.rotation.order='YXZ';g.rotation.z=kick.angle
+    place(g,kick.m,kick.lane,cowboyBootHeight(kick,cowboyBoot?.userData.swingHull));g.rotation.order='YXZ';g.rotation.z=kick.angle
     g.scale.setScalar(kick.scale)
    }else if(e.key==='piano'){
     const u=clamp(age/1.4,0,1),after=Math.max(0,t-e.impact),dodge=e.outcome==='Narrow escape'?1.9:e.outcome==='Glancing blow'?.85:0

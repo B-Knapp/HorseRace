@@ -40,7 +40,7 @@ async function init3(asset){
  o.position.set(x,y,z);o.scale.set(a,b,d);o.rotation.z=rot;g.add(o);return o
  }
 
- const modern=courseModern(),[courseAssets,spectatorModels,houndPack]=await Promise.all([modern?loadCourseTextures(T,r):{},loadSpectatorPack(T),loadHoundPack()])
+ const modern=courseModern(),[courseAssets,spectatorModels,houndPack,cowboyBoot]=await Promise.all([modern?loadCourseTextures(T,r):{},loadSpectatorPack(T),loadHoundPack(),loadCowboyBoot()])
  const groundStart=s.children.length,grass=modern?addScannedCourseGround(T,s,r,courseAssets):addVenueGround(T,s,r)
  // The slit camera sees actual turf, lights and animated racers, not obstructing rails.
  const photoScene=new T.Scene();photoScene.background=s.background.clone()
@@ -78,9 +78,10 @@ async function init3(asset){
  const crowdLabel=document.getElementById("crowdBuild");if(crowdLabel)crowdLabel.textContent=spectatorModels?"Detailed spectators":"Classic spectators"
  const gate=makeStartingGate(T,s,part),attendants=makeGateAttendants(T,s,part,spectatorModels)
  const horses=makeStable(T,s,part,asset)
- const dust=makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s,houndPack)
+ const dust=makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s,houndPack,cowboyBoot)
  // Precompile only the two UFO groups against the race lighting before playback.
  chaosVisuals.warmUfo(r,cam).catch(error=>console.warn('UFO shader warm-up skipped',error))
+ chaosVisuals.warmBoot(r,cam).catch(error=>console.warn('Boot shader warm-up skipped',error))
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
  const gaitAt=recordedGaitSampler(asset.akhal?new URLSearchParams(location.search).get('gait'):'none',directGaits)
  function placeRecorded(active,h,i,time,wardrobeTime=time){
