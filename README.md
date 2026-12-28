@@ -1,12 +1,26 @@
-# HorseRace · ITRF v0.8.3-dev
+# HorseRace · ITRF v0.30.0-dev
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
 
-Choose a runner, enter a stake in fictional credits and select **Bet & race**. G1 is closest to the rail. Each market uses 300 fresh simulations with the displayed gate draw. The live race uses a separate random sequence. Finish replay shows the last 1.25 seconds at quarter speed. Player names and balances persist in browser storage until a New Game is started.
-
 ### Betting
 
-Choose one runner and one market per race. Win pays first, Place pays first or second, and Show pays any top-three finish. The decimal return includes your stake. Switching markets updates all prices using the same 300 trials. Controls lock at the start. The odds panel changes to a live standings table, displaying position, status, distance behind the leader (or distance to the finish after the winner crosses), speed and stamina. It displays official finish times and DNFs after the race. The next race restores the odds panel.
+Choose one runner and a stake in fictional credits, or pass. Players take turns on the same device. The race starts after the last player confirms or passes. The game saves names, credits, profiles, the completed race count and the latest 20 results in browser storage. Existing saves start collecting detailed results with their next race.
+
+The card and parade show one fixed win quote per runner. The quote stays the same when you change bet type. The ticket shows the total return including the stake, rounded once to a whole credit. Losing tickets forfeit the stake. Runners who retire cannot place. Runners with identical official times share their position and each receives the full qualifying payout.
+
+| Bet | Qualifies | Profit | Total for 100 credits at 8/1 |
+| --- | --- | --- | --- |
+| Win | First | Full odds | 900 |
+| Place | First or second | Half odds | 500 |
+| Show | Top three | Quarter odds | 300 |
+
+### Offline calibration
+
+The game computes each runner’s strength from speed, cornering, stamina and acceleration. It divides the runner’s strength by the field total to estimate win probability, applies a 0.94 payout factor, then rounds the profit odds to the nearest listed fraction from 1/2 through 12/1. The prices use no random draws. Gate and style are left for players to weigh. G1 is the inside gate. The optional stats panel includes style.
+
+We fitted the relative weights using 6,400 seeded races and checked another 6,400 with separate seeds. The full simulation ran offline, including the active unusual animals, incidents and Elastic Horse. For 100 credits on every runner, the validation averages were 81.78 returned for Win, 101.24 for Place and 99.00 for Show. These are sample averages. The 12/1 ceiling limits big payouts on outsiders and makes Win the toughest bet. Favourites won 27.70% of their starts and longest shots won 4.68%, counting tied quotes individually. Active species won between 10.59% and 12.81% of starts.
+
+Run `node test-betting.cjs` for settlement and `node test.cjs` for the game flow. Run `node tools/check-odds.cjs 1600 fit` and `node tools/check-odds.cjs 1600 validation` for the seed blocks. Each report groups finish frequencies and average returns by quoted fraction and species.
 
 ### Venue visuals
 

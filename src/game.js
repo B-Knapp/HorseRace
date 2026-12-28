@@ -7,7 +7,7 @@ function marketUI(locked){
   b.setAttribute?.('aria-pressed',market===i)
   b.onclick=()=>{if(!phase&&!b.disabled){market=i;select(choice)}}
  })
- $('mode').textContent=markets[market].toUpperCase()+' MARKET • DECIMAL ODDS'
+ $('mode').textContent=markets[market]+' · '+betRules[market]
 }
 let lastStatsTime=-Infinity,lastStatsPhase=-1,profileExpanded=false
 function showStandings(show){
@@ -32,7 +32,7 @@ function renderStandings(frame,t,force=false){
  if(official){
   $('standingsRows').innerHTML=stats.rows.map(h=>{
    const c=(h.position===1?' race-lead':'')+(tickets.some(b=>b?.runner===h.id)?' bet-row':'')
-   return '<tr class="'+c+'"><td>'+h.position+'</td><td class="runner-name"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+countryFlag(h.country)+broadcastEscape(h.name)+'</td><td class="'+stateClass(h)+'">'+broadcastEscape(status(h))+'</td><td class="numeric">'+h.gap+'</td></tr>'
+   return '<tr class="'+c+'"><td>'+(h.out?'DNF':finishPosition(race.rank,h.id))+'</td><td class="runner-name"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+countryFlag(h.country)+broadcastEscape(h.name)+'</td><td class="'+stateClass(h)+'">'+broadcastEscape(status(h))+'</td><td class="numeric">'+h.gap+'</td></tr>'
   }).join('')
   return
  }
@@ -55,7 +55,7 @@ const cameraSelector=$('cameraMode'),compareButton=$('cameraCompare')
 if(cameraSelector){cameraSelector.value=cameraMode;cameraSelector.onchange=()=>{cameraMode=cameraSelector.value;overview=false}}
 if(compareButton)compareButton.onclick=()=>{if(phase===2&&race){overview=false;startReplay({kind:'Comparison',from:0,to:race.endTime})}else if(phase===3&&replayClip?.kind==='Comparison'){start=performance.now()}}
 let shotPlan=[],currentShot={kind:'Start'},gateShot={kind:'Start'},winnerShot={kind:'Finish'},replayClip=null,replayShot=null,halfwaySplit=null,overview=false,broadcastPresentation=null,resultStart=0,photoController=null,paradeStart=performance.now()
-let session=null,activePlayer=-1,tickets=[],outcomes=[],num=0,field=createField(),choice=0,phase=0,start,race,draw3,ready=false,pricing=false
+let session=null,activePlayer=-1,tickets=[],outcomes=[],num=0,field=createField(),choice=0,phase=0,start,race,draw3,ready=false
 const view=$('view'),ctx=view.getContext('2d')
 let storage;try{storage=window.localStorage}catch{}
 const fmt=n=>n.toLocaleString()
@@ -87,7 +87,7 @@ function setupFields(defaults=[]){
  $('removePlayer').disabled=setupCount<=1;$('addPlayer').disabled=setupCount>=MAX_PLAYERS
 }
 function showSetup(){
- if(pricing||phase===1||phase===3)return
+ if(phase===1||phase===3)return
  setupCount=session?.players.length||1;setupFields(session?.players.map(p=>p.name)||[])
  $('setupError').textContent='';$('cancelSetup').hidden=!session;$('setup').hidden=false
 }
@@ -109,30 +109,48 @@ function turn(){
  $('go').textContent=session.players.some((q,i)=>i!==activePlayer&&q.balance>0&&tickets[i]===undefined)?'Lock bet & next player':'Bet & race'
  select(0);renderPlayers()
 }
-async function openRace(){
- num=session.raceNumber+1;phase=0;choice=0;market=0;field=dressHorses(assignCountries(createField(Math.random,costumePreview(),session.profiles),session.countries),session.profiles);race=null;ready=false;pricing=true;overview=false;paradeStart=performance.now()
+function openRace(){
+ num=session.raceNumber+1;phase=0;choice=0;market=0;field=dressHorses(assignCountries(createField(Math.random,costumePreview(),session.profiles),session.countries),session.profiles);race=null;ready=false;paradeStart=performance.now()
  gateShot={kind:'Start'};winnerShot={kind:'Finish'};replayClip=replayShot=null;halfwaySplit=null;broadcastPresentation=null;photoController?.reset();$('photoPanel').hidden=true;$('photoButton').hidden=true
  tickets=session.players.map(p=>p.balance>0?undefined:null);outcomes=[];activePlayer=nextPlayer(session,tickets)
  $('stake').disabled=true;showStandings(false);$('skipBet').hidden=true
  $('go').disabled=true;$('replay').hidden=$('incidentReplay').hidden=$('skipReplay').hidden=true;$('newGame').disabled=true
- $('card').innerHTML='';$('result').textContent='';$('go').textContent='Pricing…'
+ $('card').innerHTML='';$('result').textContent='';$('ticket').textContent=''
  $('heading').textContent='RACE '+num+' / BELLWEATHER PARK · 1200 M TURF'+(chaosPreview()?' · INCIDENT PREVIEW: '+chaosDefinitions[chaosPreview()].label.toUpperCase():'')+(costumeLabel(costumePreview())?' · COSTUME PREVIEW: '+costumeLabel(costumePreview()).toUpperCase():'')
- renderPlayers();marketUI(true);await price(field)
+ price(field);renderPlayers();marketUI(true);renderHistory()
  // The lab and oval view both override the pre-race camera. Hand the
  // broadcast back to the parade before enabling the first betting turn.
  const wasPreviewing=draw3?.closeLab?.()
  if(overview||wasPreviewing)paradeStart=performance.now()
  overview=false
- ready=true;pricing=false;$('newGame').disabled=false
+ ready=true;$('newGame').disabled=false
  if(activePlayer<0){$('go').textContent='New game';$('go').disabled=false;$('result').textContent='All players are out of credits. Start a new game.';return}
  turn()
 }
 function select(id){
  if(phase||!ready||activePlayer<0)return
  choice=id;marketUI(false)
- $('card').innerHTML=field.map(h=>'<button class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+countryFlag(h.country)+'<span class="bet-runner-name">'+h.name+'</span> <small>G'+(h.gate+1)+' · '+h.style+(h.costume?' · '+costumeLabel(h.costume):'')+'</small><em>'+h.odds[market].toFixed(2)+'</em></button>').join('')
+ $('card').innerHTML=field.map(h=>'<button class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+countryFlag(h.country)+'<span class="bet-runner-name">'+h.name+'</span> <small>G'+(h.gate+1)+(h.costume?' · '+costumeLabel(h.costume):'')+'</small><em>'+h.odds.label+'</em></button>').join('')
  renderRunnerProfile()
- $('ticket').textContent=markets[market]+' · '+field[id].name+' · Return '+fmt(Math.round(+$('stake').value*field[id].odds[market]))+' cr'
+ previewBet()
+}
+function previewBet(){
+ if(phase||!ready||activePlayer<0)return
+ const stake=+$('stake').value,limit=currentPlayer().balance,h=field[choice]
+ const valid=validStake(stake,limit)
+ $('go').disabled=!valid
+ $('ticket').textContent=valid?markets[market]+' · '+h.name+' at '+h.odds.label+' · Total return '+fmt(ticketReturn(stake,h.odds,market))+' cr':'Enter a whole stake from 1 to '+fmt(limit)+' cr'
+}
+function renderHistory(){
+ const box=$('historyList')
+ if(!box)return
+ box.replaceChildren()
+ for(const entry of session.history){
+  const row=document.createElement('p')
+  row.textContent=entry
+  box.append(row)
+ }
+ $('history').hidden=!session.history.length
 }
 function renderRunnerProfile(){
  const panel=$('runnerProfile'),toggle=$('profileToggle'),h=field[choice]
@@ -145,13 +163,13 @@ function renderRunnerProfile(){
 }
 const profileToggle=$('profileToggle')
 if(profileToggle)profileToggle.onclick=()=>{if(phase===0&&ready&&activePlayer>=0){profileExpanded=!profileExpanded;renderRunnerProfile()}}
-$('stake').oninput=()=>select(choice)
+$('stake').oninput=previewBet
 function lockBet(skip=false){
  if(phase||!ready||activePlayer<0)return
  if(typeof raceAudio!=='undefined')void raceAudio?.unlock()
  const p=currentPlayer(),stake=+$('stake').value
- if(!skip&&(!Number.isInteger(stake)||stake<1||stake>p.balance)){$('result').textContent='Enter a whole number from 1 to '+fmt(p.balance);return}
- tickets[activePlayer]=skip?null:{runner:choice,market,stake,odds:field[choice].odds[market]};turn()
+ if(!skip&&!validStake(stake,p.balance)){$('result').textContent='Enter a whole number from 1 to '+fmt(p.balance);return}
+ tickets[activePlayer]=skip?null:{runner:choice,market,stake,odds:field[choice].odds};turn()
 }
 $('skipBet').onclick=()=>lockBet(true)
 $('go').onclick=()=>{
@@ -187,9 +205,9 @@ function endReplay(){
 }
 function finish(now){
  if(phase!==1)return
- phase=2;resultStart=now;outcomes=settleSession(session,tickets,race.rank);saveSession(storage,session)
+ phase=2;resultStart=now;outcomes=settleSession(session,tickets,race.rank,field);saveSession(storage,session);renderHistory()
  resultControls()
- $('result').textContent=race.rank.length?'Official result: '+race.rank.slice(0,3).map((h,i)=>(i+1)+'. '+h.name).join(' · '):'Official result: no finishers'
+ $('result').textContent=race.rank.length?'Official result: '+race.rank.filter(h=>pays(race.rank,h.id,2)).map(h=>finishPosition(race.rank,h.id)+'. '+h.name).join(' · '):'Official result: no finishers'
  renderPlayers()
  const clip=finishReplayClip(race)
  // A tight finish earns an automatic replay; ordinary finishes go straight to results.
@@ -215,8 +233,7 @@ const liveLeaderboard=typeof createLeaderboard==='function'?createLeaderboard():
 function tick(now){
  let frame=initial(field),t=0,remaining=0,parade=null
  broadcastPresentation=null
- // The staged parade is the default throughout pre-race, including setup and
- // odds calculation. Only the final bet/pass puts the runners in the gate.
+ // The staged parade is the default throughout pre-race, including setup. Only the final bet/pass puts the runners in the gate.
  if(phase===0){parade=paradeAt(field,now-paradeStart);broadcastPresentation={kind:'parade',...parade}}
  if(phase){
   const elapsed=Math.max(0,now-start)
@@ -243,7 +260,7 @@ function tick(now){
  if(phase===1){const label=remaining?(broadcastPresentation?.secured?'At the gate…':'Loading stalls…'):'Racing…';if($('go').textContent!==label)$('go').textContent=label}
  const comparison=phase===3&&replayClip?.kind==='Comparison'
  currentShot=phase===3?(comparison?broadcastShot(shotPlan,t,lead):replayShot):phase===2?winnerShot:phase===1&&!remaining?broadcastShot(shotPlan,t,lead):gateShot
- const graphics=broadcastInfo({phase,t,race,field,frame,number:num,remaining,clip:replayClip,shot:currentShot,split:halfwaySplit,parade,loading:broadcastPresentation?.kind==='gate'?broadcastPresentation:null,pricing,bettingOpen:ready&&activePlayer>=0,enclosure:broadcastPresentation?.kind==='enclosure'})
+ const graphics=broadcastInfo({phase,t,race,field,frame,number:num,remaining,clip:replayClip,shot:currentShot,split:halfwaySplit,parade,loading:broadcastPresentation?.kind==='gate'?broadcastPresentation:null,bettingOpen:ready&&activePlayer>=0,enclosure:broadcastPresentation?.kind==='enclosure'})
  if(comparison){graphics.status='REPLAY';graphics.clockLabel='RACE TIME'}
  if((phase===1&&!remaining||comparison)&&!overview&&movingShot(currentShot)&&cameraMode!=='stationary')graphics.camera='Camera car'
  if(cameraSelector){cameraSelector.hidden=!draw3;cameraSelector.disabled=phase===3&&!comparison}
