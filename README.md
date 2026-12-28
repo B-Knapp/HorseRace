@@ -298,3 +298,7 @@ Run `node test-event-commentary.cjs` to exercise all twelve forced incident prev
 - Source and license details: [incident credits](assets/incident/CREDITS.md). The Victorian piano is adLucem's CC BY 4.0 asset; other added source meshes and textures are CC0.
 - Use `?incident=piano`, `?incident=sheep`, `?incident=milk`, `?incident=ufo`, `?incident=rockets`, `?incident=carrot` or `?incident=sinkhole` for individual previews. `?gait=none` isolates incident animation.
 - Regression tests: `node test-incident-models.mjs /path/to/node_modules/three` (Three.js r160, headless image decode mocked), individual `test-incident-*` scripts, `node test-chaos.cjs`, `node test.cjs`.
+
+## 0.31.1 — Painted shortcut wall
+
+The mysterious painted tunnel now uses a photo-scanned brick-and-mortar finish, an original hand-painted perspective mural, separate front/rear faces, coping and exposed brick thickness. Recorded contacts drive jagged horse-and-rider holes and deterministic flying bricks/dust. A small shared alpha mask updates only when impacts change; geometry and textures are warmed before race playback. No incident schedule, physics, payout or replay data changes. `?incident=wall&gait=none` previews the wall; `node test-incident-wall.cjs /path/to/three/build/three.cjs` tests geometry, masking, seek/reset and prewarming. [Credit](assets/incident/wall/CREDITS.md).

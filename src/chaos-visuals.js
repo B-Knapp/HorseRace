@@ -26,7 +26,8 @@ async function loadIncidentModels(T,asset){
   cartCarrot:typeof loadIncidentCartCarrot==='function'?()=>loadIncidentCartCarrot(T):null,
   space:typeof loadIncidentSpace==='function'?()=>loadIncidentSpace(T):null,
   piano:typeof loadIncidentPiano==='function'?()=>loadIncidentPiano(T):null,
-  sinkhole:typeof loadIncidentSinkhole==='function'?()=>loadIncidentSinkhole(T):null
+  sinkhole:typeof loadIncidentSinkhole==='function'?()=>loadIncidentSinkhole(T):null,
+  wall:typeof loadIncidentWall==='function'?()=>loadIncidentWall(T):null
  }
  const entries=await Promise.all(Object.entries(providers).map(async([key,load])=>{
   try{return [key,load?await load():null]}catch(error){console.warn('Incident visual pack unavailable: '+key,error);return [key,null]}
@@ -195,7 +196,7 @@ function makeChaosVisuals(T,scene,houndPack=null,cowboyBoot=null,incidents={}){
  function build(key){
   const g=new T.Group(),dark=mat(0x1a1a20),metal=mat(0xb6bec2,{metalness:.62,roughness:.36}),red=mat(0x9b2427)
   g.name='Incident: '+key
-  let flame=[],smoke=[],keys=[],actors=[],attendant=null,handle=null,pail=null,beam=null,lights=[],carrot=null,ufo=null,cart=null,carrotLine=null,pianoBody=null,sinkhole=null
+  let flame=[],smoke=[],keys=[],actors=[],attendant=null,handle=null,pail=null,beam=null,lights=[],carrot=null,ufo=null,cart=null,carrotLine=null,pianoBody=null,sinkhole=null,paintedWall=null
   if(key==='marbles'){
    // Instancing keeps the hundreds of glassy marbles inexpensive.
    const n=320,inst=new T.InstancedMesh(ball,mat(0xffffff,{roughness:.18,metalness:.25}),n),o=new T.Object3D(),rng=chaosRng(7832)
@@ -207,6 +208,9 @@ function makeChaosVisuals(T,scene,houndPack=null,cowboyBoot=null,incidents={}){
    // A small spill bin explains the marbles and makes the hazard legible.
    const bin=box(g,red,-.8,.38,-6.5,1.2,.72,.85);bin.rotation.z=-.55
   }else if(key==='wall'){
+   paintedWall=incidents.wall?detailed('painted wall',()=>makeIncidentPaintedWall(T,incidents.wall)):null
+   if(paintedWall)g.add(paintedWall.group)
+   else{
    // Rebuild only when the set of recorded impacts changes, including seeks.
    const tex=wallTexture(),face=mat(0xffffff,{map:tex,side:T.DoubleSide,alphaTest:.5}),brick=mat(0x92593f)
    const panel=mesh(g,new T.PlaneGeometry(14,4.8),face,0,2.4,0)
@@ -234,6 +238,7 @@ function makeChaosVisuals(T,scene,houndPack=null,cowboyBoot=null,incidents={}){
     for(let j=0;j<7;j++)box(spray,brick,0,0,0,.22,.14,.27)
    }
    box(g,brick,0,4.77,0,.76,.20,14.2)
+   }
   }else if(key==='rockets'){
    for(const side of [-1,1]){
     const p=new T.Group();p.position.z=side*.72;g.add(p)
@@ -364,7 +369,7 @@ function makeChaosVisuals(T,scene,houndPack=null,cowboyBoot=null,incidents={}){
    for(let i=0;i<12;i++){const a=i*2.4;const rock=box(g,edge,6.1*Math.cos(a),.25,5.0*Math.sin(a),.52,.31,.31);rock.rotation.set(i,2*i,.4*i);keys.push(rock)}
    }
   }
-  scene.add(g);g.visible=false;return {g,flame,smoke,keys,actors,attendant,handle,pail,beam,lights,carrot,ufo,cart,carrotLine,pianoBody,sinkhole}
+  scene.add(g);g.visible=false;return {g,flame,smoke,keys,actors,attendant,handle,pail,beam,lights,carrot,ufo,cart,carrotLine,pianoBody,sinkhole,paintedWall}
  }
  function place(group,m,lane,height=0){const [x,z,yaw]=track(m,lane);group.position.set(x,height,z);group.rotation.set(0,yaw,0)}
  const v=new T.Vector3(),q=new T.Quaternion(),offset=new T.Vector3()
@@ -376,7 +381,7 @@ function makeChaosVisuals(T,scene,houndPack=null,cowboyBoot=null,incidents={}){
  const boot=cowboyBoot?build('boot'):null
  if(boot)cache.set('boot',boot)
  const detailedKeys=[]
- for(const [key,available] of [['piano',incidents.piano],['rockets',incidents.space],['milk',incidents.farm||incidents.cartCarrot],['sheep',incidents.sheep||incidents.farm],['carrot',incidents.cartCarrot],['sinkhole',incidents.sinkhole]]){
+ for(const [key,available] of [['piano',incidents.piano],['rockets',incidents.space],['milk',incidents.farm||incidents.cartCarrot],['sheep',incidents.sheep||incidents.farm],['carrot',incidents.cartCarrot],['sinkhole',incidents.sinkhole],['wall',incidents.wall]]){
   if(available){cache.set(key,build(key));detailedKeys.push(key)}
  }
  async function warmIncidents(renderer,camera){
@@ -384,7 +389,7 @@ function makeChaosVisuals(T,scene,houndPack=null,cowboyBoot=null,incidents={}){
   const textures=new Set(),groups=detailedKeys.map(key=>cache.get(key).g)
   if(incidents.space)groups.push(saucer.g)
   for(const group of groups)group.traverse(o=>{
-   if(o.isMesh)for(const material of Array.isArray(o.material)?o.material:[o.material])for(const key of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap','alphaMap'])if(material?.[key]?.isTexture)textures.add(material[key])
+   if(o.isMesh||o.isSprite)for(const material of Array.isArray(o.material)?o.material:[o.material])for(const key of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap','alphaMap'])if(material?.[key]?.isTexture)textures.add(material[key])
   })
   for(const texture of textures)renderer.initTexture(texture)
   await Promise.all(detailedKeys.map(key=>renderer.compileAsync(cache.get(key).g,camera,scene)))
@@ -414,6 +419,8 @@ function makeChaosVisuals(T,scene,houndPack=null,cowboyBoot=null,incidents={}){
    if(e.key==='marbles'){place(g,e.x,0,-.35*(1-motionEase(0,.9,age)))}
    else if(e.key==='wall'){
     place(g,e.x,0,-5*(1-motionEase(0,1.2,age)))
+    if(p.paintedWall){p.paintedWall.punch(e.contacts,t);poseIncidentWallDebris(p.paintedWall,e.contacts,t)}
+    else{
     g.userData.punch(e.contacts,t)
     p.actors.forEach((spray,i)=>{
      const c=e.contacts[i],u=t-c?.start
@@ -426,6 +433,7 @@ function makeChaosVisuals(T,scene,houndPack=null,cowboyBoot=null,incidents={}){
       o.scale.set(.22,.14,.27).multiplyScalar(1-motionEase(.5,.85,u))
      })
     })
+    }
     if(e.end-t<.65)g.position.y-=5*motionEase(0,.65,.65-(e.end-t))
    }else if(e.key==='rockets'){
     if(!n?.root.visible){g.visible=false;continue}

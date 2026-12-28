@@ -2,6 +2,7 @@
 
 Original source licenses and edits are recorded for each group:
 
+- [Painted tunnel brick scan and original mural](wall/CREDITS.md)
 - [Victorian piano (adLucem, CC BY 4.0)](piano/CREDITS.md)
 - [Three sheep breeds](sheep/CREDITS.md)
 - [Farmer and shepherd outfits](farm/CREDITS.md)
