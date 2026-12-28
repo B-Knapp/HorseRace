@@ -14,7 +14,6 @@ const chaosDefinitions=Object.freeze({
  carrot:{category:'Singular',label:'Carrot on a stick',duration:7.5,priority:5,leadIn:.8,outcomes:['Carrot-powered sprint','Distracted by carrot','Carrot acquired']},
  hounds:{category:'Singular',label:'Chased by hounds',duration:8,priority:5,leadIn:1.2,outcomes:['Escape sprint','Panic zigzag','Hounds give up']},
  sinkhole:{category:'Global',label:'Sinkhole opens',duration:22,priority:6,zone:13,leadIn:.8},
- loop:{category:'Singular',label:'Loop-the-loop lane',duration:8,priority:6,leadIn:1.6,outcomes:['Perfect loop','Slow loop','Stunned landing']}
 
 })
 const CHAOS_SLOTS=[{trigger:175,zone:210},{trigger:300},{trigger:520,zone:555},{trigger:765,zone:800},{trigger:930}]
@@ -29,16 +28,23 @@ function chaosRng(seed){let s=seed>>>0;return ()=>((s=Math.imul(s,1664525)+10139
 function chaosSchedule(random,mode,roster=[]){
  const globals=['marbles','wall','sheep','sinkhole'],singles=Object.keys(chaosDefinitions).filter(k=>isRaceIncident(k)&&chaosDefinitions[k].category!=='Global'&&(!chaosDefinitions[k].species||roster.some(h=>h.species===chaosDefinitions[k].species)))
  const pick=a=>a.splice(Math.floor(random()*a.length),1)[0]
+ // Give milk a second ticket when eligible. Remove the chosen incident once.
+ function pickSingle(){
+  const milk=singles.indexOf('milk'),i=Math.floor(random()*(singles.length+(milk>=0?1:0)))
+  return singles.splice(i===singles.length?milk:i,1)[0]
+ }
  let keys=[],tier='ordinary'
  if(mode==='none')return {tier,items:[]}
  if(isRaceIncident(mode))return {tier:'preview',items:[{key:mode,trigger:175,...(chaosDefinitions[mode].category==='Global'?{x:210}:{})}]}
  else{
   const r=random()
   if(r<.20)return {tier,items:[]}
-  if(r<.60){tier='odd';keys=[pick(singles)];if(random()<.45)keys.push(pick(singles))}
-  else if(r<.85){tier='wild';keys=[pick(singles),pick(singles)];if(random()<.55)keys.push(pick(singles))}
-  else if(r<.97){tier='disruption';keys=[pick(globals),pick(singles)];if(random()<.35)keys.push(pick(singles))}
-  else{tier='absurd';keys=[pick(globals),pick(globals),pick(singles),pick(singles),pick(singles)]}
+  if(r<.42){tier='odd';keys=[pickSingle()];if(random()<.45)keys.push(pickSingle())}
+  // Add a non-eliminating obstacle to 18% of races, keeping sinkhole odds stable.
+  else if(r<.60){tier='disruption';keys=[pick(globals.filter(k=>k!=='sinkhole')),pickSingle()];if(random()<.45)keys.push(pickSingle())}
+  else if(r<.85){tier='wild';keys=[pickSingle(),pickSingle()];if(random()<.55)keys.push(pickSingle())}
+  else if(r<.97){tier='disruption';keys=[pick(globals),pickSingle()];if(random()<.35)keys.push(pickSingle())}
+  else{tier='absurd';keys=[pick(globals),pick(globals),pickSingle(),pickSingle(),pickSingle()]}
  }
  const slots=CHAOS_SLOTS.slice(),items=[]
  // Reserve suitable straight sections for environmental incidents first.
@@ -88,7 +94,7 @@ function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
   let result=null
   for(const e of active){
    if(t>=e.end||h.dnf||h.time||e.category==='Cosmetic')continue
-   let label='',mult=1,extra=0,accel=0,air=0,wobble=0,drift=0,cap=Infinity,loopAngle=0,lockLane=false,sink=null
+   let label='',mult=1,extra=0,accel=0,air=0,wobble=0,drift=0,cap=Infinity,lockLane=false,sink=null
    if(e.category==='Global'){
     const c=e.contacts[h.id],gap=h.x-e.x
     if(e.key==='marbles'){
@@ -121,7 +127,7 @@ function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
        const inside=((h.x-1.85-(e.x+3))/5.6)**2+(h.y/4.35)**2<1
        const chance=clamp(.91-.62*edge,.15,.91)
        const remaining=runners.filter(o=>!o.dnf&&!o.sinkPlan).length
-       if(inside&&c.roll<chance&&remaining>3&&t+1.4<e.end&&!active.some(o=>o!==e&&o.target===h.id&&['ufo','loop','boot'].includes(o.key))){
+       if(inside&&c.roll<chance&&remaining>3&&t+1.4<e.end&&!active.some(o=>o!==e&&o.target===h.id&&['ufo','boot'].includes(o.key))){
         c.fate='fell';c.fallTime=t;c.fallX=h.x;c.fallLane=h.y;sink={uid:e.uid,x:e.x};label='Falling into sinkhole'
        }else c.fate='escaped'
       }
@@ -134,8 +140,8 @@ function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
       mult=.90+.09*c.roll;wobble=Math.sin((t-c.start)*15)*.15;label='Through the wall'
      }
     }
-   }else if(e.target===h.id&&t<e.impact&&['milk','loop','ufo'].includes(e.key)){
-    label=e.key==='milk'?'Milking attendant approaching':e.key==='loop'?'Approaching loop':'Caught in tractor beam'
+   }else if(e.target===h.id&&t<e.impact&&['milk','ufo'].includes(e.key)){
+    label=e.key==='milk'?'Milking attendant approaching':'Caught in tractor beam'
     mult=.98
     lockLane=true
    }else if(e.target===h.id&&e.key==='piano'&&e.outcome==='Narrow escape'&&t>=e.impact-.65&&t<e.impact){
@@ -163,12 +169,6 @@ function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
     }else if(e.key==='hounds'){
      label=e.outcome;extra=e.outcome==='Escape sprint'?8:e.outcome==='Panic zigzag'?4+2*Math.sin(age*6):age<2?6:0;accel=12
      if(e.outcome==='Panic zigzag'){drift=Math.sin(age*4)*1.8;wobble=.16*Math.sin(age*7)}
-    }else if(e.key==='loop'){
-     const length=e.outcome==='Slow loop'?4.7:3.35
-     if(age<length){
-      label='Looping the loop';mult=.96;lockLane=true
-      loopAngle=2*Math.PI*clamp(age/length,0,1);air=3.5*(1-Math.cos(loopAngle))
-     }else if(age<length+1.2){label=e.outcome;mult=e.outcome==='Stunned landing'?.89:1;extra=e.outcome==='Perfect loop'?7:0;accel=12}
     }else if(e.key==='piano'&&age<2.15){
      label=e.outcome
      if(e.outcome==='Piano bonk'){mult=age<1.3?.85:.97;wobble=.42*Math.sin(age*13)*Math.exp(-age*.9)}
@@ -180,8 +180,8 @@ function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
     // Keep the visual exaggeration, but limit the distance a gag can buy.
     extra*=.33;accel=Math.min(accel,8)
 
-    if(!result)result={label,mult,extra,accel,air,wobble,drift,cap,loopAngle,lockLane,sink}
-    else{result.mult*=mult;result.extra+=extra;result.accel=Math.max(result.accel,accel);result.air=Math.max(result.air,air);result.wobble+=wobble;result.drift+=drift;result.cap=Math.min(result.cap,cap);result.loopAngle=Math.max(result.loopAngle,loopAngle);result.lockLane||=lockLane;result.sink||=sink}
+    if(!result)result={label,mult,extra,accel,air,wobble,drift,cap,lockLane,sink}
+    else{result.mult*=mult;result.extra+=extra;result.accel=Math.max(result.accel,accel);result.air=Math.max(result.air,air);result.wobble+=wobble;result.drift+=drift;result.cap=Math.min(result.cap,cap);result.lockLane||=lockLane;result.sink||=sink}
    }
   }
   return result
@@ -194,17 +194,6 @@ function chaosEventDetail(event,race,t){
  const e=race.incidents?.find(i=>i.uid===event.chaosUid)
  // Reveal the randomized outcome only after the recorded impact.
  return e?.outcome&&t>=e.impact?e.outcome:event.kind
-}
-
-// Visual progress on the vertical lane is a pure function of the recorded event.
-// The loop travels with the runner while race distance keeps advancing.
-function loopPose(race,id,t){
- const e=activeChaos(race,t).find(e=>e.key==='loop'&&e.target===id)
- if(!e||t<e.impact)return null
- const length=e.outcome==='Slow loop'?4.7:3.35,age=t-e.impact
- if(age>=length)return null
- const a=2*Math.PI*clamp(age/length,0,1)
- return {angle:a,offset:3.5*Math.sin(a),height:3.5*(1-Math.cos(a))}
 }
 
 // A giant boot pivots at the top of its shaft, not at the sole. Solve the

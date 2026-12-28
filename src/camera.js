@@ -58,6 +58,12 @@ function broadcastPlan(race){
   const gag=urgent?.chaosKey?race.incidents?.find(e=>e.uid===urgent.chaosUid):null;
   const cover=gag?(gag.key==='hounds'?gag.end+3.1:Math.min(gag.end,gag.start+(gag.category==='Global'?12:10))+.25):0;
   let end=Math.min(finishStart,Math.max(cover,t+(urgent?minimum:shot.kind==='Start'?minimum:movingShot(shot)?21:12)));
+  // A fall can take over after the gag lands. Shorten anticipation if necessary.
+  if(gag){
+   const release=Math.max(t+6,gag.impact+2)
+   const fall=incidents.find(e=>e.kind==='Falling'&&e.time>=release+.35&&e.start<end)
+   if(fall)end=Math.min(end,Math.max(release,fall.start))
+  }
   const next=incidents.find(e=>e.start>t+.001&&e.start<end&&(!urgent||e.priority>urgent.priority)&&(e.priority>=2||e.start-t>=minimum));
   if(next)end=next.start;
   const at=race.frames[Math.min(race.frames.length-1,Math.floor(t*Hz))];
@@ -113,10 +119,10 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  if(!shot.mount)shot.mount=stationaryMount(shot,frame);
  const [cx,cy,cz]=shot.mount;
  cam.position.set(cx,cy,cz);
- const focusY=globalFocus?2.1:shot.chaosKey==='ufo'?8.5:shot.chaosKey==='loop'?4.2:shot.chaosKey==='boot'?4.3:shot.chaosKey==='piano'?3.8:1.4+(h.air||0)*.75
+ const focusY=globalFocus?2.1:shot.chaosKey==='ufo'?8.5:shot.chaosKey==='boot'?4.3:shot.chaosKey==='piano'?3.8:1.4+(h.air||0)*.75
  cam.lookAt(x,focusY,z);
  const distance=Math.hypot(cx-x,cy-focusY,cz-z);
- const width=opening?opening.width:shot.kind==='Incident'?(globalFocus?38:shot.chaosKey==='ufo'?42:shot.chaosKey==='loop'?27:shot.chaosKey==='hounds'?38:shot.chaosKey==='milk'?15:shot.chaosKey==='carrot'?12:shot.chaosKey==='boot'?32:shot.chaosKey==='piano'?26:18):shot.kind==='Winner'?13:32;
+ const width=opening?opening.width:shot.kind==='Incident'?(globalFocus?38:shot.chaosKey==='ufo'?42:shot.chaosKey==='hounds'?38:shot.chaosKey==='milk'?15:shot.chaosKey==='carrot'?12:shot.chaosKey==='boot'?32:shot.chaosKey==='piano'?26:18):shot.kind==='Winner'?13:32;
  cam.fov=Math.max(12,Math.min(65,2*Math.atan(width/(2*Math.max(.5,cam.aspect)*Math.max(1,distance)))*180/Math.PI));
  cam.updateProjectionMatrix();
 }

@@ -80,7 +80,6 @@ function createRaceAudio(){
   else if(e.key==='sinkhole'){play(rocketNoise,.68*gain,.53,pan);play(thump,.55*gain,.5,pan,.15)}
   else if(e.key==='carrot'&&impact)play(clack,.12*gain,2,pan)
   else if(e.key==='hounds'){for(let i=0;i<3;i++)play(thump,.45*gain,1.35+i*.23,pan,i*.17);sweep(245,145,.22,.075*gain,pan)}
-  else if(e.key==='loop')sweep(impact?180:410,impact?780:150,impact?1.3:.52,.07*gain,pan)
 
  }
  // Outcome sounds occur at the observed release, not on the initial sighting.

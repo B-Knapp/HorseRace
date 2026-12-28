@@ -52,18 +52,12 @@ for(const key of Object.keys(chaosDefinitions).filter(isRaceIncident)){
    assert(recorded.frames.some(frame=>frame.some(h=>h.state===(({marbles:'Sliding on marbles',wall:'Through the wall',sheep:'Jumping sheep',sinkhole:'Scrambling around sinkhole'})[key]))))
   }
   if(key==='milk'){assert.equal(f[e.target].species,'cow');assert(recorded.frames.some(frame=>frame[e.target].state==='Being milked'&&frame[e.target].speed>10))}
-  if(['ufo','milk','loop'].includes(key)){
-   const action={ufo:'Abducted',milk:'Being milked',loop:'Looping the loop'}[key]
+  if(['ufo','milk'].includes(key)){
+   const action={ufo:'Abducted',milk:'Being milked'}[key]
    const moving=recorded.frames.map(f=>f[e.target]).filter(h=>h.state===action)
    assert(moving.length>15&&moving.at(-1).x-moving[0].x>20,key+' must keep moving')
   }
   if(key==='ufo')assert(recorded.frames.some(frame=>frame[e.target].air>7.5))
-  if(key==='loop'){
-   const mid=e.impact+(e.outcome==='Slow loop'?4.7:3.35)/2,p=loopPose(recorded,e.target,mid)
-   assert(Math.abs(p.angle-Math.PI)<.01&&p.height>6.99)
-   assert(recorded.frames.some(frame=>frame[e.target].state==='Looping the loop'&&frame[e.target].air>6.8))
-   assert.equal(loopPose(recorded,e.target,e.end),null)
-  }
   if(recorded.rank[0].id!==simulate(f,chaosRng(seed),false,'none').rank[0].id)changed++
   const event=recorded.events.find(x=>x.chaosKey===key)
   assert(event)
@@ -77,9 +71,21 @@ for(const key of Object.keys(chaosDefinitions).filter(isRaceIncident)){
  if(chaosDefinitions[key].outcomes)assert(outcomes.size>=2)
  results[key]={outcomes:[...outcomes],changedWinner:changed,winners:[...winners]}
 }
-let counts={};for(let i=0;i<10000;i++){const p=chaosSchedule(chaosRng(56011+i*10007));counts[p.tier]=(counts[p.tier]||0)+1;assert(!p.items.some(e=>e.key==='hat'))}
+assert(!isRaceIncident('loop'))
+const counts={},frequency={}
+for(let i=0;i<10000;i++){
+ const p=chaosSchedule(chaosRng(56011+i*10007),null,f)
+ counts[p.tier]=(counts[p.tier]||0)+1
+ const keys=p.items.map(e=>e.key)
+ assert.equal(new Set(keys).size,keys.length)
+ for(const k of keys){assert(isRaceIncident(k));frequency[k]=(frequency[k]||0)+1}
+}
+for(const k of ['marbles','wall','sheep'])assert(frequency[k]>900&&frequency[k]<1200)
+assert(frequency.sinkhole>350&&frequency.sinkhole<550)
+assert(frequency.milk>3000)
+console.log('Incidents per 10,000 schedules with cow',frequency)
 for(let i=0;i<1000;i++){const p=chaosSchedule(chaosRng(73021+i*19213),null,f.filter(h=>h.species!=='cow'));assert(!p.items.some(e=>e.key==='milk'))}
 assert(totalSinkRetirements>0&&totalSinkEscapes>0);console.log('Sinkhole retirements:',totalSinkRetirements,'escapes:',totalSinkEscapes)
-console.log('All twelve forced incident previews:',results,'Race variety distribution:',counts)
+console.log('All eleven forced incident previews:',results,'Race variety distribution:',counts)
 console.log('Recorded vs fast, costume isolation, timing, randomized outcomes, camera anticipation, replay and bounded motion passed')
 `)

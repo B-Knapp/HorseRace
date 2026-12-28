@@ -118,15 +118,6 @@ function eventCommentaryCues(race,e,emit){
   }
   break
  }
- case 'loop':{
-  setup(45,.4,impact+.6)
-  const length=e.outcome==='Slow loop'?4.7:3.35
-  const inverted=find(impact+length*.47,impact+length*.58,(_,h)=>valid(h)&&h.state==='Looping the loop')
-  call(inverted,46,109,Math.min(end,impact+length))
-  if(e.outcome==='Perfect loop')call(confirmed,47,109,after)
-  else call(confirmed,48,109,after)
-  break
- }
  default:return false
  }
  return true

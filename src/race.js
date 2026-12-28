@@ -304,7 +304,6 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
    h.v=dx<0?0:dx*factor*Hz/assist
    h.x+=dx;h.y=y;h.travel+=moved
    h.cycle+=(dx<0?-moved:moved)*2*Math.PI/h.stride
-   if(special?.loopAngle){h.cycle+=dt*9*2*Math.PI/h.stride;h.speed=9}
    const cost=(1.02*(Math.max(0,h.v-tow)/16)**3*(draft?.72:1)+exposure*.65+(sprint?.95:0))*(1.20-.40*h.staminaStat)
    h.energy=clamp(h.energy+dt*(h.v<13?1.8:-cost),0,100)
    h.state=blocked?'Boxed in':dy>.001?'Moving out':dy<-.001?'Moving in':sprint?'Sprinting':draft?'Drafting':'Cruising'

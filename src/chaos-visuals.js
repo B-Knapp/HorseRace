@@ -294,12 +294,6 @@ function makeChaosVisuals(T,scene,houndPack=null){
    ell(g,shadow,0,.078,0,4.8,.025,3.8)
    for(let i=0;i<30;i++){const a=i*2*Math.PI/30,r=.9+.09*Math.sin(i*2.9);const rock=ell(g,i%2?soil:edge,6.4*r*Math.cos(a),.12,4.95*r*Math.sin(a),.7+.2*Math.sin(i*3),.20+.13*Math.sin(i*4)**2,.5);rock.rotation.y=-a}
    for(let i=0;i<12;i++){const a=i*2.4;const rock=box(g,edge,6.1*Math.cos(a),.25,5.0*Math.sin(a),.52,.31,.31);rock.rotation.set(i,2*i,.4*i);keys.push(rock)}
-  }else if(key==='loop'){
-   const steel=mat(0x788e95,{metalness:.48}),lane=mat(0x68533b),rail=mat(0xc6c8c4)
-   // The bottom tangent is aligned with the selected racer's track lane.
-   for(const side of [-1,1])mesh(g,new T.TorusGeometry(3.5,.13,10,72),steel,0,3.5,side*.87)
-   for(let i=0;i<44;i++){const a=2*Math.PI*i/44,b=box(g,i%3?lane:rail,3.5*Math.sin(a),3.5*(1-Math.cos(a)),0,.53,.12,1.85);b.rotation.z=a}
-   for(const side of [-1,1]){box(g,steel,-.25,.17,side*1.1,5.7,.30,.17);const brace=box(g,steel,-2.0,1.42,side*1.05,.13,2.9,.15);brace.rotation.z=-.47}
   }
   scene.add(g);g.visible=false;return {g,flame,smoke,keys,actors,attendant,handle,pail,beam,lights,carrot,ufo}
  }
@@ -440,12 +434,6 @@ function makeChaosVisuals(T,scene,houndPack=null){
      k.position.set((6.1+b*.9)*Math.cos(a),.25+b,(5+b*.5)*Math.sin(a))
      k.rotation.set(i+b*2,2*i,.4*i+b*2)
     }
-   }else if(e.key==='loop'){
-    // Roll the loop along the lane, then let it drop behind the runner.
-    const length=e.outcome==='Slow loop'?4.7:3.35
-    const anchor=t<e.impact+length?h:houndRecordedPosition(recording,e.target,e.impact+length)
-    place(g,anchor.x-1.85+Math.max(0,e.impact-t)*8,anchor.y)
-    const opening=motionEase(0,1.1,age),closing=motionEase(6.6,8,age);g.position.y=-7*(1-opening+closing)
    }
   }
  }}

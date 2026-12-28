@@ -31,7 +31,7 @@ function incidentReplayClip(race){
  const contacts=special?.category==='Global'?Object.values(special.contacts).map(c=>c.start).filter(t=>t!==null):[]
  const firstFall=special?.key==='sinkhole'?Object.values(special.contacts).map(c=>c.fallTime).filter(Number.isFinite).sort((a,b)=>a-b)[0]:undefined
  const moment=firstFall??(contacts.length?Math.min(...contacts):event.time)
- const extended=special&&['ufo','milk','sheep','sinkhole','carrot','hounds','loop'].includes(special.key)
+ const extended=special&&['ufo','milk','sheep','sinkhole','carrot','hounds'].includes(special.key)
  return {kind:'Incident',id:event.id,eventTime:moment,label:Number.isFinite(firstFall)?'Falls into sinkhole':event.kind,chaosKey:event.chaosKey,focusX:event.focusX,from:Math.max(0,(Number.isFinite(firstFall)?firstFall:extended?special.start:moment)-1.1),to:Math.min(race.endTime,special?.key==='hounds'?special.end+3.1:extended?Math.min(special.end,moment+(Number.isFinite(firstFall)?4.5:9.5)):moment+(special?3.8:2.25))}
 }
 function broadcastInfo({phase,t,race,field,frame,number,remaining=0,clip,shot,split,parade,loading,pricing=false,bettingOpen=true,enclosure=false}){
