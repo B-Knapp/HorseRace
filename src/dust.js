@@ -14,6 +14,14 @@ function hoofDustEvents(frames,time,emit,gaits){
    const a=before[id],b=after[id]
    if(b.state==='Retired'||b.state==='Down'||b.rearPose>.22||b.fallPose>.2||(b.air||0)>.12||b.speed<3.5||b.cycle<=a.cycle)continue
    const plan=gaits?.get(id),elapsed=k/Hz-(plan?.start??Infinity)
+   if(plan?.key==='helicopter'&&elapsed>.48&&k/Hz<plan.finish+1.55&&!b.riderBlend&&!b.fallPose){
+    const age=time-k/Hz
+    if(age>=0&&age<DUST_AGE&&k%2===0){
+     const [x,z,yaw]=track(b.x-1.85,b.y)
+     for(const side of [-1,1])emit({x,z,yaw,age,speed:b.speed,seed:k*127+id*19+side,wash:side,impact:false})
+    }
+    continue
+   }
    if(plan?.key==='tumbleweed'&&elapsed>.85&&k/Hz<plan.finish+.5&&!b.riderBlend&&!b.fallPose){
     const t=roll=>tumbleweedPreview(roll,7,plan.finish-plan.start).tumbleweed.turns
     const prev=t(elapsed-dt),now=t(elapsed)
@@ -109,14 +117,14 @@ function makeHoofDust(T,scene){
     if(e.age>=life)continue
     const age=e.age,u=age/life,fade=(1-u)**1.6
     const back=(e.impact?-.45:-1.05-e.speed*.028)*age+(hash(20)-.5)*.30
-    const across=(hash(5)-.5)*(e.impact?1.0:.52)*(age+.4)
+    const across=(e.wash||0)*(.6+2.8*age)+(hash(5)-.5)*(e.impact?1.0:.52)*(age+.4)
     const c=Math.cos(e.yaw),s=Math.sin(e.yaw),j=count*3
     pos[j]=e.x+back*c+across*s;pos[j+2]=e.z-back*s+across*c
     pos[j+1]=clod?Math.max(.033,.04+(1.25+hash(3)*.8)*age-4.0*age*age):.05+(e.impact?.62:.34+hash(2)*.22)*age
     sizes[count]=clod?.075+hash(4)*.075:(e.impact?.54:.26+hash(4)*.18)+age*(e.impact?1.25:.81)
-    alpha[count]=fade*(clod?.82:(e.impact?.50:.43)*clamp(e.speed/13,.40,1.15))
+    alpha[count]=(e.wash?.72:1)*fade*(clod?.82:(e.impact?.50:.43)*clamp(e.speed/13,.40,1.15))
     const shade=.85+hash(8)*.32
-    tint[j]=(clod?.25:.48)*shade;tint[j+1]=(clod?.20:.39)*shade;tint[j+2]=(clod?.12:.245)*shade
+    tint[j]=e.wash&&clod?.23: (clod?.25:.48)*shade;tint[j+1]=e.wash&&clod?.34:(clod?.20:.39)*shade;tint[j+2]=(clod?.12:.245)*shade
     count++
    }
   },gaits)

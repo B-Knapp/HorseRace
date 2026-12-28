@@ -90,7 +90,7 @@ for(const key of Object.keys(specialGaits)){
 let activeRaces=0,multiple=0,maxCount=0
 const counts=Object.fromEntries(Object.keys(specialGaits).map(k=>[k,0])),ids=new Set()
 for(let seed=1;seed<=10000;seed++){
- const row=x=>Array.from({length:8},(_,i)=>({x,y:i,species:i===7?'cow':i===5?'costume':'horse',riderState:i===6?'Chasing':'Mounted',speed:16}))
+ const row=x=>Array.from({length:8},(_,i)=>({x,y:i,species:i===7?'cow':i===5?'costume':'horse',riderState:'Mounted',speed:16}))
  const frames=[row(0),...Array(45).fill(row(40+seed/1000)),row(951)]
  const recording={frames,rank:frames[0].map((_,id)=>({id,time:70+id}))}
  const plans=recordedGaitPlan(recording,null)
@@ -103,14 +103,14 @@ for(let seed=1;seed<=10000;seed++){
  const run=recordedGaitSampler(null)
  for(const [id,plan] of plans){
   counts[plan.key]++;ids.add(id)
-  assert(id<6);assert.equal(plan.key==='desync',id===5)
+  assert(id<7);assert.equal(plan.key==='desync',id===5)
   const h=frames.at(-1)[id]
   assert(strength(run(recording,id,plan.finish,h,7)[plan.key])>.9)
   assert.equal(run(recording,id,0,h,7),h)
   assert.equal(run(recording,7,60,h,7),h)
  }
 }
-assert.equal(ids.size,6)
+assert.equal(ids.size,7)
 for(const n of Object.values(counts))assert(n>800)
 for(const finish of [12.5,19.35,41,Infinity]){
  const roll=t=>tumbleweedPreview(t,7,finish).tumbleweed
@@ -121,6 +121,25 @@ for(const finish of [12.5,19.35,41,Infinity]){
  for(let i=1;i<1500;i++){
   const a=roll(i/100),b=roll((i-1)/100)
   assert(a.turns>=b.turns-1e-8&&a.turns-b.turns<.02)
+ }
+}
+for(const finish of [12.5,19.35,41,Infinity]){
+ const rotor=t=>helicopterPreview(t,7,finish).helicopter
+ assert.equal(rotor(0).height,0)
+ assert.equal(rotor(.8).angle,0)
+ assert.equal(rotor(2).spread,1)
+ assert.equal(rotor(2).spin,1)
+ for(let i=1;i<=1200;i++){
+  const q=rotor(i/100)
+  assert.equal(q.yaw,0)
+  assert(q.angle>=rotor((i-1)/100).angle)
+  if(i>175)assert(q.height>.39&&q.height<.60)
+ }
+ if(Number.isFinite(finish)){
+  assert.equal(rotor(finish).spin,1)
+  assert(Math.abs(Math.cos(rotor(finish+.72).angle)-1)<1e-8)
+  assert.equal(rotor(finish+1.9).spread,0)
+  assert.equal(rotor(finish+1.9).height,0)
  }
 }
 const lengths=Array.from({length:100},(_,i)=>elasticPreview(2+i/100,7).elastic.stretch)
@@ -134,7 +153,7 @@ assert(Math.abs(counts.sprint/(counts.sprint+counts.shuffle)-.5)<.03)
 console.log({activeRaces,multiple,maxCount})
 console.log(counts)
 let phase,location,document,Option
-for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','?lab=tumbleweed','?lab=desync','?lab=elastic']){
+for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','?lab=tumbleweed','?lab=desync','?lab=elastic','?lab=helicopter']){
  phase=0;location={search:link};const nodes={}
  const element=()=>({classList:{toggle(k,v){this[k]=v}},after(child){this.next=child},add(){},setAttribute(k,v){this[k]=v}})
  document={createElement:element,getElementById:id=>nodes[id]??=element()}
@@ -151,5 +170,5 @@ for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','
  button.onclick();phase=1;assert.equal(lab.update(),false)
  assert.equal(button.hidden,true)
 }
-console.log('Animation lab controls, frame stepping, playback, links, automatic exit and all six gait curves passed')
+console.log('Animation lab controls, frame stepping, playback, links, automatic exit and all seven gait curves passed')
 `)

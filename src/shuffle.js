@@ -1,6 +1,6 @@
 // The first gait owns the rest of this runner's race. Playback reads the
 // individual crossing from the recording, never the leader or a clip timer.
-const gaitLabFinish={tumbleweed:12.5,elastic:12.5,desync:12.5,kangaroo:200/16,shuffle:200/16,sprint:(200+2*1.53)/18}
+const gaitLabFinish={helicopter:12.5,tumbleweed:12.5,elastic:12.5,desync:12.5,kangaroo:200/16,shuffle:200/16,sprint:(200+2*1.53)/18}
 const gaitLanding=1.9
 function gaitClock(time,finish){
  const elapsed=Math.max(0,time),after=Math.max(0,elapsed-finish)
@@ -127,10 +127,31 @@ function tumbleweedPreview(t,stride,finish=gaitLabFinish.tumbleweed){return tric
 function elasticPreview(t,stride,finish=gaitLabFinish.elastic){return trickPreview('elastic',t,stride,finish)}
 function desyncPreview(t,stride,finish=gaitLabFinish.desync){return trickPreview('desync',t,stride,finish)}
 
+// Integrate a smooth angular-speed ramp. Choose complete turns so the
+// legs always come back to their own corners before the landing.
+function helicopterPreview(time,stride,finish=gaitLabFinish.helicopter){
+ const t=Math.max(0,time),after=Math.max(0,t-finish),tau=2*Math.PI
+ const amount=motionEase(.10,.69,t)*(1-motionEase(1.22,1.88,after))
+ const spread=motionEase(.35,1.03,t)*(1-motionEase(.72,1.46,after))
+ const spin=motionEase(1.03,1.75,t)*(1-motionEase(0,.72,after))
+ const integral=x=>{const u=motionClamp(x/.72);return .72*(u**3-.5*u**4)+Math.max(0,x-.72)}
+ const span=finish-1.03
+ const hz=Number.isFinite(span)&&span>1?Math.round(1.57*span)/span:1.57
+ const angle=tau*hz*(integral(t-1.03)-integral(after))
+ const lift=motionEase(.27,1.03,t)*(1-motionEase(.56,1.74,after))
+ const height=lift*(.49+.064*Math.sin(t*4.5)+.023*Math.sin(angle*2))
+ const look=motionEase(1.48,1.92,t)*(1-motionEase(2.44,2.95,t))+
+  motionEase(3.6,4.15,t%6)*(1-motionEase(4.54,5.12,t%6))
+ const travel=16*t
+ return {state:'Cruising',speed:16,cycle:tau*travel/stride,energy:85,
+  helicopter:{travel,amount,spread,angle,spin,height,look:look*lift,yaw:0,
+   stage:t<.35?'Gather':t<1.03?'Spread':t<1.75?'Spin up':t<=finish?'Hover':after<.72?'Spin down':'Land'}}
+}
+
 // Use the recorded break as a visual seed. Neither the simulation nor pricing
 // consumes extra random draws. Rebuilding a replay makes the same selection.
 const SPECIAL_GAIT_CHANCE=.80, ADDITIONAL_GAIT_CHANCE=.45
-const specialGaits=Object.freeze({tumbleweed:tumbleweedPreview,elastic:elasticPreview,desync:desyncPreview,kangaroo:kangarooPreview,sprint:uprightSprintPreview,shuffle:shufflePreview})
+const specialGaits=Object.freeze({helicopter:helicopterPreview,tumbleweed:tumbleweedPreview,elastic:elasticPreview,desync:desyncPreview,kangaroo:kangarooPreview,sprint:uprightSprintPreview,shuffle:shufflePreview})
 function recordedGaitPlan(recording,key){
  const frames=recording.frames,plan=new Map()
  if(key==='none'||!frames.length)return plan
@@ -192,6 +213,10 @@ function recordedGaitSampler(key,direct){
   const pose=sample(time-start,stride,finish-start)
   const gait=pose[plan.key]
   // Keep recorded progress, rider state, energy and stride phase intact.
+  if(pose.helicopter){
+   const d=((h.x-20)%300+300)%300
+   gait.bank=.085*motionEase(0,15,d)*(1-motionEase(135,150,d))*gait.spin
+  }
   if(gait.amount!==undefined)return {...h,[plan.key]:gait}
   gait.gallopSpeed*=h.speed/(stride*2)
   const result={...h,[plan.key]:gait,rearPose:pose.rearPose}

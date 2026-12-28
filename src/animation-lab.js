@@ -48,6 +48,8 @@ function createAnimationLab(T,scene,canvas,akhal){
  </div>`
  const select=$('labMotion'),seek=$('labSeek'),zoom=$('labZoom')
  if(akhal){
+  select.add(new Option('Helicopter','helicopter'))
+  select.add(new Option('Helicopter','helicopter'))
   select.add(new Option('Tumbleweed','tumbleweed'))
   select.add(new Option('Pantomime • Out of Sync','desync'))
   select.add(new Option('Elastic Horse','elastic'))
@@ -64,6 +66,7 @@ function createAnimationLab(T,scene,canvas,akhal){
  scene.add(grid)
  let active=false,helper=null,yaw=0,elev=.085,drag=null
  function reset(){
+  elev=select.value==='helicopter'?.36:.085
   const duration=upright()?gaitLabFinish[select.value]+gaitLanding:({12:4,13:7,15:4,16:.7+JOCKEY_FALL_TIME+1.1+JOCKEY_RISE_TIME+1.4,18:JOCKEY_MOUNT_TIME+2})[select.value]||6
   seek.max=duration;clock.reset(now(),duration)
  }

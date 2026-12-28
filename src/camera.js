@@ -169,7 +169,7 @@ function gaitCameraOffset(frames,shot){
 function gaitCameraSpec(h,shot,aspect){
  const m=h.x-1.85,{lane,ahead}=shot.offset
  const [cx,cz]=cameraRail(m+ahead,lane),[tx,tz]=cameraRail(m-.28,h.y)
- const cy=3.05,ty=['tumbleweed','elastic','desync'].includes(shot.key)?1.45:2.02,d=Math.hypot(cx-tx,cy-ty,cz-tz)
+ const cy=shot.key==='helicopter'?6.3:3.05,ty=['tumbleweed','elastic','desync'].includes(shot.key)?1.45:2.02,d=Math.hypot(cx-tx,cy-ty,cz-tz)
  // Constant headroom includes the airborne jockey. Do not chase vertical motion.
  const height=Math.max(5.35,7.8/Math.max(.55,aspect))
  return {cx,cy,cz,tx,ty,tz,fov:2*Math.atan(height/(2*d))*180/Math.PI}

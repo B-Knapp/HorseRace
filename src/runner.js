@@ -190,6 +190,7 @@ function makeStable(T,scene,part,asset){
    for(const child of [...root.children])if(child!==shadow)wheel.add(child)
    root.add(wheel)
   }
+  const wake=isAkhal?rotorWake(T,root):null
   const hindFeet=isAkhal?['L','R'].map(side=>boneByName('DEF-hind_hoof.'+side)):[]
   function pose(h,stride,time=0,wardrobeTime=time){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
@@ -198,6 +199,7 @@ function makeStable(T,scene,part,asset){
    for(const [bone,pos] of translations)bone.position.copy(pos)
    translations.clear()
    if(wheel){wheel.position.set(0,0,0);wheel.quaternion.identity()}
+   const rotor=isAkhal?h.helicopter:null
    const roll=isAkhal?h.tumbleweed:null,rubber=isAkhal?h.elastic:null
    // Blending between gallop and upright poses is independent of ground speed.
    const sprint=isAkhal?h.sprint:null
@@ -248,6 +250,14 @@ function makeStable(T,scene,part,asset){
    }
    m.bootFit=jockeyBootFits[visualSpecies]
    if(isAkhal){m.mountWidth=.44;m.bounce*=.75;m.lean=Math.min(m.lean,1.02)}
+   if(rotor){
+    const {amount:w,spin,look}=rotor
+    for(const name of ['Gallop','Walk']){m.weights.Idle+=m.weights[name]*w;m.weights[name]*=1-w}
+    m.pitch=motionMix(m.pitch,.015*Math.sin(time*4.5),w)
+    m.roll+=(rotor.bank||0)+.015*spin*Math.sin(time*3)
+    m.bounce*=1-w;m.lean=motionMix(m.lean,.88,w)
+    m.headPitch-=.62*look;m.headYaw+=.61*look
+   }
    if(roll){
     const w=roll.amount
     for(const name of ['Gallop','Walk']){m.weights.Idle+=m.weights[name]*w;m.weights[name]*=1-w}
@@ -269,10 +279,17 @@ function makeStable(T,scene,part,asset){
    if(isBuffalo){m.mountWidth=.56;m.lean=Math.min(m.lean,.72);m.bounce*=.58;m.pitch*=.58}
    if(isDeer){m.lean=Math.min(m.lean,isStag?.48:.65);m.grip=Math.min(m.grip,isStag?.48:.51);m.handY=Math.min(m.handY,.20)}
    shadow.visible=!(h.sinkDepth>0);shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall;shadow.position.y=.035-(h.air||0)
+   if(wake)wake.visible=!!rotor&&rotor.spin>.001
+   if(rotor){
+    shadow.scale.multiplyScalar(1-.33*rotor.height)
+    wake.position.set(.1,.63+rotor.height,0)
+    wake.rotation.y=rotor.angle
+    wake.material.opacity=.23*rotor.spin
+   }
    if(hop)shadow.scale.multiplyScalar(1-.43*hop.height)
    for(const [name,action] of actions){
     const d=action.getClip().duration
-    if(isAkhal){const sample=akhalGaitSample(name,d,m,roll?motionMix(time,1.5,roll.amount):upright?motionMix(time,1.5,upright.brace):time,id);action.time=sample.time;action.setEffectiveWeight(sample.weight);continue}
+    if(isAkhal){const sample=akhalGaitSample(name,d,m,rotor?motionMix(time,1.5,rotor.amount):roll?motionMix(time,1.5,roll.amount):upright?motionMix(time,1.5,upright.brace):time,id);action.time=sample.time;action.setEffectiveWeight(sample.weight);continue}
     const fraction=name==='Idle'?time/d+id*.173:m.phase/(2*Math.PI)
     action.time=name==='Death'?d*Math.min(.999999,m.fall):d*((fraction%1+1)%1)
     action.setEffectiveWeight((m.weights[name]||0)+(alternate&&name==='Idle'?(m.weights.Death||0)+(m.weights.Idle_HitReact_Left||0):0))
@@ -283,9 +300,10 @@ function makeStable(T,scene,part,asset){
    const pivot=.85
    horseRig.position.set(m.rear?pivot*(Math.cos(m.pitch)-1):0,
     m.rear?pivot*Math.sin(m.pitch):Math.abs(m.pitch)*.6+(isCostume?.48*cowFall:0),0)
+   if(rotor)horseRig.position.y+=rotor.height
    mixer.update(0);if(costume)costume.pose(m,time,h.desync)
    root.updateMatrixWorld(true)
-   if(rear||m.rear>.001||roll||rubber){
+   if(rear||m.rear>.001||roll||rubber||rotor){
     const worldAxis=new T.Vector3(0,0,1).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
     const bend=(name,angle,rotationAxis=worldAxis)=>{
      const bone=boneByName(name)
@@ -305,7 +323,38 @@ function makeStable(T,scene,part,asset){
      bone.position.copy(bone.parent.worldToLocal(root.localToWorld(pos)))
      bone.updateWorldMatrix(false,true)
     }
-    if(rubber){
+    if(rotor){
+     const {angle,spread,spin,height}=rotor
+     const axis=new T.Vector3(0,1,0).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
+     for(const side of ['L','R'])for(const front of [true,false]){
+      const sign=side==='L'?-1:1
+      const base=(front?1:3)*sign*Math.PI/4
+      const name=(front?'DEF-radius.':'DEF-tibia.')+side
+      const limb=boneByName(name),end=boneByName((front?'DEF-fore_hoof.':'DEF-hind_hoof.')+side)
+      const start=local(limb),dir=local(end).sub(start).normalize()
+      const rot=new T.Quaternion().setFromUnitVectors(dir,new T.Vector3(Math.cos(base),-.08,Math.sin(base)).normalize())
+      const q=new T.Quaternion().slerp(rot,spread)
+      const frame=root.getWorldQuaternion(new T.Quaternion()).invert().multiply(limb.parent.getWorldQuaternion(new T.Quaternion()))
+      unposed.set(limb,limb.quaternion.clone())
+      limb.quaternion.premultiply(frame.clone().invert().multiply(q).multiply(frame))
+      limb.updateWorldMatrix(false,true)
+      bend(name,angle,axis)
+      const target=local(limb).lerp(new T.Vector3(.1+.19*Math.cos(base-angle),.71+height,.19*Math.sin(base-angle)),spread)
+      translations.set(limb,limb.position.clone())
+      limb.position.copy(limb.parent.worldToLocal(root.localToWorld(target)))
+      for(const segment of front?['metacarpus','fore_pastern','fore_hoof']:['metatarsus','hind_pastern','hind_hoof']){
+       const child=boneByName('DEF-'+segment+'.'+side)
+       translations.set(child,child.position.clone())
+       child.position.multiplyScalar(1+.65*spread)
+      }
+      limb.updateWorldMatrix(false,true)
+     }
+     bend('DEF-tail_01',(-.89+.09*Math.sin(time*13))*spread)
+     bend('DEF-tail_hair_01',.23*Math.sin(time*17)*spin)
+     bend('DEF-neck_03',.036*Math.sin(time*10)*spin)
+     bend('DEF-ear_01.L',.14*Math.sin(time*20)*spin)
+     bend('DEF-ear_01.R',.14*Math.sin(time*20+.8)*spin)
+    }else if(rubber){
      const {stretch:l,surge,arch}=rubber
      shift('DEF-pelvis',surge-l*.5,0)
      shift('DEF-spine_02',l*.52,.16*arch)
@@ -519,4 +568,25 @@ function makeStable(T,scene,part,asset){
   for(const variant of Object.values(variants))variant.hide()
   return variants
  })
+}
+
+// Four tapering afterimages in one draw call. All visible limbs are still
+// the original skinned legs. No mechanical blades or extra lights.
+function rotorWake(T,root){
+ const vertices=[],rgba=[],faces=[]
+ for(let j=0;j<4;j++)for(let i=0;i<=12;i++){
+  const u=i/12,a=Math.PI/4+j*Math.PI/2+.82*u,base=vertices.length/3
+  for(const [radius,alpha] of [[.47,0],[1.37,.64],[1.78,1],[1.94,0]]){
+   vertices.push(radius*Math.cos(a),0,radius*Math.sin(a))
+   rgba.push(.25,.16,.09,alpha*(1-u)**2)
+  }
+  if(i)for(let k=base;k<base+3;k++)faces.push(k-4,k,k+1,k-4,k+1,k-3)
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(rgba,4))
+ g.setIndex(faces)
+ const mesh=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,depthWrite:false}))
+ mesh.visible=false;mesh.material.forceSinglePass=true;root.add(mesh)
+ return mesh
 }
