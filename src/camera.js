@@ -169,7 +169,7 @@ function gaitCameraOffset(frames,shot){
 function gaitCameraSpec(h,shot,aspect){
  const m=h.x-1.85,{lane,ahead}=shot.offset
  const [cx,cz]=cameraRail(m+ahead,lane),[tx,tz]=cameraRail(m-.28,h.y)
- const cy=shot.key==='helicopter'?6.3:3.05,ty=['tumbleweed','elastic','desync'].includes(shot.key)?1.45:2.02,d=Math.hypot(cx-tx,cy-ty,cz-tz)
+ const cy=shot.key==='helicopter'?6.3:4.3,ty=['tumbleweed','elastic','desync'].includes(shot.key)?1.45:2.02,d=Math.hypot(cx-tx,cy-ty,cz-tz)
  // Constant headroom includes the airborne jockey. Do not chase vertical motion.
  const height=Math.max(5.35,7.8/Math.max(.55,aspect))
  return {cx,cy,cz,tx,ty,tz,fov:2*Math.atan(height/(2*d))*180/Math.PI}
@@ -196,7 +196,7 @@ function stationaryMount(shot,frame){
  const globalFocus=Number.isFinite(shot.focusX),focusM=globalFocus?shot.focusX+(shot.chaosKey==='marbles'?9:shot.chaosKey==='sinkhole'?3:0):h.x
  const m=globalFocus?focusM+16:shot.kind==='Winner'?h.x+9:h.x+Math.min(85,Math.max(25,h.speed*3))
  const [cx,cz]=track(m,shot.kind==='Rail'?12:shot.kind==='Infield'?-37:shot.kind==='Grandstand'?34:shot.kind==='Winner'?12:23)
- return [cx,shot.kind==='Rail'?2.4:shot.kind==='Infield'?4.5:shot.kind==='Grandstand'?10:shot.kind==='Winner'?3.4:shot.chaosKey==='sinkhole'?8:5.5,cz]
+ return [cx,shot.kind==='Rail'?3.8:shot.kind==='Infield'?4.5:shot.kind==='Grandstand'?10:shot.kind==='Winner'?3.4:shot.chaosKey==='sinkhole'?8:5.5,cz]
 }
 // Period television coverage: stationary trackside cameras on tripods and towers.
 function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
@@ -286,7 +286,7 @@ function cameraCarSpec(sample,aspect){
  const center=sample.position,lead=clamp(sample.aim-center,-6,6)
  const [cx,cz]=cameraRail(center+2.5,14.5)
  const [tx,tz]=cameraRail(center+lead,sample.lane*.4)
- const cy=2.7,ty=1.45,distance=Math.hypot(cx-tx,cy-ty,cz-tz)
+ const cy=4.1,ty=1.45,distance=Math.hypot(cx-tx,cy-ty,cz-tz)
  const fov=clamp(2*Math.atan(sample.width/(2*Math.max(.55,aspect)*distance))*180/Math.PI,23,76)
  return {cx,cy,cz,tx,ty,tz,fov}
 }

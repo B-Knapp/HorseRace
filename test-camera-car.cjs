@@ -14,7 +14,8 @@ for(let i=1;i<path.length;i++){
  assert(b.position>=a.position)
  const spec=cameraCarSpec(b,2.1),prev=cameraCarSpec(a,2.1)
  assert(Object.values(spec).every(Number.isFinite))
- assert.equal(spec.cy,2.7)
+ assert.equal(spec.cy,4.1)
+ assert.equal(spec.ty,1.45)
  maxSpeed=Math.max(maxSpeed,Math.hypot(spec.cx-prev.cx,spec.cz-prev.cz)*Hz)
  assert(Math.abs(spec.fov-prev.fov)<2)
 }
@@ -75,6 +76,7 @@ for(const key of Object.keys(specialGaits)){
  for(const aspect of [.7,1.78,3]){
   const spec=gaitCameraSpec(h,shot,aspect)
   assert(Object.values(spec).every(Number.isFinite))
+  assert.equal(spec.cy,key==='helicopter'?6.3:4.3)
   assert.deepEqual(spec,gaitCameraSpec({...h,air:4},shot,aspect))
  }
 }

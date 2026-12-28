@@ -283,8 +283,8 @@ function makeStable(T,scene,part,asset){
    if(rotor){
     shadow.scale.multiplyScalar(1-.33*rotor.height)
     wake.position.set(.1,.63+rotor.height,0)
-    wake.rotation.y=rotor.angle
-    wake.material.opacity=.23*rotor.spin
+    wake.rotation.set(m.roll,rotor.angle,0)
+    wake.material.opacity=.58*rotor.spin
    }
    if(hop)shadow.scale.multiplyScalar(1-.43*hop.height)
    for(const [name,action] of actions){
@@ -570,17 +570,27 @@ function makeStable(T,scene,part,asset){
  })
 }
 
-// Four tapering afterimages in one draw call. All visible limbs are still
-// the original skinned legs. No mechanical blades or extra lights.
+// A broad blurred sweep with a darker hoof streak and a soft sunlit edge.
+// Bake all four trails into one mesh, so replay needs no frame history.
 function rotorWake(T,root){
  const vertices=[],rgba=[],faces=[]
- for(let j=0;j<4;j++)for(let i=0;i<=12;i++){
-  const u=i/12,a=Math.PI/4+j*Math.PI/2+.82*u,base=vertices.length/3
-  for(const [radius,alpha] of [[.47,0],[1.37,.64],[1.78,1],[1.94,0]]){
-   vertices.push(radius*Math.cos(a),0,radius*Math.sin(a))
-   rgba.push(.25,.16,.09,alpha*(1-u)**2)
+ // Radius, elevation, relative opacity and linear colour.
+ const bands=[
+  [.32,.08,0,.17,.085,.04],[.74,.07,.37,.19,.10,.05],
+  [1.10,.04,.62,.23,.12,.06],[1.39,.01,.75,.24,.14,.08],
+  [1.52,0,.56,.42,.28,.16],[1.59,-.01,.71,.24,.14,.08],
+  [1.71,-.025,.98,.078,.047,.033],[1.82,-.035,.93,.07,.045,.034],
+  [1.88,-.03,.49,.43,.34,.24],[1.96,-.02,0,.49,.41,.33]
+ ]
+ const steps=28,n=bands.length
+ for(let j=0;j<4;j++)for(let i=0;i<=steps;i++){
+  const u=i/steps,a=Math.PI/4+j*Math.PI/2+1.92*u,base=vertices.length/3
+  const fade=Math.min(1,u*24)*(1-u)**1.18
+  for(const [radius,y,alpha,r,g,b] of bands){
+   vertices.push(radius*Math.cos(a),y,radius*Math.sin(a))
+   rgba.push(r,g,b,alpha*fade)
   }
-  if(i)for(let k=base;k<base+3;k++)faces.push(k-4,k,k+1,k-4,k+1,k-3)
+  if(i)for(let k=base;k<base+n-1;k++)faces.push(k-n,k,k+1,k-n,k+1,k-n+1)
  }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
