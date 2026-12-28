@@ -3,7 +3,7 @@
 function raceStandings(field,frame,rank,t){
  const finished=new Map(rank.filter(h=>h.time<=t).map(h=>[h.id,h.time]))
  const rows=frame.map((h,id)=>({
-  id,name:field[id].name,gate:field[id].gate,x:h.x,speed:h.speed,energy:h.energy,
+  id,name:field[id].name,country:field[id].country,gate:field[id].gate,x:h.x,speed:h.speed,energy:h.energy,
   time:finished.get(id),state:finished.has(id)?'Finished':h.state,
   riderState:h.riderState||'Mounted',outReason:h.state==='Retired'&&h.sinkDepth>=4.8?'Sinkhole':null,out:!finished.has(id)&&h.state==='Retired'
  }))

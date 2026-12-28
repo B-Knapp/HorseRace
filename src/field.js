@@ -86,3 +86,31 @@ function createField(random=Math.random,wardrobeMode=costumePreview(),profiles=n
   return {...r,id,gate:gates[id],profileKey,profile,style:profile.style,rating:.475+(profile.speed/100-.5)*1.65,corner:profile.cornering/100,stride:profile.stride}
  }),wardrobeMode)
 }
+
+// Presentation-only nationalities. A separate seeded shuffle avoids consuming
+// any draws from the race, roster or pricing random streams.
+const racerCountries=Object.freeze({
+ GB:'United Kingdom',IE:'Ireland',NL:'Netherlands',JP:'Japan',AU:'Australia',ZA:'South Africa',
+ US:'United States',NO:'Norway',FR:'France',DE:'Germany',IT:'Italy',SE:'Sweden',
+ FI:'Finland',DK:'Denmark',CH:'Switzerland',PL:'Poland'
+})
+function createCountries(profiles){
+ let seed=0x375bd4a9
+ for(const key of profileKeys()){
+  const p=profiles[key]
+  for(const value of [p.stride,...Object.keys(profileStats).map(s=>p[s])])seed=Math.imul(seed^Math.floor(value*1e6),16777619)>>>0
+ }
+ const deck=Object.keys(racerCountries),result={}
+ for(const key of profileKeys()){
+  if(!deck.length)deck.push(...Object.keys(racerCountries))
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  result[key]=deck.splice(Math.floor(seed/4294967296*deck.length),1)[0]
+ }
+ return result
+}
+function validCountries(countries){
+ return !!countries&&profileKeys().every(key=>Object.hasOwn(racerCountries,countries[key]))
+}
+function assignCountries(field,countries){
+ return field.map(h=>({...h,country:countries[h.profileKey]}))
+}

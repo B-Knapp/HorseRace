@@ -14,9 +14,11 @@ function showStandings(show){
  profileExpanded=false
  const profile=$('runnerProfile'),toggle=$('profileToggle');if(profile)profile.hidden=true
  if(toggle){toggle.hidden=true;toggle.textContent='Show stats & attributes';toggle.setAttribute('aria-expanded','false')}
- $('bettypes').hidden=show;$('card').hidden=show;$('stakeLabel').hidden=show;$('standings').hidden=!show
+ $('bettypes').hidden=show;$('card').hidden=show;$('stakeLabel').hidden=show;$('standings').hidden=true;const live=$('liveRacePanel');if(live)live.hidden=!show
  lastStatsTime=-Infinity;lastStatsPhase=-1
 }
+let liveStatsHTML={}
+function livePanelHTML(id,html){if(liveStatsHTML[id]!==html){$(id).innerHTML=html;liveStatsHTML[id]=html}}
 function renderStandings(frame,t,force=false){
  if(!force&&lastStatsPhase===phase&&t>=lastStatsTime&&t-lastStatsTime<.15)return
  lastStatsPhase=phase;lastStatsTime=t
@@ -24,15 +26,31 @@ function renderStandings(frame,t,force=false){
  $('mode').textContent=(phase===2?'OFFICIAL ORDER':phase===3?'REPLAY STANDINGS':'LIVE STANDINGS')+' • '+stats.running+' running / '+stats.done+' finished / '+stats.outs+' out'
  const status=h=>h.out?'OUT / DNF'+(h.outReason?' · '+h.outReason:''):h.state==='Finished'?'Finished'+(h.riderState==='Mounted'?'':' / riderless'):h.riderState!=='Mounted'&&h.state!=='Waiting for jockey'?h.state+' / '+(h.riderState==='Left behind'?'Riderless':h.riderState):h.state
  const stateClass=h=>h.out?'state-out':h.state==='Finished'?'state-finished':['Falling','Down','Recovering','Rearing','Stumbling','Temper tantrum','Backing away','Swerving out','Swerving in','Sliding on marbles','Bounced off tunnel','Full thrust','Sputtering engine','Erratic thrust','Spectacular kick','Glancing kick','Small shove','Piano bonk','Narrow escape','Glancing blow','Dodging falling object','Abducted','Being milked','Milking attendant approaching','Caught in tractor beam','Yielding to sheep','Skirting sinkhole','Scrambling around sinkhole','Falling into sinkhole','Approaching loop','Looping the loop',...Object.values(chaosDefinitions).flatMap(e=>e.outcomes||[])].includes(h.state)?'state-incident':''
- $('standingsRows').innerHTML=stats.rows.map(h=>{
-  const c=(h.position===1&&h.x>0?' race-lead':'')+(tickets.some(b=>b?.runner===h.id)?' bet-row':'')
-  const pos=h.position==='DNF'?'DNF':h.x===0&&t<.1?'—':h.position
-  const gap=h.x===0&&t<.1?'—':h.gap,energy=Math.round(h.energy)
-  return '<tr class="'+c+'"><td>'+pos+'</td><td class="runner-name"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+'</td><td class="'+stateClass(h)+'">'+status(h)+'</td><td class="numeric">'+gap+'</td><td class="numeric">'+(h.out||h.time!==undefined?'—':Math.round(h.speed*3.6))+'</td><td class="numeric stamina-col">'+(h.out||h.time!==undefined?'—':energy+'% <span class="energy '+(energy<25?'energy-low':'')+'"><span style="width:'+energy+'%"></span></span>')+'</td></tr>'
- }).join('')
+ const official=phase===2,live=$('liveRacePanel')
+ $('standings').hidden=!official
+ if(live)live.hidden=official
+ if(official){
+  $('standingsRows').innerHTML=stats.rows.map(h=>{
+   const c=(h.position===1?' race-lead':'')+(tickets.some(b=>b?.runner===h.id)?' bet-row':'')
+   return '<tr class="'+c+'"><td>'+h.position+'</td><td class="runner-name"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+countryFlag(h.country)+broadcastEscape(h.name)+'</td><td class="'+stateClass(h)+'">'+broadcastEscape(status(h))+'</td><td class="numeric">'+h.gap+'</td></tr>'
+  }).join('')
+  return
+ }
+ if(!live)return
+ const distance=Math.max(0,Math.ceil(DISTANCE-Math.max(0,...frame.map(h=>h.x))))
+ const lap=Math.min(2,1+Math.floor((DISTANCE-distance)/LAP))
+ livePanelHTML('liveRaceSummary','<div class="live-stat"><small>RACE TIME</small><b>'+raceClock(t)+'</b></div><div class="live-stat"><small>LAP</small><b>'+lap+' / 2</b></div><div class="live-stat"><small>REMAINING</small><b>'+distance+' m</b></div><div class="live-stat"><small>FIELD</small><b>'+stats.running+' running · '+stats.done+' finished · '+stats.outs+' out</b></div>')
+ // Only report states visible in this frame; never consult a future event.
+ const incidents=stats.rows.filter(h=>h.out||stateClass(h)==='state-incident'||h.riderState!=='Mounted'&&h.time===undefined)
+ livePanelHTML('liveRaceIncidents','<b class="panel-label">TRACK UPDATE</b>'+(incidents.length?incidents.map(h=>'<div class="live-note"><span class="mini-silk" style="background:'+colors[h.id]+'">'+(h.id+1)+'</span>'+countryFlag(h.country)+'<span>'+broadcastEscape(h.name)+'</span><span class="'+stateClass(h)+'">'+broadcastEscape(status(h))+'</span></div>').join(''):'<div class="live-neutral">No active incidents</div>'))
+ livePanelHTML('liveRaceTickets','<b class="panel-label">PLAYER TICKETS</b>'+session.players.map((p,i)=>{
+  const b=tickets[i],h=b?field[b.runner]:null
+  return '<div class="live-note"><span>'+broadcastEscape(p.name)+'</span>'+(h?'<span class="mini-silk" style="background:'+colors[h.id]+'">'+(h.id+1)+'</span>'+countryFlag(h.country)+'<span>'+broadcastEscape(h.name)+'</span><span>'+markets[b.market]+' · '+fmt(b.stake)+' cr</span>':'<span>Passed</span>')+'</div>'
+ }).join(''))
+
 }
 let theaterState=-1
-let cameraPath=[],cameraMode='moving';
+let cameraPath=[],cameraMode='split';
 const cameraSelector=$('cameraMode'),compareButton=$('cameraCompare')
 if(cameraSelector){cameraSelector.value=cameraMode;cameraSelector.onchange=()=>{cameraMode=cameraSelector.value;overview=false}}
 if(compareButton)compareButton.onclick=()=>{if(phase===2&&race){overview=false;startReplay({kind:'Comparison',from:0,to:race.endTime})}else if(phase===3&&replayClip?.kind==='Comparison'){start=performance.now()}}
@@ -92,7 +110,7 @@ function turn(){
  select(0);renderPlayers()
 }
 async function openRace(){
- num=session.raceNumber+1;phase=0;choice=0;market=0;field=createField(Math.random,costumePreview(),session.profiles);race=null;ready=false;pricing=true;overview=false;paradeStart=performance.now()
+ num=session.raceNumber+1;phase=0;choice=0;market=0;field=assignCountries(createField(Math.random,costumePreview(),session.profiles),session.countries);race=null;ready=false;pricing=true;overview=false;paradeStart=performance.now()
  gateShot={kind:'Start'};winnerShot={kind:'Finish'};replayClip=replayShot=null;halfwaySplit=null;broadcastPresentation=null;photoController?.reset();$('photoPanel').hidden=true;$('photoButton').hidden=true
  tickets=session.players.map(p=>p.balance>0?undefined:null);outcomes=[];activePlayer=nextPlayer(session,tickets)
  $('stake').disabled=true;showStandings(false);$('skipBet').hidden=true
@@ -107,7 +125,7 @@ async function openRace(){
 function select(id){
  if(phase||!ready||activePlayer<0)return
  choice=id;marketUI(false)
- $('card').innerHTML=field.map(h=>'<button class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+h.name+' <small>G'+(h.gate+1)+' · '+h.style+(h.costume?' · '+costumeLabel(h.costume):'')+'</small><em>'+h.odds[market].toFixed(2)+'</em></button>').join('')
+ $('card').innerHTML=field.map(h=>'<button class="'+(choice===h.id?'pick':'')+'" onclick="select('+h.id+')"><i style="background:'+colors[h.id]+'">'+(h.id+1)+'</i>'+countryFlag(h.country)+'<span class="bet-runner-name">'+h.name+'</span> <small>G'+(h.gate+1)+' · '+h.style+(h.costume?' · '+costumeLabel(h.costume):'')+'</small><em>'+h.odds[market].toFixed(2)+'</em></button>').join('')
  renderRunnerProfile()
  $('ticket').textContent=markets[market]+' · '+field[id].name+' · Return '+fmt(Math.round(+$('stake').value*field[id].odds[market]))+' cr'
 }
@@ -118,7 +136,7 @@ function renderRunnerProfile(){
  const expanded=available&&profileExpanded
  toggle.hidden=!available;toggle.textContent=expanded?'Hide stats & attributes':'Show stats & attributes'
  toggle.setAttribute('aria-expanded',String(expanded));panel.hidden=!expanded
- if(expanded)panel.innerHTML='<strong>'+h.name+' · '+h.style+'</strong><div>'+Object.entries(profileStats).map(([key,label])=>'<span><small>'+label+'</small><b>'+h.profile[key]+'</b><i><i style="width:'+h.profile[key]+'%"></i></i></span>').join('')+'</div>'
+ if(expanded)panel.innerHTML='<strong>'+countryFlag(h.country)+h.name+' · '+h.style+'</strong><div>'+Object.entries(profileStats).map(([key,label])=>'<span><small>'+label+'</small><b>'+h.profile[key]+'</b><i><i style="width:'+h.profile[key]+'%"></i></i></span>').join('')+'</div>'
 }
 const profileToggle=$('profileToggle')
 if(profileToggle)profileToggle.onclick=()=>{if(phase===0&&ready&&activePlayer>=0){profileExpanded=!profileExpanded;renderRunnerProfile()}}
@@ -188,6 +206,7 @@ function recordedFrame(race,t){
   return out
  })
 }
+const liveLeaderboard=typeof createLeaderboard==='function'?createLeaderboard():null
 function tick(now){
  let frame=initial(field),t=0,remaining=0,parade=null
  broadcastPresentation=null
@@ -226,9 +245,10 @@ function tick(now){
  if(compareButton){compareButton.hidden=!draw3||(phase!==2&&!comparison);compareButton.textContent=comparison?'Restart race comparison':'Compare camera replay'}
  if(overview&&phase!==3&&(!broadcastPresentation||broadcastPresentation.kind==='parade'))graphics.camera='Course overview'
  renderBroadcast(graphics)
+ liveLeaderboard?.update({phase,t,race,field,frame,remaining})
  if(phase)renderStandings(frame,t)
  const h=frame[choice]
- $('telemetry').textContent=phase?field[choice].name+'  /  '+h.state+'  /  '+Math.round(h.speed*3.6)+' km/h  /  '+Math.round(h.energy)+'% stamina':'G1 is the inside gate • Draw changes each race'
+ $('telemetry').textContent=phase?'':'G1 is the inside gate • Draw changes each race'
  ;(draw3||flat)(xs,lead,t,frame,remaining)
  if(typeof theaterControls==='function'&&theaterState!==phase){theaterState=phase;theaterControls()}
  if(typeof raceAudio!=='undefined'&&!draw3)raceAudio?.tick({phase,t,remaining,race,presentation:broadcastPresentation,cam:null,betting:!!session})
