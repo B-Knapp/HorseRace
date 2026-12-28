@@ -79,6 +79,8 @@ async function init3(asset){
  const gate=makeStartingGate(T,s,part),attendants=makeGateAttendants(T,s,part,spectatorModels)
  const horses=makeStable(T,s,part,asset)
  const dust=makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s,houndPack)
+ // Precompile only the two UFO groups against the race lighting before playback.
+ chaosVisuals.warmUfo(r,cam).catch(error=>console.warn('UFO shader warm-up skipped',error))
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
  const gaitAt=recordedGaitSampler(asset.akhal?new URLSearchParams(location.search).get('gait'):'none',directGaits)
  function placeRecorded(active,h,i,time,wardrobeTime=time){

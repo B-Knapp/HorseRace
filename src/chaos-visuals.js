@@ -254,8 +254,10 @@ function makeChaosVisuals(T,scene,houndPack=null){
    const burst=mesh(fx,new T.TorusGeometry(1,.055,8,36),glowMaterial(0xff6527,.8),0,1.25,0,1,1,1);burst.rotation.x=Math.PI/2
    const streaks=[]
    for(let i=0;i<9;i++)streaks.push(ell(fx,glowMaterial(0xaaff35,.5),0,0,0,.45,.045,.045))
-   const light=new T.PointLight(0x72ff23,0,8,2);light.position.set(0,1.5,0);fx.add(light)
-   ufo={ship,rim,core,rings,fx,halo,chargeRing,burst,streaks,light}
+   // A transient PointLight changes the shader key for every lit mesh.
+   // Keep the release flash local to the runner, even in split-screen.
+   const flash=ell(fx,glowMaterial(0xff6926,.2),0,1.34,0,1.82,1.55,1.12)
+   ufo={ship,rim,core,rings,fx,halo,chargeRing,burst,streaks,flash}
   }else if(key==='milk'){
    attendant=human(g)
    pail=new T.Group();g.add(pail)
@@ -299,12 +301,20 @@ function makeChaosVisuals(T,scene,houndPack=null){
  }
  function place(group,m,lane,height=0){const [x,z,yaw]=track(m,lane);group.position.set(x,height,z);group.rotation.set(0,yaw,0)}
  const v=new T.Vector3(),q=new T.Quaternion(),offset=new T.Vector3()
- return {draw(recording,t,frame,variants){
+ // Scheduling draws without replacement. Reuse one hidden saucer across
+ // races and replays, regardless of its index in the recorded incidents.
+ const saucer=build('ufo')
+ cache.set('ufo',saucer)
+ function warmUfo(renderer,camera){
+  return Promise.all([saucer.g,saucer.ufo.fx].map(group=>
+   renderer.compileAsync(group,camera,scene)))
+ }
+ return {warmUfo,draw(recording,t,frame,variants){
   for(const p of cache.values()){p.g.visible=false;if(p.ufo)p.ufo.fx.visible=false}
   const effects=activeChaos(recording,t).filter(e=>e.key!=='hounds')
   for(const e of recording?.incidents||[])if(e.key==='hounds'&&t>=houndWindow(e,0).entryStart&&t<houndWindow(e,2).leaveEnd)effects.push(e)
   for(const e of effects){
-   const key=['hounds','ufo'].includes(e.key)?e.key+':'+e.uid:e.key
+   const key=e.key==='hounds'?e.key+':'+e.uid:e.key
    let p=cache.get(key);if(!p){p=build(e.key);cache.set(key,p)}
    const {g}=p,age=t-e.start,h=e.target===null?null:frame[e.target],n=e.target===null?null:variants[e.target]
    if(h&&e.key!=='hounds'&&(h.state==='Finished'||h.state==='Retired'))continue
@@ -384,8 +394,9 @@ function makeChaosVisuals(T,scene,houndPack=null){
       streak.visible=u.charge>.01;streak.position.set(-.6-4.7*q,1.25+.70*Math.sin(theta+q),.64*Math.cos(theta+q))
       streak.scale.set(.48+q*.8,.04,.04);streak.material.opacity=.58*u.charge*(1-q)
      }
-     f.light.color.setHex(u.charge>.01?0x82ff30:0xff5a26);f.light.intensity=9*u.charge+4*u.eject
-    }else f.light.intensity=0
+     f.flash.material.color.setHex(u.charge>.01?0x82ff30:0xff5a26)
+     f.flash.material.opacity=.13*u.charge+.24*u.eject
+    }
    }else if(e.key==='milk'){
     const after=t-e.impact,hold=e.outcome==='Interrupted milking'?2.6:e.outcome==='Full milk pail'?5.1:4
     const entering=motionEase(0,2.1,age),leaving=motionEase(hold,hold+2,after)

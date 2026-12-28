@@ -41,6 +41,15 @@ for(const [outcome,hold] of [['Rejected specimen',2.9],['Alien turbo charge',4.2
  }
  if(T){
   const scene=new T.Scene(),visuals=makeChaosVisuals(T,scene)
+  const prepared=[],camera=new T.PerspectiveCamera()
+  visuals.warmUfo({compileAsync(group,cam,target){
+   assert.equal(cam,camera);assert.equal(target,scene);assert(!group.visible)
+   prepared.push(group)
+  }},camera)
+  assert.equal(prepared.length,2)
+  const meshes=[]
+  scene.traverse(o=>{assert(!o.isLight);if(o.isMesh)meshes.push(o.uuid)})
+  assert(meshes.length>0)
   const draw=t=>visuals.draw(race,t,[h(t)],[])
   draw(start+.8);assert.equal(scene.children.length,2)
   const [fx,ship]=scene.children;assert(!fx.visible&&ship.visible)
@@ -48,6 +57,11 @@ for(const [outcome,hold] of [['Rejected specimen',2.9],['Alien turbo charge',4.2
   draw(release+.5);assert.equal(fx.visible,outcome==='Alien turbo charge')
   scene.traverse(obj=>assert([...obj.position.toArray(),...obj.scale.toArray(),...obj.quaternion.toArray()].every(Number.isFinite)))
   draw(end+.1);assert(!fx.visible&&!ship.visible)
+  visuals.draw({...race,incidents:[{...e,uid:4}]},start+.8,[h(start+.8)],[])
+  const seen=[]
+  scene.traverse(o=>{assert(!o.isLight);if(o.isMesh)seen.push(o.uuid)})
+  assert.deepEqual(seen,meshes)
+  assert(ship.visible&&!fx.visible)
   draw(start+.8);assert(!fx.visible&&ship.visible)
  }
  assert.equal(JSON.stringify(race),saved)
