@@ -1,6 +1,6 @@
 // The first gait owns the rest of this runner's race. Playback reads the
 // individual crossing from the recording, never the leader or a clip timer.
-const gaitLabFinish={shuffle:200/16,sprint:(200+2*1.53)/18}
+const gaitLabFinish={kangaroo:200/16,shuffle:200/16,sprint:(200+2*1.53)/18}
 const gaitLanding=1.9
 function gaitClock(time,finish){
  const elapsed=Math.max(0,time),after=Math.max(0,elapsed-finish)
@@ -58,10 +58,36 @@ function uprightSprintPreview(time,stride,finish=gaitLabFinish.sprint){
  return h
 }
 
+// The hind legs share a single spring. Fit complete hops to the recorded
+// crossing so recovery always starts on a two-hoof landing, even on replay.
+function kangarooPreview(time,stride,finish=gaitLabFinish.kangaroo){
+ const {elapsed:t,after}=gaitClock(time,finish)
+ const {shuffle:base,...h}=shufflePreview(t,stride,finish)
+ const start=1.42,span=finish-start
+ const period=Number.isFinite(span)&&span>1?span/Math.round(span/.64):.64
+ const cycles=Math.max(0,Math.min(t,finish)-start)/period
+ const phase=t>=finish?0:cycles%1
+ const drive=motionEase(1.12,start,t)*(1-motionEase(0,.38,after))
+ const arc=motionClamp((phase-.27)/.73),flight=4*arc*(1-arc)
+ const landing=t>=finish?after/period:phase
+ const load=motionEase(0,.12,landing)*(1-motionEase(.12,.27,landing))
+ const push=motionEase(.12,.27,phase)*(1-motionEase(.27,.57,phase))
+ const tuck=motionEase(.29,.61,phase)*(1-motionEase(.64,.94,phase))
+ // Reach ahead to land, sweep back through takeoff, then gather in flight.
+ const sweep=1-2*motionEase(0,.27,phase)+2*motionEase(.32,.96,phase)
+ const recoil=Math.sin(2*Math.PI*(phase-.07))
+ h.kangaroo={...base,yaw:0,turn:0,stroke:0,step:0,paw:0,nod:0,dance:drive,
+  compression:load*drive,push:push*drive,tuck:tuck*drive,sweep:sweep*drive,
+  height:(.84*flight+.16*tuck)*drive,recoil:recoil*drive,
+  stage:t<.8?'Gather':t<start?'Rise':t>=finish?(after<1.13?'Land':'Recover'):
+   phase<.12?'Compress':phase<.27?'Push off':arc<.5?'Bound':'Reach'}
+ return h
+}
+
 // Use the recorded break as a visual seed. Neither the simulation nor pricing
 // consumes extra random draws. Rebuilding a replay makes the same selection.
 const SPECIAL_GAIT_CHANCE=.80, ADDITIONAL_GAIT_CHANCE=.45
-const specialGaits=Object.freeze({sprint:uprightSprintPreview,shuffle:shufflePreview})
+const specialGaits=Object.freeze({kangaroo:kangarooPreview,sprint:uprightSprintPreview,shuffle:shufflePreview})
 function recordedGaitPlan(recording,key){
  const frames=recording.frames,plan=new Map()
  if(key==='none'||!frames.length)return plan
@@ -111,9 +137,14 @@ function recordedGaitSampler(key){
   const sample=specialGaits[plan.key]
   if(time<start||time>=finish+gaitLanding||h.state==='Retired'||h.sinkDepth>0||h.fallPose>0||h.riderBlend>0)return h
   const pose=sample(time-start,stride,finish-start)
-  const gait=pose.sprint||pose.shuffle
+  const gait=pose[plan.key]
   // Keep recorded progress, rider state, energy and stride phase intact.
   gait.gallopSpeed*=h.speed/(stride*2)
-  return {...h,shuffle:pose.shuffle,sprint:pose.sprint,rearPose:pose.rearPose}
+  const result={...h,[plan.key]:gait,rearPose:pose.rearPose}
+  if(pose.kangaroo){
+   const intent=h.motion||motionIntent(h)
+   result.motion={...intent,pull:motionMix(intent.pull,1,gait.brace),drive:intent.drive*(1-gait.brace)}
+  }
+  return result
  }
 }

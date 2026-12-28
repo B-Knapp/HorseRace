@@ -49,8 +49,23 @@ for(let i=0;i<=240;i++){
   assert.equal(h.sprint.paw,-h.sprint.swing)
  }
 }
-for(const key of ['sprint','shuffle']){
- const preview=key==='sprint'?sprint:at,finish=gaitLabFinish[key]
+const hop=t=>kangarooPreview(t,7).kangaroo
+const period=(gaitLabFinish.kangaroo-1.42)/17
+const bound=p=>hop(1.42+(4+p)*period)
+assert(bound(.12).compression>.99&&bound(.12).height===0)
+assert(bound(.27).push>.99)
+assert(bound(.64).height>.95&&bound(.64).tuck>.99)
+assert(bound(.94).sweep>.98)
+assert.equal(hop(12.5).height,0)
+assert(hop(12.58).compression>.8)
+for(let i=0;i<1440;i++){
+ const t=i/100,q=hop(t)
+ assert.equal(q.yaw,0)
+ assert(Math.abs(q.height-hop(t+.01).height)<.09)
+ assert.equal(q.travel,16*t)
+}
+for(const key of Object.keys(specialGaits)){
+ const preview=t=>specialGaits[key](t,7),finish=gaitLabFinish[key]
  assert(Math.abs(preview(finish)[key].travel-200)<1e-6)
  assert(preview(finish)[key].lift>.9)
  assert.equal(preview(finish+gaitLanding)[key].lift,0)
@@ -72,7 +87,7 @@ for(const key of ['sprint','shuffle']){
 }
 // Replays are order independent, even with simultaneous gaits.
 let activeRaces=0,multiple=0,maxCount=0
-const counts={sprint:0,shuffle:0},ids=new Set()
+const counts={sprint:0,shuffle:0,kangaroo:0},ids=new Set()
 for(let seed=1;seed<=10000;seed++){
  const row=x=>Array.from({length:8},(_,i)=>({x,y:i,species:i===7?'cow':'horse',riderState:i===6?'Chasing':'Mounted',speed:16}))
  const frames=[row(0),...Array(45).fill(row(40+seed/1000)),row(951)]
@@ -95,6 +110,7 @@ for(let seed=1;seed<=10000;seed++){
  }
 }
 assert.equal(ids.size,6)
+assert(Math.abs(counts.kangaroo/(counts.sprint+counts.shuffle+counts.kangaroo)-1/3)<.025)
 assert.equal(maxCount,Object.keys(specialGaits).length)
 assert(Math.abs(activeRaces/10000-.80)<.02)
 assert(Math.abs(multiple/activeRaces-.45)<.03)
@@ -102,7 +118,7 @@ assert(Math.abs(counts.sprint/(counts.sprint+counts.shuffle)-.5)<.03)
 console.log({activeRaces,multiple,maxCount})
 console.log(counts)
 let phase,location,document,Option
-for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint']){
+for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo']){
  phase=0;location={search:link};const nodes={}
  const element=()=>({classList:{toggle(k,v){this[k]=v}},after(child){this.next=child},add(){},setAttribute(k,v){this[k]=v}})
  document={createElement:element,getElementById:id=>nodes[id]??=element()}
@@ -118,5 +134,5 @@ for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint']){
  button.onclick();phase=1;assert.equal(lab.update(),false)
  assert.equal(button.hidden,true)
 }
-console.log('Animation lab controls, frame stepping, playback, links, automatic exit and shuffle curves passed')
+console.log('Animation lab controls, frame stepping, playback, links, automatic exit and all three gait curves passed')
 `)

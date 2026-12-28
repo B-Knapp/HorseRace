@@ -48,13 +48,14 @@ function createAnimationLab(T,scene,canvas,akhal){
  </div>`
  const select=$('labMotion'),seek=$('labSeek'),zoom=$('labZoom')
  if(akhal){
+  select.add(new Option('Kangaroo','kangaroo'))
   select.add(new Option('Upright Sprint','sprint'))
   select.add(new Option('Sideways Shuffle','shuffle'))
  }
- const upright=()=>select.value==='sprint'||select.value==='shuffle'
+ const upright=()=>Object.hasOwn(specialGaits,select.value)
  motionPreviews.forEach(([label],i)=>{if(i!==7&&i!==8)select.add(new Option(label,i))})
  const link=new URLSearchParams(location.search).get('lab')
- select.value=link==='rear'||!akhal?'12':link==='shuffle'?'shuffle':'sprint'
+ select.value=link==='rear'||!akhal?'12':Object.hasOwn(specialGaits,link)?link:'sprint'
  const grid=new T.GridHelper(16,32,0xdaf4ee,0xdaf4ee)
  grid.position.y=.042;grid.material.transparent=true;grid.material.opacity=.48;grid.material.depthWrite=false
  scene.add(grid)
@@ -100,9 +101,9 @@ function createAnimationLab(T,scene,canvas,akhal){
   e.preventDefault();zoom.value=+zoom.value*Math.exp(-e.deltaY*.001)
  },{passive:false})
  function draw(runner,stride){
-  const time=clock.tick(now()),shuffle=select.value==='shuffle'
-  const h=select.value==='sprint'?uprightSprintPreview(time,stride):shuffle?shufflePreview(time,stride):motionPreview(+select.value,Math.min(time,clock.duration-1e-6),stride)
-  const q=h.sprint||h.shuffle,angle=q?.yaw||0
+  const time=clock.tick(now())
+  const h=upright()?specialGaits[select.value](time,stride):motionPreview(+select.value,Math.min(time,clock.duration-1e-6),stride)
+  const q=h[select.value],angle=q?.yaw||0
   runner.root.rotation.set(0,angle,0)
   runner.root.position.set(.74*(Math.cos(angle)-1),0,-.74*Math.sin(angle))
   runner.pose(h,stride,time)
@@ -126,13 +127,13 @@ function createAnimationLab(T,scene,canvas,akhal){
  }
  function camera(cam,tall){
   const shuffle=select.value==='shuffle',rear=upright()||select.value==='12',incident=+select.value>=16
-  const x=shuffle?-.38:incident?-.48:0,y=rear?1.84:incident?1.13:tall?1.85:1.48,z=incident?.45:0
-  const d=Math.max(rear?7.65:tall?7.35:6.35,(incident?10:9)/cam.aspect)/+zoom.value
+  const x=shuffle?-.38:incident?-.48:0,y=select.value==='kangaroo'?2.05:rear?1.84:incident?1.13:tall?1.85:1.48,z=incident?.45:0
+  const d=Math.max(select.value==='kangaroo'?8.35:rear?7.65:tall?7.35:6.35,(incident?10:9)/cam.aspect)/+zoom.value
   cam.fov=32;cam.updateProjectionMatrix()
   cam.position.set(x+d*Math.sin(yaw)*Math.cos(elev),y+d*Math.sin(elev),z+d*Math.cos(yaw)*Math.cos(elev))
   cam.lookAt(x,y,z)
  }
- setOpen(link==='rear'||link==='shuffle'||link==='sprint')
+ setOpen(link==='rear'||Object.hasOwn(specialGaits,link))
  return {draw,camera,get horseOnly(){return upright()},update(){
   if(active&&phase!==0)setOpen(false)
   button.hidden=phase!==0

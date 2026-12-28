@@ -190,7 +190,8 @@ function makeStable(T,scene,part,asset){
    unposed.clear()
    // Blending between gallop and upright poses is independent of ground speed.
    const sprint=isAkhal?h.sprint:null
-   const upright=sprint||(isAkhal?h.shuffle:null)
+   const hop=isAkhal?h.kangaroo:null
+   const upright=hop||sprint||(isAkhal?h.shuffle:null)
    const m=runnerMotion(upright?{...h,speed:upright.gallopSpeed}:h,id,time)
    const age=h.rearAge??h.motion?.rearAge
    const rear=upright||(isAkhal&&Number.isFinite(age)?rearChoreography(age,id):null)
@@ -213,6 +214,17 @@ function makeStable(T,scene,part,asset){
      m.handY+=.055*upright.paw
      m.headYaw-=.48*upright.turn
      m.bounce+=.028*upright.nod
+     if(hop){
+      const {compression,push,tuck,recoil,dance}=hop
+      m.pitch-=.23*dance+.14*compression-.07*push+.07*tuck
+      // The rider sinks into the stirrups on impact, then floats off the seat.
+      m.bounce+=.18*tuck+.045*push-.046*compression
+      m.hipX+=.058*dance+.06*tuck
+      m.lean+=.15*compression-.045*tuck+.055*recoil
+      m.headPitch+=.12*dance-.10*recoil
+      m.grip+=.06*dance-.055*tuck
+      m.handY+=.055*recoil
+     }
      if(sprint){
       m.pitch-=.075*sprint.dance
       m.lean+=.23*sprint.dance
@@ -231,6 +243,7 @@ function makeStable(T,scene,part,asset){
    if(isBuffalo){m.mountWidth=.56;m.lean=Math.min(m.lean,.72);m.bounce*=.58;m.pitch*=.58}
    if(isDeer){m.lean=Math.min(m.lean,isStag?.48:.65);m.grip=Math.min(m.grip,isStag?.48:.51);m.handY=Math.min(m.handY,.20)}
    shadow.visible=!(h.sinkDepth>0);shadow.scale.set(1+.04*m.fall,1+.64*m.fall,1);shadow.position.z=-.44*m.fall;shadow.position.y=.035-(h.air||0)
+   if(hop)shadow.scale.multiplyScalar(1-.43*hop.height)
    for(const [name,action] of actions){
     const d=action.getClip().duration
     if(isAkhal){const sample=akhalGaitSample(name,d,m,upright?motionMix(time,1.5,upright.brace):time,id);action.time=sample.time;action.setEffectiveWeight(sample.weight);continue}
@@ -264,6 +277,18 @@ function makeStable(T,scene,part,asset){
      const lateral=upright&&new T.Vector3(1,0,0).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
      for(const side of ['L','R']){
       const sign=side==='L'?1:-1
+      if(hop){
+       const {compression,push,tuck,sweep,dance,recoil}=hop
+       const foldHind=.21*load+.11*settle+.09*lift+.42*compression+.38*tuck-.16*push
+       bend('DEF-femur.'+side,-.85*lift+foldHind+.43*sweep+.36*dance)
+       bend('DEF-tibia.'+side,-.12*lift-1.85*foldHind)
+       bend('DEF-metatarsus.'+side,.03*lift+.85*foldHind-.16*push)
+       bend('DEF-humerus.'+side,.60*fold+.14*reach+.055*recoil)
+       bend('DEF-radius.'+side,-.23*fold+.055*recoil)
+       bend('DEF-metacarpus.'+side,-2.13*fold-.10*recoil)
+       bend('DEF-fore_pastern.'+side,-.37*fold)
+       continue
+      }
       const up=upright?Math.max(0,-sign*upright.step)**2:0
       const step=paw*(side==='L'?1:-1)
       // The recovering leg folds at the hock as the opposite arm drives forward.
@@ -285,7 +310,17 @@ function makeStable(T,scene,part,asset){
      bend('DEF-neck_02',-.23*lift+.075*load-.065*settle-(sprint?.16*sprint.dance:0))
      bend('DEF-neck_04',-.20*lift+(sprint?0:.06*paw)+(upright?.105*upright.nod:0))
      bend('DEF-head',-.18*lift+.09*load-.08*settle)
+     if(hop){
+      bend('DEF-head',.09*hop.recoil)
+      bend('DEF-tail_01',-1.45*lift+.16*hop.recoil)
+      bend('DEF-tail_03',-.19*lift-.22*hop.recoil)
+     }
      const correction=contact.sub(stance())
+     if(hop){
+      // Let the feet sweep relative to the body without dragging the saddle back.
+      correction.x=motionMix(correction.x,.08,hop.dance)
+      correction.y+=hop.height
+     }
      if(upright)correction.y+=upright.dance*Math.abs(local(hindFeet[0]).y-local(hindFeet[1]).y)*.5
      if(sprint){
       // Keep the body moving smoothly as support changes from hoof to hoof.
