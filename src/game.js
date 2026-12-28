@@ -259,10 +259,12 @@ function tick(now){
  let xs=frame.map(h=>h.x),lead=Math.max(...xs)
  if(phase===1){const label=remaining?(broadcastPresentation?.secured?'At the gate…':'Loading stalls…'):'Racing…';if($('go').textContent!==label)$('go').textContent=label}
  const comparison=phase===3&&replayClip?.kind==='Comparison'
- currentShot=phase===3?(comparison?broadcastShot(shotPlan,t,lead):replayShot):phase===2?winnerShot:phase===1&&!remaining?broadcastShot(shotPlan,t,lead):gateShot
+ const feed=(phase===1&&!remaining||comparison)&&!overview&&cameraMode!=='stationary'?courseCoverage(shotPlan,cameraPath):shotPlan
+ currentShot=phase===3?(comparison?broadcastShot(feed,t,lead):replayShot):phase===2?winnerShot:phase===1&&!remaining?broadcastShot(feed,t,lead):gateShot
  const graphics=broadcastInfo({phase,t,race,field,frame,number:num,remaining,clip:replayClip,shot:currentShot,split:halfwaySplit,parade,loading:broadcastPresentation?.kind==='gate'?broadcastPresentation:null,bettingOpen:ready&&activePlayer>=0,enclosure:broadcastPresentation?.kind==='enclosure'})
  if(comparison){graphics.status='REPLAY';graphics.clockLabel='RACE TIME'}
  if((phase===1&&!remaining||comparison)&&!overview&&movingShot(currentShot)&&cameraMode!=='stationary')graphics.camera='Camera car'
+ if(currentShot.kind==='Approach')graphics.camera='Low rail camera'
  if(cameraSelector){cameraSelector.hidden=!draw3;cameraSelector.disabled=phase===3&&!comparison}
  if(compareButton){compareButton.hidden=!draw3||(phase!==2&&!comparison);compareButton.textContent=comparison?'Restart race comparison':'Compare camera replay'}
  if(overview&&phase!==3&&(!broadcastPresentation||broadcastPresentation.kind==='parade'))graphics.camera='Course overview'

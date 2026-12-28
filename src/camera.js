@@ -337,3 +337,74 @@ function broadcastViewports(w,h,split){
  const strip=split?Math.round(h*.20):0
  return {main:{x:0,y:0,w,h:h-strip},upper:strip?{x:0,y:h-strip,w,h:strip}:null}
 }
+
+// The ordinary feed follows the course. Keep the original plan available for
+// stationary comparison and preserve each protected cut to the exact frame.
+const coursePlans=new WeakMap()
+function courseCoverage(plan,path){
+ if(!path?.length)return plan
+ if(coursePlans.has(plan))return coursePlans.get(plan)
+ const result=[],ordinary=s=>s&&!['Incident','Gait','Finish','Start'].includes(s.kind)
+ const metres=t=>path[clamp(Math.round(t*Hz),0,path.length-1)].aim
+ const sections=[170,320,470,620,770,920,1070]
+ const angles=['Tracking','Infield','Rail','Grandstand','Approach','Tracking','Rail','Grandstand']
+ const hold=9 // Six real seconds at 1.5x live playback.
+ for(let i=0;i<plan.length;i++){
+  if(!ordinary(plan[i])){result.push(plan[i]);continue}
+  let {start,end}=plan[i]
+  while(ordinary(plan[i+1]))end=plan[++i].end
+  const cuts=[start]
+  for(const mark of sections){
+   if(mark<=metres(start)||mark>=metres(end))continue
+   const k=path.findIndex(p=>p.aim>=mark)
+   const cut=Math.max(k/Hz,cuts.at(-1)+hold)
+   if(cut<=end-hold)cuts.push(cut)
+  }
+  cuts.push(end)
+  for(let j=1;j<cuts.length;j++){
+   const a=cuts[j-1],b=cuts[j],mid=metres((a+b)/2)
+   const kind=a===0||b-a<hold?'Tracking':angles[sections.filter(m=>mid>=m).length]
+   const last=result.at(-1)
+   if(last?.kind===kind&&last.course)last.end=b
+   else result.push({kind,start:a,end:b,course:true})
+  }
+ }
+ coursePlans.set(plan,result)
+ return result
+}
+
+// Three fixed long lenses pan from the apron, bend exit and stand.
+// The low outside car looks back along the rail as the field fans out.
+function courseCameraSpec(shot,sample,aspect){
+ const m=sample.aim
+ const [tx,tz]=cameraRail(m,sample.lane*.65)
+ let cx,cy,cz,ty=1.48,minHeight,margin
+ switch(shot.kind){
+  case 'Infield':
+   cx=6;cy=8.2;cz=R-12;minHeight=18;margin=1.55
+   break
+  case 'Rail':
+   cx=-62;cy=5.9;cz=R-25;minHeight=10;margin=1.18
+   break
+  case 'Grandstand':
+   cx=52;cy=19;cz=R+29;minHeight=12;margin=1.22
+   break
+  case 'Approach':
+   ;[cx,cz]=cameraRail(sample.position+21,13)
+   cy=2.65;ty=1.55;minHeight=8.6;margin=1.07
+   break
+  default:return cameraCarSpec(sample,aspect)
+ }
+ // Fit the smoothed group envelope projected across and along the lens.
+ // A change of leader or a vertical animation never drives the zoom.
+ const dx=cx-tx,dz=cz-tz,h=Math.hypot(dx,dz),d=Math.hypot(h,cy-ty)
+ const [ax,az]=cameraRail(m+1,sample.lane*.65)
+ const yaw=Math.atan2(az-tz,ax-tx)
+ const along=Math.abs((dx*Math.cos(yaw)+dz*Math.sin(yaw))/h)
+ const across=Math.abs((dx*Math.sin(yaw)-dz*Math.cos(yaw))/h)
+ const width=sample.width*across+12*along
+ const depth=sample.width*along+12*across
+ const height=Math.max(minHeight,width*margin/Math.max(.6,aspect),5+depth*(cy-ty)/d)
+ const fov=2*Math.atan(height/(2*Math.max(4,d-depth*.23)))*180/Math.PI
+ return {cx,cy,cz,tx,ty,tz,fov:clamp(fov,3,68)}
+}
