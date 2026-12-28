@@ -179,8 +179,18 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
  const runners=initial(field),pack=runners.slice(),frames=[],events=[]
  // Always consume the same one seed, including cosmetic-only and normal races.
  const chaos=typeof createChaosDirector==='function'?createChaosDirector(Math.floor(random()*4294967296),chaosMode,field):null
- const save=()=>frames.push(runners.map(({species,x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble,sinkDepth})=>({species,x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble,sinkDepth})))
- if(record)save()
+ // Pricing needs the same gait draw and finish check as the full recording.
+ const params=typeof location==='undefined'?null:new URLSearchParams(location.search)
+ const gaitKey=params?.get('gait')
+ const reach=typeof scoreElasticReach==='function'&&params?.get('horse')!=='classic'&&(!gaitKey||gaitKey==='elastic')
+ const save=()=>{
+  if(!record){
+   if(reach)frames.push(runners.map(({species,x,y,speed,state,riderState,fallPose,rearPose,air,sinkDepth,riderBlend})=>({species,x,y,speed,state,riderState,fallPose,rearPose,air,sinkDepth,riderBlend})))
+   return
+  }
+  frames.push(runners.map(({species,x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble,sinkDepth})=>({species,x,y,v,speed,cycle,energy,state,fallPose,rearPose,lateralSpeed,riderState,riderAnim,riderBlend,riderHang,riderX,riderY,riderHeight,riderRoll,riderPitch,riderSpeed,riderCycle,riderSide,riderDir,air,wobble,sinkDepth})))
+ }
+ save()
  for(const h of runners){
   h.form=(random()*1.65-.825)*(1.30-.60*h.consistency)
   h.delay=clamp(.09+random()*.11+(0.5-h.accelerationStat)*.10,.06,.199)
@@ -316,10 +326,13 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
    else if(dx<0)h.state='Backing away'
    if(!h.time&&h.x>=DISTANCE){h.time=t+dt*(1-(h.x-DISTANCE)/dx);h.state='Finished'}
   }
-  if(record)save()
+  save()
   if(pack.every(h=>h.time||h.dnf))break
  }
  for(const h of pack)if(!h.time&&!h.dnf){h.dnf=true;h.state='Retired';h.speed=h.v=h.lateralSpeed=0;events.push({time:TIME_LIMIT,id:h.id,kind:'Retired'})}
  if(record&&events.some(e=>e.time===TIME_LIMIT))save()
- return {costumes:field.map(h=>h.costume??null),rank:pack.filter(h=>!h.dnf).sort((a,b)=>a.time-b.time),retired:pack.filter(h=>h.dnf),events,frames,incidents:chaos?.incidents||[],chaosTier:chaos?.tier||'ordinary',endTime:Math.max(...pack.map(h=>h.time||0),...events.map(e=>e.time),0)}
+ const result={costumes:field.map(h=>h.costume??null),rank:pack.filter(h=>!h.dnf).sort((a,b)=>a.time-b.time),retired:pack.filter(h=>h.dnf),events,frames,incidents:chaos?.incidents||[],chaosTier:chaos?.tier||'ordinary',endTime:Math.max(...pack.map(h=>h.time||0),...events.map(e=>e.time),0)}
+ if(reach)scoreElasticReach(result,gaitKey)
+ if(!record)result.frames=[]
+ return result
 }

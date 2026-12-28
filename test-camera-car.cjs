@@ -4,6 +4,25 @@ const frames=Array.from({length:1501},(_,k)=>Array.from({length:8},(_,i)=>({
  x:k*dt*12+Math.sin(k*dt*.6+i)*2-i*2,y:(i-3.5)*1.3,speed:12,state:'Cruising'
 })))
 const recording={frames,rank:[{time:98}],events:[],endTime:100}
+// Elastic runner trails by two metres before the reach, then wins by 3.3.
+const reachRace={frames:Array.from({length:1202},(_,k)=>[0,2].map(offset=>({x:k+offset,species:'horse',speed:15}))),rank:[{id:1,time:1198/Hz},{id:0,time:1200/Hz}]}
+scoreElasticReach(reachRace,'elastic')
+assert.equal(reachRace.rank[0].id,0)
+assert(Math.abs(reachRace.rank[0].time-(1200-5.3)/Hz)<1e-8)
+assert.equal(reachRace.frames[400][0].x,400)
+assert.equal(reachRace.frames[1195][0].state,'Finished')
+assert.equal(reachRace.frames[1195][0].x,1200.3)
+assert.equal(reachRace.frames[1195][1].x,1197)
+const location={search:'?gait=elastic'}
+const runners=createField(chaosRng(36))
+const live=simulate(runners,chaosRng(25),true,'none')
+const priced=simulate(runners,chaosRng(25),false,'none')
+assert.deepEqual(live.rank,priced.rank)
+assert.equal(priced.frames.length,0)
+const winnerTime=live.rank.find(h=>h.id===0).time
+const k0=Math.floor(winnerTime*Hz)
+assert(live.frames[k0][0].x<=DISTANCE&&live.frames[k0+1][0].x>=DISTANCE)
+location.search=''
 const saved=JSON.stringify(recording)
 const path=cameraCarPath(recording)
 assert.deepEqual(path,cameraCarPath(recording));assert.equal(JSON.stringify(recording),saved)

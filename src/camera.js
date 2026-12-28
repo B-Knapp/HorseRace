@@ -98,6 +98,8 @@ function directGaits(race,gaits){
    const lead=before*rate,hold=(key==='kangaroo'?1.42:key==='desync'?2.6:1.9)+after*rate
    for(let delta=0;delta<=limit*Hz&&!cue;delta++){
     for(const k of [origin-delta,origin+delta]){
+     // The scored nose position must never depend on camera availability.
+     if(key==='elastic'&&k!==origin)continue
      const onset=k/Hz,start=onset-lead,end=onset+hold
      if(start<0||end>finish||end>gait.finish)continue
      if(reserved.some(s=>s.start<end&&s.end>start))continue

@@ -103,11 +103,9 @@ function trickPreview(key,time,stride,finish){
  }else if(key==='elastic'){
   // Grow once over 10 seconds of live broadcast, or fit a shorter run.
   // Use a fixed muzzle-to-tail-root length so gallop bob cannot pump the spine.
-  const u=motionClamp(t/Math.max(.001,Math.min(15,finish*.85)))
-  const growth=u*(2-u)*(1-motionEase(.1,1.8,after))
-  q.length=1+2*growth
-  q.stretch=2.65*(q.length-1)
-  q.stage=after?'Recover':growth>=1?'Full stretch':'Stretch'
+  q.stretch=elasticReach(t,finish)
+  q.length=1+q.stretch/2.65
+  q.stage=after?'Recover':q.length>=3?'Full stretch':'Stretch'
  }else{
   const p=t/2.6%1
   q.gap=amount*(1.22*motionEase(.04,.52,p)-1.62*motionEase(.56,.75,p)+.4*motionEase(.81,1,p))
@@ -125,6 +123,41 @@ function trickPreview(key,time,stride,finish){
  return h
 }
 function tumbleweedPreview(t,stride,finish=gaitLabFinish.tumbleweed){return trickPreview('tumbleweed',t,stride,finish)}
+const ELASTIC_REACH=5.3
+function elasticReach(t,finish){
+ const u=motionClamp(t/Math.max(.001,Math.min(15,finish*.85)))
+ return ELASTIC_REACH*u*(2-u)*(1-motionEase(.1,1.8,t-finish))
+}
+// The simulation advances the unstretched stride. Score the nose from that
+// same run, before building standings, payouts, camera paths or photo slits.
+function scoreElasticReach(race,key){
+ const plan=[...recordedGaitPlan(race,key).values()].find(p=>p.key==='elastic')
+ if(!plan)return
+ const {id,start}=plan,frames=race.frames,runner=race.rank.find(h=>h.id===id)
+ const first=Math.round(start*Hz)
+ let finish=plan.finish
+ // Fit growth to the earlier crossing, so even a late start has full reach.
+ if(runner)for(let k=first+1;k<frames.length;k++){
+  const x=frames[k][id].x,prev=frames[k-1][id].x
+  if(x+ELASTIC_REACH<DISTANCE||x<=prev)continue
+  finish=(k-1+clamp((DISTANCE-ELASTIC_REACH-prev)/(x-prev),0,1))/Hz
+  break
+ }
+ let crossed=false
+ for(let k=first;k<frames.length;k++){
+  const h=frames[k][id],t=k/Hz
+  if(h.state==='Retired'||h.fallPose||h.riderBlend||h.sinkDepth)continue
+  h.x+=elasticReach(t-start,finish-start)
+  if(!runner||h.x<DISTANCE||k===first)continue
+  if(!crossed){
+   const prev=frames[k-1][id].x
+   runner.time=(k-1+(DISTANCE-prev)/(h.x-prev))/Hz
+   crossed=true
+  }
+  h.state='Finished'
+ }
+ if(crossed)race.rank.sort((a,b)=>a.time-b.time)
+}
 function elasticPreview(t,stride,finish=gaitLabFinish.elastic){return trickPreview('elastic',t,stride,finish)}
 function desyncPreview(t,stride,finish=gaitLabFinish.desync){return trickPreview('desync',t,stride,finish)}
 

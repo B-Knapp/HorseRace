@@ -95,6 +95,9 @@ async function init3(asset){
   if(!ufo){
    h=gaitAt(race,i,time,h,field[i].stride)
    if(h.shuffle)active.root.rotation.y+=h.shuffle.yaw
+   // x already includes the reach. Offset the rig back along its local axis
+   // once so the extended muzzle lands on that exact point, even on bends.
+   if(h.elastic)active.root.translateX(-h.elastic.stretch)
   }
   active.pose(h,field[i].stride,time,wardrobeTime)
  }

@@ -351,14 +351,12 @@ function makeStable(T,scene,part,asset){
      bend('DEF-ear_01.L',.14*Math.sin(time*20)*spin)
      bend('DEF-ear_01.R',.14*Math.sin(time*20+.8)*spin)
     }else if(rubber){
-     // Let the hindquarters trail. Keep the nose, reins and jockey
-     // at the recorded position, including in the finish-line camera.
+     // Keep the pelvis planted and carry the withers, rider and nose forward.
      const l=rubber.stretch
-     shift('DEF-pelvis',-l,0)
      shift('DEF-spine_02',l*.52,0)
      shift('DEF-spine_03',l*.48,0)
      shadow.scale.x=1+l/3.55
-     shadow.position.x=-l/2
+     shadow.position.x=l/2
     }else if(roll){
      const w=roll.amount
      shift('DEF-spine_02',-.12*w,.09*w)
