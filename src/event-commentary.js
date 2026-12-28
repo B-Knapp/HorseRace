@@ -29,11 +29,9 @@ function eventCommentaryCues(race,e,emit){
   call(confirmed===null?null:confirmed+1.2,4,100,after)
   break
  case 'milk':{
-  setup(5,.1,impact+.25)
   const milk=state('Being milked')
   call(milk,6,108,confirmed??end)
   call(milk===null?null:milk+1.5,7,104,confirmed??end)
-  if(e.outcome!=='Interrupted milking'&&confirmed!==null)call(moving(confirmed,end),8,109,after)
   break
  }
  case 'piano':
@@ -47,8 +45,8 @@ function eventCommentaryCues(race,e,emit){
   call(confirmed,13,104,Math.min(end,impact+1.6))
   if(e.outcome==='Sputtering engine')call(confirmed,15,109,after)
   else{
-   call(find(impact,end,(_,h)=>valid(h)&&h.speed>22&&h.y>1.2),14,109,after)
-   call(find(impact,end,(_,h)=>valid(h)&&h.speed>21),16,107,after)
+   call(find(impact,end,(_,h)=>valid(h)&&h.speed>19.5&&h.y>1.2),14,109,after)
+   call(find(impact,end,(_,h)=>valid(h)&&h.speed>19),16,107,after)
   }
   break
  }
@@ -73,24 +71,22 @@ function eventCommentaryCues(race,e,emit){
  }
  case 'wall':{
   const pass=find(e.start,end,(f,_,t)=>contacts.some(([id,c])=>c.start!=null&&t>=c.start&&valid(f[id])&&f[id].x>e.x+2))
-  const bounce=any('Bounced off tunnel'),reaction=Math.min(pass??end,bounce??end)
+  const reaction=pass??end
   setup(25,.45,reaction)
   call(e.start+1.05,26,103,reaction)
-  call(bounce,27,109,after)
   call(pass,28,108,after)
   break
  }
  case 'sheep':{
   const yieldTime=find(e.start,end,f=>{
    const pack=f.filter(valid).sort((a,b)=>b.x-a.x)
-   return pack.slice(0,3).some(h=>h.state==='Yielding to sheep')
+   return pack.slice(0,3).some(h=>h.state==='Jumping sheep')
   })
   setup(29,.5,yieldTime??Math.min(end,e.start+7))
-  call(yieldTime,30,109,Math.min(end,e.start+13.2))
-  call(yieldTime===null?null:find(yieldTime+1.25,end,f=>f.some(h=>h.state==='Yielding to sheep')),31,106,Math.min(end,e.start+13.2))
+  call(yieldTime===null?null:find(yieldTime+1.25,end,f=>f.some(h=>h.state==='Jumping sheep')),31,106,Math.min(end,e.start+13.2))
   // Props cross on an animation timeline, and may also clear when the event ends.
   const clearAt=Math.min(end,e.start+13.2)
-  call(find(clearAt,after,f=>!f.some(h=>h.state==='Yielding to sheep')),32,108,after)
+  call(find(clearAt,after,f=>!f.some(h=>h.state==='Jumping sheep')),32,108,after)
   break
  }
  case 'carrot':

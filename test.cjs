@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict')
 const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
 const TRIALS=Number(process.env.HORSE_TRIALS||300)
 for(const name of ['camera','render','game','runner-motion','runner','gate','standings','broadcast'])new Function(read(name))
-eval(['field','race','chaos','jockey','market','camera','standings'].map(read).join('\n')+`
+new Function('assert','TRIALS',['field','race','chaos','jockey','market','camera','standings'].map(read).join('\n')+`
 // Opening shot: continuous pan/zoom through the old 24 m framing switch
 // and when different lanes exchange the lead.
 const f1=[{x:23.999,y:-5},{x:23.997,y:5},{x:21,y:0}]
@@ -39,6 +39,7 @@ steer(pursuer,[pursuer,slower,inside],18,10)
 assert(pursuer.aim>=clearance(pursuer,slower),'Pass into the open lane before braking')
 let seed=1223
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+const spreads=[[],[],[]]
 let riderStates=new Set(),riderFalls=0,riderRemounts=0;let gates=Array(8).fill(0),byStyle=Array(8).fill(0),byTactic=Object.fromEntries(styles.map(s=>[s,0])),states=new Set(),min=99,changes=0,falls=0,rears=0,recovered=0,retired=0,covered=0,eligible=0,minLaunch=Infinity,launchTotal=0,swerveFrames=0,hazardClose=0,stumbleEvents=0,boxedFrames=0,racingFrames=0
 for(let n=0;n<TRIALS;n++){
  const field=createField(random),before=seed
@@ -54,6 +55,10 @@ for(let n=0;n<TRIALS;n++){
  assert(frames[Math.floor(GATE_OPEN_TIME*Hz)].every(h=>h.x<.31))
  assert.equal(gateState(0).open,0);assert.equal(gateState(GATE_OPEN_TIME).open,1)
  assert.equal(gateState(GATE_CLEAR_START).withdraw,0);assert.equal(gateState(GATE_CLEAR_END).withdraw,1)
+ for(const [i,metres] of [600,900,1150].entries()){
+  const xs=frames.find(row=>row.some(h=>h.x>=metres)).filter(h=>h.state!=='Retired').map(h=>h.x)
+  spreads[i].push(Math.max(...xs)-Math.min(...xs))
+ }
  const beforeFinish=raceStandings(field,frames[Math.floor(Hz*3)],rank,3)
  assert.equal(beforeFinish.done,0);assert.equal(beforeFinish.running,8)
  const after=raceStandings(field,frames.at(-1),rank,race.endTime)
@@ -97,28 +102,31 @@ for(let n=0;n<TRIALS;n++){
  }
 }
 console.log({gates,byStyle,byTactic,states,min,changes,falls,rears,recovered,retired,covered,eligible,minLaunch,meanLaunch:launchTotal/(TRIALS*8),swerveFrames,hazardClose,stumblesPerRace:stumbleEvents/TRIALS,boxedPct:100*boxedFrames/racingFrames})
+const medians=spreads.map(row=>row.sort((a,b)=>a-b)[Math.floor(row.length/2)])
+console.log('Median field spread at 600, 900 and 1150 metres',medians)
+assert(medians[0]<32&&medians[1]<36&&medians[2]<50)
 assert(swerveFrames>0)
-assert(stumbleEvents/TRIALS<2.6)
+assert.equal(stumbleEvents,0);assert(!states.has('Temper tantrum')&&!states.has('Stumbling'))
 assert(boxedFrames/racingFrames<.01)
-assert(riderFalls>0&&riderRemounts>0&&riderStates.has('Left behind')&&riderStates.has('On ground'))
+assert(riderFalls>0&&!states.has('Waiting for jockey')&&riderStates.has('Left behind')&&riderStates.has('On ground'))
 assert(minLaunch>10)
-assert(falls>0&&rears>0&&recovered>0&&retired>0)
+assert(falls>0&&rears===0&&recovered>0&&retired>0)
 assert(covered/eligible>.65)
 assert(states.has('Down')&&states.has('Recovering'))
 assert(min>=1.1)
 assert(byStyle.every(n=>n>0))
 assert.equal(settle(100,20,3,true),140)
 assert.equal(settle(100,20,3,false),80)
-`)
+`)(assert,TRIALS)
 
 const elements={}, document={getElementById:id=>elements[id]??=makeElement(),createElement:()=>makeElement()}
-function makeElement(){return {getContext:()=>({}),replaceChildren(){},append(){},setAttribute(){}}}
+function makeElement(){return {querySelector:()=>({}),style:{setProperty(){}},classList:{toggle(){}},getContext:()=>({}),replaceChildren(){},append(){},setAttribute(){}}}
 let stored=JSON.stringify({raceNumber:0,players:[{name:'Ben',balance:10000},{name:'Guest',balance:10000}]})
 const window={localStorage:{getItem:()=>stored,setItem:(k,v)=>stored=v}}
 const requestAnimationFrame=()=>{}
 // Hold pricing open to exercise the actual pre-race frames while odds are pending.
 let completePricing;const testPrice=field=>new Promise(resolve=>{completePricing=()=>{field.forEach(h=>h.odds=[3,2,1.5]);resolve()}})
-eval(['field','race','chaos','jockey','market','camera','runner-motion','standings','hotseat','broadcast','presentation'].map(read).join('\n')+'\n'+read('game').replace('await price(field)','await testPrice(field)')+`
+eval(['field','race','chaos','jockey','market','camera','runner-motion','standings','hotseat','broadcast','presentation','markings','leaderboard'].map(read).join('\n')+'\n'+read('game').replace('await price(field)','await testPrice(field)')+`
 ;(async()=>{
  assert.equal(activePlayer,0);assert.equal(session.players[0].name,'Ben');const originalProfiles=JSON.stringify(session.profiles);assert(validProfiles(session.profiles))
  let position=-1
@@ -155,15 +163,16 @@ eval(['field','race','chaos','jockey','market','camera','runner-motion','standin
  assert.equal(tickets[0].market,2);assert.equal(paradeStart,bettingStart);assert(!$('runnerProfile').hidden);assert($('runnerProfile').innerHTML.includes(field[0].name))
  tick(bettingStart+PARADE_MS*3+PARADE_SLOT_MS+1300);assert.equal($('tvStatus').textContent,'BETTING OPEN');assert.equal(broadcastPresentation.slot,1);assert.equal(race,null)
  $('m0').onclick();select(0);$('stake').value=250;$('go').onclick()
- assert.equal(phase,1);assert.equal($('standings').hidden,false);assert.equal($('card').hidden,true)
+ assert.equal(phase,1);assert.equal($('liveRacePanel').hidden,false);assert.equal($('card').hidden,true)
  assert.equal($('bettypes').hidden,true);assert($('mode').textContent.includes('LIVE STANDINGS'));assert($('runnerProfile').hidden&&$('profileToggle').hidden)
- assert.equal(($('standingsRows').innerHTML.match(/<tr /g)||[]).length,8)
+ assert($('liveRaceSummary').innerHTML.includes('8 running'))
  tick(start-8);assert.equal(position,0);assert.equal($('tvStatus').textContent,'AT THE GATE');assert.equal(broadcastPresentation.kind,'gate')
  assert(!$('skipLoading').hidden);const originalRace=race; $('skipLoading').onclick();tick(start+GATE_PRESENTATION_MS-10);assert.equal(position,0);assert.equal($('tvStatus').textContent,'AT THE GATE');assert(broadcastPresentation.secured&&$('skipLoading').hidden);assert.equal(race,originalRace)
  tick(start+GATE_PRESENTATION_MS+1200);assert(position>0);assert.equal($('tvStatus').textContent,'LIVE')
  const first=race.rank[0].time,last=race.endTime
  tick(start+GATE_PRESENTATION_MS+(first+last)/2/LIVE_RATE);assert.equal(phase,1);assert.equal(session.players[0].balance,10000)
  tick(start+GATE_PRESENTATION_MS+last/LIVE_RATE+1);if(phase===3){assert(replayClip.close);$('skipReplay').onclick();tick(start+1)}assert.equal(phase,2)
+ assert.equal(($('standingsRows').innerHTML.match(/<tr /g)||[]).length,8)
  assert($('mode').textContent.includes('OFFICIAL ORDER'));assert.equal(broadcastPresentation?.kind,'enclosure');assert.equal(broadcastPresentation.id,race.rank[0].id)
  assert.equal(session.players[0].balance,settle(10000,100,field[3].odds[2],pays(race.rank,3,2)))
  assert.equal(session.players[1].balance,settle(10000,250,field[0].odds[0],pays(race.rank,0,0)))

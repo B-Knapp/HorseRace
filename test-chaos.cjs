@@ -49,9 +49,14 @@ for(const key of Object.keys(chaosDefinitions).filter(isRaceIncident)){
   }
   if(chaosDefinitions[key].category==='Global'){
    assert(Object.values(e.contacts).filter(c=>c.start!==null).length>=3,'Global hazard reaches multiple runners')
-   assert(recorded.frames.some(frame=>frame.some(h=>h.state===(({marbles:'Sliding on marbles',wall:'Bounced off tunnel',sheep:'Yielding to sheep',sinkhole:'Scrambling around sinkhole'})[key]))))
+   assert(recorded.frames.some(frame=>frame.some(h=>h.state===(({marbles:'Sliding on marbles',wall:'Through the wall',sheep:'Jumping sheep',sinkhole:'Scrambling around sinkhole'})[key]))))
   }
-  if(key==='milk'){assert.equal(f[e.target].species,'cow');assert(recorded.frames.some(frame=>frame[e.target].state==='Being milked'&&frame[e.target].speed<.01))}
+  if(key==='milk'){assert.equal(f[e.target].species,'cow');assert(recorded.frames.some(frame=>frame[e.target].state==='Being milked'&&frame[e.target].speed>10))}
+  if(['ufo','milk','loop'].includes(key)){
+   const action={ufo:'Abducted',milk:'Being milked',loop:'Looping the loop'}[key]
+   const moving=recorded.frames.map(f=>f[e.target]).filter(h=>h.state===action)
+   assert(moving.length>15&&moving.at(-1).x-moving[0].x>20,key+' must keep moving')
+  }
   if(key==='ufo')assert(recorded.frames.some(frame=>frame[e.target].air>7.5))
   if(key==='loop'){
    const mid=e.impact+(e.outcome==='Slow loop'?4.7:3.35)/2,p=loopPose(recorded,e.target,mid)

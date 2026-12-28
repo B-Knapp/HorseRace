@@ -99,7 +99,16 @@ function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
  const focusRider=shot.kind==='Incident'&&shot.label?.startsWith('Jockey')&&h.riderBlend>.35;
  const opening=shot.kind==='Start'?startCameraFraming(frame,lead):null;
  const globalFocus=Number.isFinite(shot.focusX),focusM=globalFocus?shot.focusX+(shot.chaosKey==='marbles'?9:shot.chaosKey==='sinkhole'?3:0):h.x
- const [x,z]=opening?[opening.x,opening.z]:globalFocus?track(focusM):focusRider?track(h.riderX,h.riderY):shot.chaosKey==='hounds'?track(h.x-7,Math.max(-7,h.y-3)):track(h.x-1.85,h.y);
+ // Pan with the middle of the field into and out of a shared obstacle.
+ // Linger on the crossing itself, then follow the horses instead of empty turf.
+ let subject=focusM
+ if(globalFocus){
+  const running=frame.filter(r=>r.state!=='Retired').map(r=>r.x).sort((a,b)=>b-a)
+  const delta=(running[Math.floor(running.length/2)]??focusM)-focusM
+  const u=clamp(Math.abs(delta)/20,0,1)
+  subject+=delta*u*u*(3-2*u)
+ }
+ const [x,z]=opening?[opening.x,opening.z]:globalFocus?track(subject):focusRider?track(h.riderX,h.riderY):shot.chaosKey==='hounds'?track(h.x-7,Math.max(-7,h.y-3)):track(h.x-1.85,h.y);
  // Fixed physical mount is selected from the recorded shot-start frame.
  if(!shot.mount)shot.mount=stationaryMount(shot,frame);
  const [cx,cy,cz]=shot.mount;
@@ -120,7 +129,16 @@ function cameraCarPath(race){
  for(const frame of race.frames){
   const active=frame.filter(h=>h.state!=='Retired'&&h.state!=='Finished')
   const pack=active.length?active:frame.filter(h=>h.state!=='Retired')
-  const runners=pack.length?pack:frame
+  // Centre ordinary tracking on the densest group of up to six. Prefer
+  // the leading group in a tie, and let the upper strip follow stragglers.
+  const ordered=(pack.length?pack:frame).slice().sort((a,b)=>b.x-a.x)
+  let best=0,count=0
+  for(let i=0;i<ordered.length;i++){
+   let n=1
+   while(n<6&&i+n<ordered.length&&ordered[i].x-ordered[i+n].x<=25)n++
+   if(n>count){best=i;count=n}
+  }
+  const runners=ordered.slice(best,best+count)
   const front=Math.max(...runners.map(h=>h.x)),weights=runners.map(h=>Math.exp(-Math.max(0,front-h.x)/22))
   const sum=weights.reduce((a,b)=>a+b,0)
   const centre=runners.reduce((s,h,i)=>s+(h.x-1.85)*weights[i],0)/sum
@@ -131,10 +149,10 @@ function cameraCarPath(race){
   const desired=clamp(pace+(centre-position)*.55,0,37)
   velocity+=clamp((desired-velocity)*1.45,-8,8)*step
   position+=velocity*step
-  aim+=(centre-aim)*(1-Math.exp(-step*2.1))
+  aim+=(centre+pace*.44-aim)*(1-Math.exp(-step*2.1))
   lane+=(lateral-lane)*(1-Math.exp(-step*.9))
   const span=front-Math.min(...runners.map(h=>h.x))
-  const desiredWidth=clamp(24+span*.32,24,40)
+  const desiredWidth=clamp(span+5,16,30)
   width+=(desiredWidth-width)*(1-Math.exp(-step*.65))
   const field=frame.filter(h=>h.state!=='Retired'&&(h.sinkDepth||0)<4.8)
   const bounds=overviewBounds(field.length?field:frame)

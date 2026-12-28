@@ -174,8 +174,32 @@ function makeChaosVisuals(T,scene,houndPack=null){
    // A small spill bin explains the marbles and makes the hazard legible.
    const bin=box(g,red,-.8,.38,-6.5,1.2,.72,.85);bin.rotation.z=-.55
   }else if(key==='wall'){
-   const tex=wallTexture(),face=mat(0xffffff,{map:tex}),brick=mat(0x92593f)
-   mesh(g,new T.BoxGeometry(.55,4.8,14),[face,face,brick,brick,brick,brick],0,2.4,0)
+   // Rebuild only when the set of recorded impacts changes, including seeks.
+   const tex=wallTexture(),face=mat(0xffffff,{map:tex,side:T.DoubleSide,alphaTest:.5}),brick=mat(0x92593f)
+   const panel=mesh(g,new T.PlaneGeometry(14,4.8),face,0,2.4,0)
+   panel.rotation.y=Math.PI/2
+   const canvas=tex.image,ctx=canvas.getContext('2d'),original=ctx.getImageData(0,0,1024,384)
+   let previous=''
+   g.userData.punch=(contacts,t)=>{
+    const lanes=Object.values(contacts).filter(c=>c.start!=null&&c.start<=t).map(c=>c.lane)
+    const signature=lanes.join(',')
+    if(previous===signature)return
+    previous=signature;ctx.putImageData(original,0,0);ctx.save()
+    ctx.globalCompositeOperation='destination-out'
+    for(const lane of lanes){
+     ctx.save();ctx.translate(512-lane*1024/14,384)
+     // Frontal silhouette with ears, shoulders, boots and separated legs.
+     const outline=[[-37,0],[-43,-69],[-62,-80],[-48,-99],[-54,-123],[-38,-160],[-22,-166],[-26,-202],[-14,-190],[0,-195],[15,-190],[27,-202],[22,-166],[38,-160],[54,-123],[48,-99],[62,-80],[43,-69],[37,0],[12,0],[6,-58],[-6,-58],[-12,0]]
+     ctx.beginPath();for(const [x,y] of outline)ctx.lineTo(x,y);ctx.closePath();ctx.fill()
+     ctx.fillRect(-24,-210,48,61);ctx.beginPath();ctx.arc(0,-215,20,0,2*Math.PI);ctx.fill()
+     ctx.restore()
+    }
+    ctx.restore();tex.needsUpdate=true
+   }
+   for(let i=0;i<8;i++){
+    const spray=new T.Group();g.add(spray);actors.push(spray)
+    for(let j=0;j<7;j++)box(spray,brick,0,0,0,.22,.14,.27)
+   }
    box(g,brick,0,4.77,0,.76,.20,14.2)
   }else if(key==='rockets'){
    for(const side of [-1,1]){
@@ -207,6 +231,8 @@ function makeChaosVisuals(T,scene,houndPack=null){
    for(let i=0;i<21;i++){const z=(i-10)*.115;box(g,white,.86,1.045,z,.31,.058,.106);if(![2,6].includes(i%7))box(g,dark,.77,1.10,z+.055,.19,.053,.05)}
    for(const side of [-1,1]){box(g,wood,.72,.42,side*1.1,.22,.76,.22);box(g,wood,-.42,.26,side*1.05,.22,.51,.22)}
    for(let i=0;i<3;i++)box(g,mat(0xcda759,{metalness:.55}),.59,.15,(i-1)*.18,.21,.06,.085)
+   actors.push(...g.children)
+   for(const o of actors)o.userData.home=o.position.clone()
    for(let i=0;i<12;i++){const k=box(g,i%3?white:dark,0,0,0,.25,.06,.12);k.visible=false;keys.push(k)}
   }else if(key==='ufo'){
    const ship=new T.Group();g.add(ship)
@@ -236,7 +262,17 @@ function makeChaosVisuals(T,scene,houndPack=null){
    cyl(pail,metal,0,.23,0,.25,.18,.43)
    cyl(pail,mat(0xeae8dd),0,.448,0,.22,.22,.035)
    handle=mesh(pail,new T.TorusGeometry(.25,.023,6,16,Math.PI),metal,0,.42,0);handle.rotation.y=Math.PI/2
-   box(g,mat(0x73543d),-.18,.23,1.0,.42,.10,.39);for(const x of [-.35,0])for(const z of [.84,1.16])box(g,mat(0x73543d),x,.12,z,.065,.24,.065)
+   // A small electric dairy cart keeps the attendant and pail together.
+   box(g,red,0,.28,1.05,1.94,.17,1.22)
+   box(g,metal,0,.40,1.05,1.88,.08,1.18)
+   box(g,dark,-.15,.57,1.2,.50,.26,.53)
+   box(g,red,-.77,.66,1.12,.39,.5,.94)
+   for(const x of [-.63,.63])for(const z of [.48,1.62]){
+    const wheel=cyl(g,dark,x,.22,z,.215,.215,.14);wheel.rotation.x=Math.PI/2
+    const hub=cyl(g,metal,x,.22,z,.11,.11,.155);hub.rotation.x=Math.PI/2
+    const spoke=box(g,red,x,.22,z,.16,.04,.17);actors.push(spoke)
+   }
+   for(const z of [.67,1.42])ell(g,mat(0xffefac,{emissive:0xffca42}),.95,.31,z,.05,.065,.085)
   }else if(key==='sheep'){
    for(let i=0;i<9;i++)actors.push(animal(g,'sheep',i))
    attendant=human(g)
@@ -282,6 +318,18 @@ function makeChaosVisuals(T,scene,houndPack=null){
    if(e.key==='marbles'){place(g,e.x,0,-.35*(1-motionEase(0,.9,age)))}
    else if(e.key==='wall'){
     place(g,e.x,0,-5*(1-motionEase(0,1.2,age)))
+    g.userData.punch(e.contacts,t)
+    p.actors.forEach((spray,i)=>{
+     const c=e.contacts[i],u=t-c?.start
+     spray.visible=c?.start!=null&&u>=0&&u<.85
+     if(!spray.visible)return
+     spray.position.z=c.lane
+     spray.children.forEach((o,j)=>{
+      o.position.set((3+j%4)*u,Math.max(.08,.6+j*.21+u*(1+j%3)-8*u*u),Math.sin(j*4)*(.5+2*u))
+      o.rotation.set(j+u*9,u*7,j)
+      o.scale.set(.22,.14,.27).multiplyScalar(1-motionEase(.5,.85,u))
+     })
+    })
     if(e.end-t<.65)g.position.y-=5*motionEase(0,.65,.65-(e.end-t))
    }else if(e.key==='rockets'){
     if(!n?.root.visible){g.visible=false;continue}
@@ -299,7 +347,14 @@ function makeChaosVisuals(T,scene,houndPack=null){
     const impactX=e.impactX??h.x,impactLane=e.impactLane??h.y
     place(g,(t<e.impact?h.x:impactX)-1.7,(t<e.impact?h.y:impactLane)+dodge,12*(1-u*u)+Math.max(0,1.25*Math.sin(after*7)*Math.exp(-after*2.8)))
     g.rotation.z=after>0?-.15*Math.sin(after*8)*Math.exp(-after):.06*Math.sin(age*4)
-    for(const [i,k] of p.keys.entries()){k.visible=after>0&&after<1.4;k.position.set(Math.sin(i*2.9)*after*2,Math.max(0,1.4+after*(2+i%3)-after*after*4),Math.cos(i*2.9)*after*2);k.rotation.set(after*4+i,after*5,0)}
+    const burst=e.outcome==='Narrow escape'?0:after
+    p.actors.forEach((o,i)=>{
+     const home=o.userData.home
+     o.visible=burst<1.55
+     o.position.set(home.x+(2+Math.sin(i*17)*4)*burst,Math.max(.09,home.y+burst*(2+i%5)-6*burst**2),home.z+Math.cos(i*7)*burst*4)
+     o.rotation.set(burst*Math.sin(i)*7,burst*(i%7-3),burst*Math.cos(i)*6)
+    })
+    for(const [i,k] of p.keys.entries()){k.visible=burst>0&&burst<1.4;k.position.set(Math.sin(i*2.9)*after*2,Math.max(0,1.4+after*(2+i%3)-after*after*4),Math.cos(i*2.9)*after*2);k.rotation.set(after*4+i,after*5,0)}
    }else if(e.key==='ufo'){
     const u=ufoVisualPose(recording,e,t,h),f=p.ufo
     place(g,u.m,u.lane,u.height)
@@ -341,14 +396,15 @@ function makeChaosVisuals(T,scene,houndPack=null){
     const after=t-e.impact,hold=e.outcome==='Interrupted milking'?2.6:e.outcome==='Full milk pail'?5.1:4
     const entering=motionEase(0,2.1,age),leaving=motionEase(hold,hold+2,after)
     const side=(e.impactLane??h.y)>0?-1:1
-    place(g,after<0?h.x-2.25:(e.impactX??h.x)-2.25,after<0?h.y:e.impactLane??h.y)
+    place(g,h.x-2.25-7*(1-entering)-13*leaving,h.y+side*(3.8*(1-entering)+4*leaving))
     g.scale.z=side
-    const a=p.attendant;a.position.set(-.13,.04,1.0+(1-entering)*4+leaving*4);a.rotation.y=Math.PI/2
+    for(const spoke of p.actors)spoke.rotation.z=-h.x/.215
+    const a=p.attendant;a.position.set(-.13,.06,1.15);a.rotation.y=Math.PI/2
     const seated=motionEase(0,.25,after)*(1-motionEase(hold-.2,hold+.3,after))
-    a.position.y=-.27*seated
-    for(const [i,l] of a.legs.entries())l.rotation.z=seated*(-1.0)+(1-seated)*.54*Math.sin(age*10+i*Math.PI)
-    for(const [i,l] of a.arms.entries())l.rotation.z=seated*(1.2+.30*Math.sin(age*11+i*Math.PI))
-    p.pail.position.set(.44,.02,.62+leaving*4);p.handle.rotation.z=leaving*.7
+    a.rotation.z=-.16*seated
+    for(const l of a.legs)l.rotation.z=-.98
+    for(const [i,l] of a.arms.entries())l.rotation.z=.36+seated*(.72+.30*Math.sin(age*11+i*Math.PI))
+    p.pail.position.set(.41,.45,.73);p.handle.rotation.z=leaving*.7
    }else if(e.key==='sheep'){
     place(g,e.x,0)
     for(const [i,a] of p.actors.entries()){
@@ -385,7 +441,10 @@ function makeChaosVisuals(T,scene,houndPack=null){
      k.rotation.set(i+b*2,2*i,.4*i+b*2)
     }
    }else if(e.key==='loop'){
-    place(g,(e.impactX??h.x)-1.85,e.impactLane??h.y)
+    // Roll the loop along the lane, then let it drop behind the runner.
+    const length=e.outcome==='Slow loop'?4.7:3.35
+    const anchor=t<e.impact+length?h:houndRecordedPosition(recording,e.target,e.impact+length)
+    place(g,anchor.x-1.85+Math.max(0,e.impact-t)*8,anchor.y)
     const opening=motionEase(0,1.1,age),closing=motionEase(6.6,8,age);g.position.y=-7*(1-opening+closing)
    }
   }

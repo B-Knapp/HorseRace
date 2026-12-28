@@ -52,7 +52,7 @@ function createAnimationLab(T,scene,canvas,akhal){
   select.add(new Option('Sideways Shuffle','shuffle'))
  }
  const upright=()=>select.value==='sprint'||select.value==='shuffle'
- motionPreviews.forEach(([label],i)=>select.add(new Option(label,i)))
+ motionPreviews.forEach(([label],i)=>{if(i!==7&&i!==8)select.add(new Option(label,i))})
  const link=new URLSearchParams(location.search).get('lab')
  select.value=link==='rear'||!akhal?'12':link==='shuffle'?'shuffle':'sprint'
  const grid=new T.GridHelper(16,32,0xdaf4ee,0xdaf4ee)

@@ -95,19 +95,22 @@ function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
      if(gap>=-1&&gap<=26){
       if(c.start===null){c.start=t;c.end=t+2.8}
       const severity=.12+c.roll*.48
-      mult=1-severity;wobble=Math.sin((t-c.start)*15+h.id)*(.09+severity*.36);drift=Math.sin((t-c.start)*4.8+h.id*1.7)*(.45+severity*1.65);label='Sliding on marbles'
+      mult=1-severity*.24;wobble=Math.sin((t-c.start)*15+h.id)*(.09+severity*.36);drift=Math.sin((t-c.start)*4.8+h.id*1.7)*(.45+severity*1.65);label='Sliding on marbles'
      }
     }else if(e.key==='sheep'){
-     // The flock crosses the common lane corridor; early runners wait, late runners
-     // may find a clear path. Every horse has its own reaction.
-     if(c.start===null&&gap>=-8&&gap<2){c.start=t;c.end=t+(t-e.start<10?.9+c.roll*2.5:0)}
-     if(c.start!==null&&t<c.end){label='Yielding to sheep';mult=.12+c.roll*.28;cap=Math.max(0,e.x-1.8-h.x);drift=(c.roll<.5?-1:1)*.45}
+     // Centre each leap on the animal's body as it crosses the flock.
+     if(gap>=-8&&gap<12&&t-e.start<13.2){
+      if(c.start===null)c.start=t
+      c.end=t+dt;label='Jumping sheep';mult=.94+.05*c.roll
+      air=(1.3+.45*c.roll)*Math.sin(Math.PI*(gap+8)/20)**2
+      drift=(c.roll<.5?-1:1)*.58
+     }
     }else if(e.key==='sinkhole'){
      if(gap>=-9&&gap<=13){
       if(c.start===null){c.start=t;c.end=t+4}
       const edge=clamp(Math.abs(h.y)/5.85,0,1),side=h.y===0?(c.roll<.5?-1:1):Math.sign(h.y)
       label=edge>.72?'Skirting sinkhole':'Scrambling around sinkhole'
-      mult=.30+.48*edge+.13*c.roll
+      mult=.81+.10*edge+.08*c.roll
       // Some runners hesitate or choose a bad route; the more decisive ones
       // swerve hard toward the rim. Decide once as the horse reaches the mouth.
       drift=side*(c.roll<.58?.32:2.6)
@@ -124,18 +127,16 @@ function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
       }
      }
     }else{
-     if(c.start===null&&gap>=-6&&gap<1){c.start=t;c.end=t+(c.roll<.40?0:.65+c.roll*1.30)}
-     if(c.start!==null&&t<c.end){
-      mult=c.roll<.72?.27:.05;wobble=Math.sin((t-c.start)*12)*.25;label='Bounced off tunnel'
-      if(gap<-1.1)cap=Math.max(0,e.x-1.1-h.x)
-      else cap=0
+     if(c.start===null&&gap>=0){
+      c.start=t;c.end=t+.55;c.lane=h.y
      }
-     // The painted tunnel behaves impossibly: after the initial surprise every
-     // runner can pass through. It can delay, but never trap or retire a racer.
+     if(c.start!==null&&t<c.end){
+      mult=.90+.09*c.roll;wobble=Math.sin((t-c.start)*15)*.15;label='Through the wall'
+     }
     }
    }else if(e.target===h.id&&t<e.impact&&['milk','loop','ufo'].includes(e.key)){
     label=e.key==='milk'?'Milking attendant approaching':e.key==='loop'?'Approaching loop':'Caught in tractor beam'
-    mult=e.key==='milk'?.10:e.key==='loop'?.55:.38
+    mult=.98
     lockLane=true
    }else if(e.target===h.id&&e.key==='piano'&&e.outcome==='Narrow escape'&&t>=e.impact-.65&&t<e.impact){
     label='Dodging falling object';drift=-2.1;mult=.96
@@ -144,18 +145,18 @@ function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
     if(e.key==='rockets'){
      label=e.outcome
      if(e.outcome==='Full thrust'){extra=13;accel=17}
-     else if(e.outcome==='Sputtering engine'){mult=age<1.35?.22:1;extra=age>2?4:0;accel=11;wobble=.10*Math.sin(age*20)}
+     else if(e.outcome==='Sputtering engine'){mult=age<1.35?.88:1;extra=age>2?4:0;accel=11;wobble=.10*Math.sin(age*20)}
      else{extra=5+8*Math.sin(age*5);accel=15;wobble=.16*Math.sin(age*8)}
     }else if(e.key==='boot'){
      const strength=e.outcome==='Spectacular kick'?1:e.outcome==='Glancing kick'?.65:.35
      if(age<2.5){label=e.outcome;extra=15*strength*(1-age/3);accel=22;air=4.2*strength*Math.sin(Math.PI*clamp(age/2.15,0,1));wobble=.12*Math.sin(age*5)*strength}
     }else if(e.key==='ufo'){
      const hold=e.outcome==='Rejected specimen'?2.9:e.outcome==='Alien turbo charge'?4.2:5.6
-     if(age<hold){label='Abducted';mult=0;cap=0;lockLane=true;air=8.0*Math.min(1,age/1.15,(hold-age)/1.3);wobble=.13*Math.sin(age*6)}
+     if(age<hold){label='Abducted';mult=.96;lockLane=true;air=8.0*Math.min(1,age/1.15,(hold-age)/1.3);wobble=.13*Math.sin(age*6)}
      else if(age<hold+1.7){label=e.outcome;extra=e.outcome==='Alien turbo charge'?11:2;accel=13}
     }else if(e.key==='milk'){
      const hold=e.outcome==='Interrupted milking'?2.6:e.outcome==='Full milk pail'?5.1:4
-     if(age<hold){label='Being milked';mult=0;cap=0;lockLane=true}
+     if(age<hold){label='Being milked';mult=.96;lockLane=true}
      else if(age<hold+1.9){label=e.outcome;extra=e.outcome==='Rested and refreshed'?9:0;accel=12}
     }else if(e.key==='carrot'){
      label=e.outcome;extra=e.outcome==='Carrot-powered sprint'?8:e.outcome==='Carrot acquired'?(age<2?6:1):-2.5;accel=10;wobble=e.outcome==='Distracted by carrot'?.12*Math.sin(age*5):0
@@ -165,17 +166,20 @@ function createChaosDirector(seed,mode=chaosPreview(),roster=[]){
     }else if(e.key==='loop'){
      const length=e.outcome==='Slow loop'?4.7:3.35
      if(age<length){
-      label='Looping the loop';mult=0;cap=0;lockLane=true
+      label='Looping the loop';mult=.96;lockLane=true
       loopAngle=2*Math.PI*clamp(age/length,0,1);air=3.5*(1-Math.cos(loopAngle))
-     }else if(age<length+1.2){label=e.outcome;mult=e.outcome==='Stunned landing'?.25:1;extra=e.outcome==='Perfect loop'?7:0;accel=12}
+     }else if(age<length+1.2){label=e.outcome;mult=e.outcome==='Stunned landing'?.89:1;extra=e.outcome==='Perfect loop'?7:0;accel=12}
     }else if(e.key==='piano'&&age<2.15){
      label=e.outcome
-     if(e.outcome==='Piano bonk'){mult=age<1.3?.12:.7;wobble=.42*Math.sin(age*13)*Math.exp(-age*.9)}
-     else if(e.outcome==='Glancing blow'){mult=.55;wobble=.21*Math.sin(age*9)}
+     if(e.outcome==='Piano bonk'){mult=age<1.3?.85:.97;wobble=.42*Math.sin(age*13)*Math.exp(-age*.9)}
+     else if(e.outcome==='Glancing blow'){mult=.94;wobble=.21*Math.sin(age*9)}
      else{mult=.93;wobble=.10*Math.sin(age*8);drift=-.8*Math.exp(-age*2)}
     }
    }
    if(label){
+    // Keep the visual exaggeration, but limit the distance a gag can buy.
+    extra*=.33;accel=Math.min(accel,8)
+
     if(!result)result={label,mult,extra,accel,air,wobble,drift,cap,loopAngle,lockLane,sink}
     else{result.mult*=mult;result.extra+=extra;result.accel=Math.max(result.accel,accel);result.air=Math.max(result.air,air);result.wobble+=wobble;result.drift+=drift;result.cap=Math.min(result.cap,cap);result.loopAngle=Math.max(result.loopAngle,loopAngle);result.lockLane||=lockLane;result.sink||=sink}
    }
@@ -193,7 +197,7 @@ function chaosEventDetail(event,race,t){
 }
 
 // Visual progress on the vertical lane is a pure function of the recorded event.
-// Race distance is held at the entrance until the full loop has been travelled.
+// The loop travels with the runner while race distance keeps advancing.
 function loopPose(race,id,t){
  const e=activeChaos(race,t).find(e=>e.key==='loop'&&e.target===id)
  if(!e||t<e.impact)return null

@@ -35,7 +35,7 @@ function startJockeyIncident(h,t,random,events,kind,pack){
  h.riderPlan={
   start:t,kind,hang:.22+random()*.42,
   dismount:random()<(kind==='Falling'?.86:kind==='Rearing'?.62:.60),
-  wait:random()<(kind==='Falling'?.80:kind==='Rearing'?.67:.49),
+
   side:riderSideFor(h,pack),down:.65+random()*1.25,runSpeed:5.5+random()*1.45
  }
  h.riderSide=h.riderPlan.side;h.riderState='Hanging on';h.riderHang=0;h.riderAnim=0
@@ -43,7 +43,7 @@ function startJockeyIncident(h,t,random,events,kind,pack){
 }
 function riderWaiting(h,t){
  const p=h.riderPlan
- return !!p&&!h.dnf&&!h.time&&(h.riderState==='Remounting'||(p.wait&&['Falling off','On ground','Getting up','Chasing'].includes(h.riderState)&&t-p.dismountTime<10))
+ return !!p&&!h.dnf&&!h.time&&h.riderState==='Remounting'
 }
 function resetMounted(h){
  h.riderState='Mounted';h.riderAnim=0;h.riderBlend=0;h.riderHang=0;h.riderRoll=0;h.riderPitch=0;h.riderHeight=1.62
@@ -89,9 +89,8 @@ function advanceJockey(h,t,pack,events){
   const goalX=h.x-1.85-.23,goalY=clamp(h.y+p.side*.89,-6.65,6.65)
   const dx=goalX-h.riderX,dy=goalY-h.riderY,dist=Math.hypot(dx,dy)
   if(h.dnf||h.time||t-p.stage>6.5||Math.abs(dx)>32){h.riderState='Left behind';p.stage=t;h.riderSpeed=0;events.push({time:t,id:h.id,kind:'Riderless'});return}
-  if(Math.abs(dx)<.48&&Math.abs(dy)<.26&&h.v<2.6&&h.fallPose<.06&&h.rearPose<.06){
-   h.riderState='Remounting';p.stage=t;h.riderSpeed=0;h.riderDir=1;h.riderAnim=0;events.push({time:t,id:h.id,kind:'Jockey remounting'});return
-  }
+  // A loose runner keeps racing. The dismounted jockey clears the course
+  // instead of asking the horse to wait for a remount.
   const step=Math.min(dist,p.runSpeed*dt)
   if(dist>.001){h.riderX+=dx/dist*step;h.riderY=clamp(h.riderY+dy/dist*step,-6.65,6.65)}
   h.riderSpeed=step*Hz;h.riderDir=dx<-.15?-1:1;h.riderCycle+=step*5.5

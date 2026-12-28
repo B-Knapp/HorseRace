@@ -16,7 +16,7 @@ function gateState(t){
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 function curve(x){x=((x%LAP)+LAP)%LAP;return (x>=20&&x<170)||(x>=320&&x<470)}
 function initial(field){
- return field.map(h=>({name:h.name,species:h.species,id:h.id,gate:h.gate,stride:h.stride,rating:h.rating,corner:h.corner,style:h.style,accelerationStat:(h.profile?.acceleration??50)/100,staminaStat:(h.profile?.stamina??50)/100,composure:(h.profile?.composure??50)/100,agility:(h.profile?.agility??50)/100,aggression:(h.profile?.aggression??50)/100,consistency:(h.profile?.consistency??50)/100,form:0,delay:0,kick:0,stumble:0,recover:0,noise:0,speed:0,x:0,y:(h.gate-3.5)*STALL_WIDTH,v:0,energy:100,
+ return field.map(h=>({name:h.name,species:h.species,id:h.id,gate:h.gate,stride:h.stride,rating:h.rating,corner:h.corner,style:h.style,accelerationStat:(h.profile?.acceleration??50)/100,staminaStat:(h.profile?.stamina??50)/100,composure:(h.profile?.composure??50)/100,agility:(h.profile?.agility??50)/100,aggression:(h.profile?.aggression??50)/100,consistency:(h.profile?.consistency??50)/100,form:0,delay:0,kick:0,noise:0,speed:0,x:0,y:(h.gate-3.5)*STALL_WIDTH,v:0,energy:100,
   aim:(h.gate-3.5)*STALL_WIDTH,cycle:0,state:'Ready',time:0,travel:0,fallPose:0,rearPose:0,lateralSpeed:0,avoidId:-1,evading:false,riderState:'Mounted',riderAnim:0,riderPlan:null,riderBlend:0,riderHang:0,riderX:-1.85,riderY:(h.gate-3.5)*STALL_WIDTH,riderHeight:1.62,riderRoll:0,riderPitch:0,riderSpeed:0,riderCycle:0,riderSide:1,riderDir:1,air:0,wobble:0,sinkDepth:0}))
 }
 // Retired horses remain as stationary obstacles, including on the next lap.
@@ -185,14 +185,16 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
   h.form=(random()*1.65-.825)*(1.30-.60*h.consistency)
   h.delay=clamp(.09+random()*.11+(0.5-h.accelerationStat)*.10,.06,.199)
   h.kick=DISTANCE-170+random()*95
-  h.preferredLane=clamp(h.y*.76-.25,-5.4,5.4);h.lineUntil=0;h.stumbleCooldown=0
-  h.stumble=random()<.025*(1.30-.60*h.agility)?70+random()*(DISTANCE-200):Infinity
-  h.recover=0
+  h.preferredLane=clamp(h.y*.76-.25,-5.4,5.4);h.lineUntil=0
  }
  for(let k=0;k<Hz*TIME_LIMIT;k++){
   const t=k*dt
   pack.sort((a,b)=>b.x-a.x)
   const lead=pack[0].x
+  // Snapshot the front pair before advancing anyone. Fade assistance over
+  // the last 200 m, leaving the final sprint to the individual runner.
+  const bunch=clamp((DISTANCE-lead)/200,0,1)
+  const clearLead=pack.length>1?Math.max(0,lead-pack[1].x-8):0
   chaos?.advance(pack,lead,t,events)
   for(const h of pack)if(!h.sinkPlan)advanceJockey(h,t,pack,events)
   const hazards=detachedObstacles(pack),traffic=hazards.length?pack.concat(hazards):pack
@@ -217,18 +219,14 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
    if(special&&!h.physical){h.air=h.riderState==='Mounted'?special.air:0;h.wobble=special.wobble}
    if(!special&&!h.physical&&k%Hz===0&&h.x>35&&h.x<DISTANCE-45&&t> (h.incidentUntil||0)){
     const roll=random(),risk=1.30-.60*h.composure+(h.style==='Nervous'?.14:0)
-    const fall=.0018*risk,rear=.0045*risk,tantrum=.009*risk,panic=tantrum+.0095,wind=panic+.009,stumble=wind+.0025*(1.30-.60*h.agility)
+    const fall=.00038*risk,panic=fall+.0095,wind=panic+.009
     let kind='',duration=0
     if(roll<fall){
      kind='Falling';h.physical={type:kind,start:t,down:1.25+random()*2,retire:random()<.28}
-    }else if(roll<rear){
-     kind='Rearing';h.physical={type:kind,start:t}
-    }else if(roll<tantrum){kind='Temper tantrum';duration=1.4}
-    else if(roll<panic){kind='Panic sprint';duration=2.5}
+    }else if(roll<panic){kind='Panic sprint';duration=2.5}
     else if(roll<wind){kind='Second wind';duration=2;h.energy=Math.min(100,h.energy+24)}
-    else if(roll<stumble&&t>=h.stumbleCooldown){kind='Stumbling';duration=.55;h.stumbleCooldown=t+8}
-    else if(roll>=stumble&&roll<stumble+.00085*risk&&h.riderState==='Mounted'){kind='Jockey loses balance';duration=0}
-    if(kind){h.incident=kind;h.incidentUntil=t+duration;events.push({time:t,id:h.id,kind});if(['Falling','Rearing','Jockey loses balance'].includes(kind))startJockeyIncident(h,t,random,events,kind,pack)}
+    else if(roll<wind+.00085*risk&&h.riderState==='Mounted'){kind='Jockey loses balance';duration=0}
+    if(kind){h.incident=kind;h.incidentUntil=t+duration;events.push({time:t,id:h.id,kind});if(['Falling','Jockey loses balance'].includes(kind))startJockeyIncident(h,t,random,events,kind,pack)}
    }
    const physical=physicalState(h,t,runners,events)
    if(h.dnf)continue
@@ -236,13 +234,17 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
    const pace=stylePace(h,lead)
    const sprint=h.x>h.kick&&h.energy>6
    const bend=curve(h.x)
-   let target=16+h.form+h.rating+h.noise+pace+(sprint?2.1:0)
-    -(bend?1.15*(1-h.corner):0)-Math.max(0,27-h.energy)*.15
-   if(h.riderState==='Hanging on')target*=.86
-   else if(h.riderBlend>.1)target*=.94
+   const gapToLead=lead-h.x
+   const tow=clamp((gapToLead-9)*.078,0,2.8)*bunch
+   const exposure=h===pack[0]?Math.min(1.1,clearLead*.09)*bunch:0
+   const cruising=.54*h.form+.54*h.rating+.50*pace+.75*h.noise
+   let target=16+cruising+tow-exposure+(sprint?2.1:0)
+    -(bend?.65*(1-h.corner):0)-Math.max(0,23-h.energy)*.075
+   if(h.riderState==='Hanging on')target*=.95
+   else if(h.riderBlend>.1)target*=.985
    if(physical)target=0
    if(special&&!physical)target=Math.max(0,target*special.mult+special.extra)
-   if(t<h.incidentUntil){if(h.incident==='Temper tantrum')target=0;else if(h.incident==='Panic sprint')target+=5;else if(h.incident==='Second wind')target+=2;else if(h.incident==='Stumbling')target*=.74}
+   if(t<h.incidentUntil){if(h.incident==='Panic sprint')target+=2.4;else if(h.incident==='Second wind')target+=1.35}
    const waiting=riderWaiting(h,t)
    if(waiting||special?.lockLane){h.aim=h.y;h.evading=false;h.avoidId=-1}
    else if(!physical&&h.x>10&&(k+h.id)%3===0){
@@ -272,8 +274,6 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
      }
     }
    }
-   if(h.x>=h.stumble){h.stumble=Infinity;if(t>=h.stumbleCooldown&&!physical&&!waiting){h.recover=t+.48;h.stumbleCooldown=t+8;events.push({time:t,id:h.id,kind:'Stumbling'})}}
-   if(t<h.recover)target*=.74
    if(waiting||physical)target=0
    const launching=t-h.delay<1.25&&h.x<13
    const acceleration=physical?-Math.min(physical.brake,h.v/dt):clamp((target-h.v)*(launching?4.8:1.9),blocked?-10:-7,launching?21*(.92+.16*h.accelerationStat):Math.max(5.2*(.88+.24*h.accelerationStat),special?.accel||0))
@@ -305,9 +305,9 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
    h.x+=dx;h.y=y;h.travel+=moved
    h.cycle+=(dx<0?-moved:moved)*2*Math.PI/h.stride
    if(special?.loopAngle){h.cycle+=dt*9*2*Math.PI/h.stride;h.speed=9}
-   const cost=(1.075*(h.v/16)**3*(draft?.72:1)+(sprint?.95:0))*(1.20-.40*h.staminaStat)
+   const cost=(1.02*(Math.max(0,h.v-tow)/16)**3*(draft?.72:1)+exposure*.65+(sprint?.95:0))*(1.20-.40*h.staminaStat)
    h.energy=clamp(h.energy+dt*(h.v<13?1.8:-cost),0,100)
-   h.state=t<h.recover?'Stumbling':blocked?'Boxed in':dy>.001?'Moving out':dy<-.001?'Moving in':sprint?'Sprinting':draft?'Drafting':'Cruising'
+   h.state=blocked?'Boxed in':dy>.001?'Moving out':dy<-.001?'Moving in':sprint?'Sprinting':draft?'Drafting':'Cruising'
    if(h.evading&&Math.abs(dy)>.001)h.state=dy>0?'Swerving out':'Swerving in'
    if(launching&&h.speed>0)h.state='Breaking'
    if(t<h.incidentUntil)h.state=h.incident
