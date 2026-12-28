@@ -1,0 +1,136 @@
+// A local playhead keeps the lab independent of race and replay clocks.
+function labPlayhead(){
+ let cursor=0,previous=0,rate=1,playing=true,length=8,loop=true
+ function tick(now){
+  if(playing){
+   cursor+=Math.max(0,now-previous)*rate/1000
+   if(cursor>=length){
+    if(loop)cursor%=length
+    else {cursor=length;playing=false}
+   }
+  }
+  previous=now
+  return cursor
+ }
+ return {tick,get playing(){return playing},get duration(){return length},
+  reset(now,duration){previous=now;cursor=0;length=duration;playing=true},
+  seek(seconds){cursor=Math.max(0,Math.min(seconds,length));playing=false},
+  step(dir){this.seek((Math.round(cursor*30)+dir)/30)},
+  toggle(now){if(cursor>=length)cursor=0;previous=now;playing=!playing},
+  speed(now,value){tick(now);rate=value},
+  repeat(value){loop=value}}
+}
+function createAnimationLab(T,scene,canvas,akhal){
+ const clock=labPlayhead(),now=()=>performance.now()
+ const button=document.createElement('button'),panel=document.createElement('div')
+ button.type='button';panel.id='labPanel';button.setAttribute('aria-controls',panel.id)
+ $('angle').after(button)
+ $('broadcastScreen').after(panel)
+ panel.innerHTML=`
+ <div class="labRow">
+  <b>ANIMATION LAB</b>
+  <select aria-label="Animation preview" id="labMotion"></select>
+  <button id="labPrev" aria-label="Previous frame">−1f</button>
+  <button id="labPlay">Pause</button>
+  <button id="labNext" aria-label="Next frame">+1f</button>
+  <select id="labRate" aria-label="Playback speed">${[.1,.25,.5,.75,1,1.5,2].map(r=>'<option value="'+r+'" '+(r===1?'selected':'')+'>'+r+'×</option>').join('')}</select>
+  <label><input type="checkbox" id="labLoop" checked> Loop</label>
+  <span id="labPhase"></span>
+ </div>
+ <div class="labRow"><input id="labSeek" type="range" min="0" step="0.001" aria-label="Animation time"><span id="labTime"></span></div>
+ <div class="labRow">
+  <button id="labFront">Front</button><button id="labSide">Side</button><button id="labBack">Rear</button>
+  <label>Zoom <input id="labZoom" type="range" min="0.6" max="2.6" step=".01" value="1"></label>
+  <label><input id="labRider" type="checkbox" checked> Jockey</label>
+  <label><input id="labBones" type="checkbox"> Skeleton</label>
+  <label><input id="labGrid" type="checkbox" checked> Grid</label>
+  <small>Drag to rotate · Scroll to zoom</small>
+ </div>`
+ const select=$('labMotion'),seek=$('labSeek'),zoom=$('labZoom')
+ if(akhal)select.add(new Option('Sideways Shuffle','shuffle'))
+ motionPreviews.forEach(([label],i)=>select.add(new Option(label,i)))
+ const link=new URLSearchParams(location.search).get('lab')
+ select.value=link==='rear'||!akhal?'12':'shuffle'
+ const grid=new T.GridHelper(16,32,0xdaf4ee,0xdaf4ee)
+ grid.position.y=.042;grid.material.transparent=true;grid.material.opacity=.48;grid.material.depthWrite=false
+ scene.add(grid)
+ let active=false,helper=null,yaw=0,elev=.085,drag=null
+ function reset(){
+  const duration=({shuffle:8,12:4,13:7,15:4,16:.7+JOCKEY_FALL_TIME+1.1+JOCKEY_RISE_TIME+1.4,18:JOCKEY_MOUNT_TIME+2})[select.value]||6
+  seek.max=duration;clock.reset(now(),duration)
+ }
+ function setOpen(open){
+  active=open&&phase===0
+  panel.hidden=!active;button.textContent=active?'Exit animation lab':'Animation lab'
+  button.setAttribute('aria-expanded',String(active))
+  $('broadcastScreen').classList.toggle('lab',active)
+  $('angle').hidden=active
+  $('cameraMode').disabled=active
+  grid.visible=false;if(helper)helper.visible=false
+  drag=null
+  if(active)reset()
+ }
+ button.onclick=()=>setOpen(!active)
+ select.onchange=reset
+ $('labLoop').onchange=e=>clock.repeat(e.target.checked)
+ $('labPlay').onclick=()=>clock.toggle(now())
+ $('labPrev').onclick=()=>clock.step(-1)
+ $('labNext').onclick=()=>clock.step(1)
+ $('labRate').onchange=e=>clock.speed(now(),+e.target.value)
+ seek.oninput=()=>clock.seek(+seek.value)
+ for(const [id,angle] of [['labFront',Math.PI/2],['labSide',0],['labBack',-Math.PI/2]]){
+  $(id).onclick=()=>{yaw=angle;elev=.085;zoom.value=1}
+ }
+ canvas.addEventListener('pointerdown',e=>{
+  if(!active)return
+  canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,elev}
+ })
+ canvas.addEventListener('pointermove',e=>{
+  if(drag?.id!==e.pointerId)return
+  yaw=drag.yaw-(e.clientX-drag.x)*.009
+  elev=motionClamp(drag.elev+(e.clientY-drag.y)*.007,-.08,1.28)
+ })
+ canvas.addEventListener('lostpointercapture',()=>{drag=null})
+ canvas.addEventListener('wheel',e=>{
+  if(!active)return
+  e.preventDefault();zoom.value=+zoom.value*Math.exp(-e.deltaY*.001)
+ },{passive:false})
+ function draw(runner,stride){
+  const time=clock.tick(now()),shuffle=select.value==='shuffle'
+  const h=shuffle?shufflePreview(time,stride):motionPreview(+select.value,Math.min(time,clock.duration-1e-6),stride)
+  const q=h.shuffle,angle=q?.yaw||0
+  runner.root.rotation.set(0,angle,0)
+  runner.root.position.set(.74*(Math.cos(angle)-1),0,-.74*Math.sin(angle))
+  runner.pose(h,stride,time)
+  if(!$('labRider').checked)runner.hideRider()
+  grid.visible=$('labGrid').checked
+  grid.position.x=-((q?.travel??(h.cycle*stride/(2*Math.PI)))%.5)
+  if($('labBones').checked&&helper?.root!==runner.root){
+   if(helper){scene.remove(helper);helper.dispose()}
+   helper=new T.SkeletonHelper(runner.root)
+   helper.material.depthTest=false;helper.material.depthWrite=false;helper.material.transparent=true
+   helper.renderOrder=999;helper.frustumCulled=false;scene.add(helper)
+  }
+  if(helper)helper.visible=$('labBones').checked
+  seek.value=time
+  $('labTime').textContent=time.toFixed(2)+' / '+clock.duration.toFixed(2)+' s'
+  $('labPhase').textContent=q?.stage||''
+  const label=clock.playing?'Pause':'Play'
+  if($('labPlay').textContent!==label)$('labPlay').textContent=label
+ }
+ function camera(cam,tall){
+  const shuffle=select.value==='shuffle',rear=shuffle||select.value==='12',incident=+select.value>=16
+  const x=shuffle?-.38:incident?-.48:0,y=rear?1.84:incident?1.13:tall?1.85:1.48,z=incident?.45:0
+  const d=Math.max(rear?7.65:tall?7.35:6.35,(incident?10:9)/cam.aspect)/+zoom.value
+  cam.fov=32;cam.updateProjectionMatrix()
+  cam.position.set(x+d*Math.sin(yaw)*Math.cos(elev),y+d*Math.sin(elev),z+d*Math.cos(yaw)*Math.cos(elev))
+  cam.lookAt(x,y,z)
+ }
+ setOpen(link==='rear'||link==='shuffle')
+ return {draw,camera,get shuffle(){return select.value==='shuffle'},update(){
+  if(active&&phase!==0)setOpen(false)
+  button.hidden=phase!==0
+  if(active)$('cameraMode').disabled=true
+  return active
+ }}
+}

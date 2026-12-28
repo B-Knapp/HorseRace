@@ -1,0 +1,17 @@
+.broadcast-screen.lab canvas{cursor:grab;touch-action:none}
+.broadcast-screen.lab canvas:active{cursor:grabbing}
+#labPanel{background:#0d292e;border:1px solid #385558;border-top:2px solid #d8f888;padding:10px 14px;color:#edf6f4;font:13px Arial;flex-shrink:0;max-height:42vh;overflow:auto}
+.labRow{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.labRow+.labRow{margin-top:8px}
+.labRow b,#labPhase{color:#d8f888;letter-spacing:1.2px;font-size:12px}
+.labRow button,.labRow select{padding:6px 9px;color:#eef7f6;background:#15383e;border:1px solid #527072;border-radius:4px;font:13px Arial;cursor:pointer}
+.labRow button:hover,.labRow select:hover{border-color:#d8f888}
+.labRow label{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.labRow input{width:auto;margin:0;padding:0;accent-color:#d8f888;cursor:pointer}
+#labPlay{min-width:65px;background:#d8f888;color:#082127;font-weight:bold}
+#labSeek{min-width:80px;flex:1}
+#labZoom{width:100px}
+#labTime{font-variant-numeric:tabular-nums;min-width:96px}
+#labPhase,.labRow small{margin-left:auto}
+.labRow small{color:#b1cfca;font-size:12px}
+@media(max-width:650px){.labRow small,.labRow b{display:none}#labPanel{padding:8px}.labRow{gap:6px}}

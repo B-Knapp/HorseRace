@@ -1,31 +1,49 @@
 const assert=require('node:assert/strict'),fs=require('node:fs')
-const source=fs.readFileSync('src/render.js','utf8')
-const controls=source.slice(source.indexOf(' let inspect='),source.indexOf(' let canvas=r.domElement'))
-const camera=source.slice(source.indexOf(' if(preview){\n  const incident'),source.indexOf(' chaosVisuals.draw'))
-for(const search of ['', '?lab=rear']){
- const nodes={},$=id=>nodes[id]??={classList:{toggle(k,v){this[k]=v}},after(...items){this.items=items}}
- const document={createElement:()=>({setAttribute(k,v){this[k]=v},append(){}})}
- const location={search},motionPreviews=Array.from({length:19},(_,i)=>[String(i)])
- let phase=0
- eval(controls+`
- const [button,selector,speed]=$('angle').items
- assert.equal(selector.hidden,!search)
- if(!search)button.onclick()
- assert.equal(selector.hidden,false)
- assert.equal(speed.hidden,false)
- assert.equal($('broadcastScreen').classList.lab,true)
- assert.equal(selector.value,'12')
- const targets=[],cam={position:{set(){}},aspect:2,lookAt(...args){targets.push(args)},updateProjectionMatrix(){}}
- const field=[{}],choice=0,preview=inspect
- `+camera+`
- assert.deepEqual(targets,[[0,1.83,0]])
- button.onclick()
- assert.equal(selector.hidden,true)
- assert.equal($('angle').hidden,false)
- assert.equal($('broadcastScreen').classList.lab,false)
- phase=1
- button.onclick()
- assert.equal(inspect,false)
- `)
+const source=['race','jockey','runner-motion','shuffle-curves','shuffle','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
+eval(source+`
+const clock=labPlayhead()
+clock.reset(10,8)
+assert.equal(clock.tick(1010),1)
+clock.speed(1010,.25)
+assert.equal(clock.tick(2010),1.25)
+clock.toggle(2010)
+assert.equal(clock.tick(9010),1.25)
+clock.seek(2);clock.step(1);assert.equal(clock.tick(9020),61/30)
+clock.step(-1);assert.equal(clock.tick(9030),2)
+clock.speed(9030,2);clock.toggle(9030)
+assert.equal(clock.tick(12040).toFixed(2),'0.02')
+clock.repeat(false);assert.equal(clock.tick(18000),8)
+assert.equal(clock.playing,false)
+clock.toggle(18000);assert.equal(clock.tick(18100).toFixed(1),'0.2')
+const at=t=>shufflePreview(t,7)
+assert.equal(at(0).speed,at(8).speed)
+assert(Math.abs(at(8).cycle-4*Math.PI)<1e-6)
+assert.equal(at(2).shuffle.stage,'Shuffle')
+assert(at(2).shuffle.yaw< -1.2)
+assert(Math.abs(at(8).shuffle.yaw)<1e-6)
+for(let frame=0;frame<=240;frame++){
+ const t=frame/30,h=at(t)
+ assert.deepEqual(h,at(t))
+ for(const [key,v] of Object.entries(h.shuffle))if(key!=='stage')assert(Number.isFinite(v))
+ assert(Math.abs(h.shuffle.yaw-at(t+.01).shuffle.yaw)<.05)
+ assert.equal(motionPreview(12,t,7).shuffle,undefined)
 }
-console.log('Lab button, direct link, rear framing, exit and race lock passed')
+let phase,location,document,$,Option
+for(const link of ['','?lab=rear','?lab=shuffle']){
+ phase=0;location={search:link};const nodes={}
+ const element=()=>({classList:{toggle(k,v){this[k]=v}},after(child){this.next=child},add(){},setAttribute(k,v){this[k]=v}})
+ document={createElement:element},$=id=>nodes[id]??=element()
+ Option=class {};const T={GridHelper:class{material={};position={}}}
+ const lab=createAnimationLab(T,{add(){}},{addEventListener(){}},true)
+ const button=$('angle').next,panel=$('broadcastScreen').next
+ assert.equal(lab.update(),!!link)
+ if(!link)button.onclick()
+ assert.equal(panel.hidden,false)
+ assert.equal(lab.shuffle,link!=='?lab=rear')
+ button.onclick();assert.equal(panel.hidden,true)
+ assert.equal($('angle').hidden,false)
+ button.onclick();phase=1;assert.equal(lab.update(),false)
+ assert.equal(button.hidden,true)
+}
+console.log('Animation lab controls, frame stepping, playback, links, automatic exit and shuffle curves passed')
+`)

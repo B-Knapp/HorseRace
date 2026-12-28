@@ -102,34 +102,8 @@ async function init3(asset){
    placeRecorded(active,h,i,time)
   })
  },()=>{for(const obj of photoMoved)s.add(obj);photoMoved.clear()})
- let inspect=false,previewStart=performance.now()
- const inspectButton=document.createElement('button')
-
- inspectButton.textContent='Animation lab'
- const previewSelect=document.createElement('select')
-
- previewSelect.setAttribute('aria-label','Animation preview')
- motionPreviews.forEach(([label],i)=>{const option=document.createElement('option');option.value=i;option.textContent=label;previewSelect.append(option)})
- previewSelect.value='12';previewSelect.hidden=true
- previewSelect.onchange=()=>{previewStart=performance.now()}
- const rateButton=document.createElement('button');let previewRate=1
-
- rateButton.textContent='Speed: 1×';rateButton.hidden=true
- rateButton.onclick=()=>{previewRate=previewRate===1?.5:previewRate===.5?.25:1;previewStart=performance.now();rateButton.textContent='Speed: '+previewRate+'×'}
- $('angle').after(inspectButton,previewSelect,rateButton)
- function setLab(open){
-  inspect=open&&phase===0
-  previewStart=performance.now()
-  inspectButton.textContent=inspect?'Exit animation lab':'Animation lab'
-  inspectButton.setAttribute('aria-expanded',String(inspect))
-  previewSelect.hidden=rateButton.hidden=!inspect
-  $('broadcastScreen').classList.toggle('lab',inspect)
-  $('angle').hidden=inspect
-  $('cameraMode').disabled=inspect
- }
- inspectButton.onclick=()=>setLab(!inspect)
- setLab(new URLSearchParams(location.search).get('lab')==='rear')
  let canvas=r.domElement;canvas.id='view';view.replaceWith(canvas)
+ const lab=createAnimationLab(T,s,canvas,asset.akhal)
  // Start the introductions from runner one when the 3D broadcast first becomes ready.
  if(phase===0)paradeStart=performance.now()
  $('angle').onclick=()=>{overview=!overview;$('angle').textContent=overview?'Broadcast':'Oval view'}
@@ -143,14 +117,11 @@ async function init3(asset){
  cam.aspect=w/Math.max(1,panes.main.h);cam.updateProjectionMatrix()
  const screen=$('broadcastScreen');screen.classList.toggle('split-view',split)
 
- if(inspect&&phase!==0)setLab(false)
- const preview=inspect,presentation=preview?null:broadcastPresentation
- if(preview)$('cameraMode').disabled=true
+ const preview=lab.update(),presentation=preview?null:broadcastPresentation
  gate.pose(t,phase===0,presentation?.kind==='gate'?presentation:null)
  attendants.draw(presentation?.kind==='gate'?presentation:null)
- inspectButton.hidden=phase!==0
  horses.forEach((variants,i)=>{
-  const active=variants[field[i].species]||variants.horse
+  const active=preview&&lab.shuffle?variants.horse:variants[field[i].species]||variants.horse
   for(const variant of Object.values(variants))if(variant!==active)variant.hide()
   const {root,pose}=active
   active.setMarkings?.(field[i].markings)
@@ -158,9 +129,7 @@ async function init3(asset){
   root.visible=preview?choice===i:presentation?.kind==='enclosure'?presentation.id===i:true
   if(!root.visible){active.hide();return}
   if(preview){
-   root.position.set(0,0,0);root.rotation.y=0
-   const demoTime=(performance.now()-previewStart)/1000*previewRate
-   pose(motionPreview(+previewSelect.value,demoTime,field[i].stride),field[i].stride,demoTime)
+   lab.draw(active,field[i].stride)
   }else if(presentation?.kind==='parade'||presentation?.kind==='gate'){
    const p=presentation.positions[i];root.position.set(p.x,0,p.z);root.rotation.y=p.yaw
    pose({...motionPreview(p.speed>.04?1:0,presentation.seconds,field[i].stride),speed:p.speed,cycle:p.cycle,parade:presentation.kind==='parade',gateWalk:presentation.kind==='gate'},field[i].stride,presentation.seconds)
@@ -172,13 +141,7 @@ async function init3(asset){
  })
  $('angle').disabled=phase===3||presentation?.kind==='enclosure'||presentation?.kind==='gate'
  $('angle').textContent=overview?'Broadcast':'Oval view'
- if(preview){
-  const incident=+previewSelect.value>=16, rearPreview=+previewSelect.value===12
-  cam.fov=incident?33:32;cam.updateProjectionMatrix()
-  const tall=!!field[choice].costume
-  if(rearPreview){cam.position.set(.6,2.3,Math.max(7.5,8.6/cam.aspect));cam.lookAt(0,1.83,0)}
-  else {cam.position.set(incident?-.1:.7,tall?2.65:2.25,Math.max(tall?7.3:incident?6.3:5.6,(tall?9.4:incident?8.8:7.6)/cam.aspect));cam.lookAt(incident?-.48:0,incident?1.13:tall?1.90:['camel','reindeer','stag'].includes(field[choice].species)?1.65:1.35,incident?.45:0)}
- }
+ if(preview)lab.camera(cam,!!field[choice].costume||field[choice].species!=='horse')
  else if(presentation&&(!overview||presentation.kind!=='parade'))presentationCamera(cam,s,T,presentation)
  else if(racing&&!overview&&cameraMode!=='stationary'&&movingShot(currentShot)&&cameraPath.length)
   applyCameraSpec(cam,s,T,cameraCarSpec(carSample(cameraPath,t),cam.aspect))
