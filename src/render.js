@@ -163,7 +163,8 @@ async function init3(asset){
  chaosVisuals.draw((phase===1||phase===3)&&!remaining&&!preview?race:null,t,frame,horses.map((variants,i)=>variants[field[i].species]||variants.horse))
  const excitement=phase===2?.95:phase===1&&!remaining&&DISTANCE-lead<100?.88:phase===1?.32:.12
  crowd.draw(performance.now()/1000,excitement)
- dust.draw(race?.frames,t,cam,panes.main.h*r.getPixelRatio(),(phase===1||phase===3)&&!remaining&&!preview,race?.frames?gaitAt.assignments(race):null)
+ const gaits=race?.frames?gaitAt.assignments(race):null
+ dust.draw(race?.frames,t,cam,panes.main.h*r.getPixelRatio(),(phase===1||phase===3)&&!remaining&&!preview,gaits)
  // Scissored passes use the same already-posed scene. Restore full viewport
  // before anything else renders (including incremental slit-scan photography).
  if(panes.upper){
@@ -182,7 +183,7 @@ async function init3(asset){
    }finally{dust.points.visible=dustVisible}
   }finally{r.setScissorTest(false);r.setViewport(0,0,w,h);r.setScissor(0,0,w,h)}
  }else{r.setScissorTest(false);r.setViewport(0,0,w,h);r.render(s,cam)}
- raceAudio?.tick({phase,t,remaining,race,presentation,cam,betting:!!session})
+ raceAudio?.tick({phase,t,remaining,race,gaits,presentation,cam,betting:!!session})
  if(phase===2&&race?.rank.length)photoController.step(race)
  }
  draw3.closeLab=lab.close

@@ -95,12 +95,12 @@ function createRaceAudio(){
   const m=cam.matrixWorld?.elements,pan=m?clamp((dx*m[0]+dz*m[2])/25,-.92,.92):0
   return {atten:1/(1+Math.pow(dist/23,1.45)),pan}
  }
- function tick({phase,t,remaining,race,presentation,cam,betting=true,liveRate=1.5}){
+ function tick({phase,t,remaining,race,gaits,presentation,cam,betting=true,liveRate=1.5}){
   const newRace=race!==lastRace,changed=phase!==lastPhase,wasRemaining=lastRemaining
   if(newRace||changed||t<lastTime){lastTime=t;lastParadeStep=-1;lastWinner=false;lastClosed=0;lastLoadingSeconds=null}
   lastRace=race;lastPhase=phase;lastRemaining=remaining>0
   if(!ac||!enabled||ac.state!=='running'){lastTime=t;return}
-  commentary?.tick({phase,t,remaining,race,presentation,betting})
+  commentary?.tick({phase,t,remaining,race,gaits,presentation,betting})
   const winner=!!race?.rank?.length&&t>=race.rank[0].time
   const finish=phase===1&&!remaining&&race?.rank?.length&&race.rank[0].time-t<8
   const event=phase===1&&!remaining&&race?.events?.some(e=>e.time<=t&&e.time>t-1.5&&(e.chaosKey||['Falling','Jockey falls','Rearing','Collision'].includes(e.kind)))

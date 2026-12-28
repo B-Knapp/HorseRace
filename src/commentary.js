@@ -1,6 +1,12 @@
 // Commentary uses observed recording time, never future outcomes, and never
 // calls the simulation PRNG or camera director. Numbers match the voice list.
-function commentaryCues(race){
+// Seconds of recorded motion before each action is recognizable.
+const gaitReactionDelay={shuffle:1.75,sprint:1.55,kangaroo:1.52,tumbleweed:1.16,elastic:1.9,desync:2.15,helicopter:1.55}
+function gaitVisible(h){
+ return h&&h.state!=='Retired'&&h.state!=='Finished'&&h.state!=='Abducted'&&
+  !(h.fallPose>0||h.sinkDepth>0||h.riderBlend>0||h.air>0)
+}
+function commentaryCues(race,gaits){
  const cues=[],emit=(at,ids,priority=25,ttl=4)=>{if(Number.isFinite(at)&&ids.length)cues.push({at,ids:ids.map(String),priority,until:at+ttl})}
  const frames=race.frames,order=f=>f.map((h,id)=>({...h,id})).filter(h=>h.state!=='Retired'&&h.state!=='Finished').sort((a,b)=>b.x-a.x)
  emit(0,[6,7],110,2.5)
@@ -43,6 +49,13 @@ function commentaryCues(race){
    if(distance<65&&gap<3)emit(t,[44],91,2)
   }
   prev=now;lastLead=lead.x
+ }
+ // Use the renderer's final plan, including any director-adjusted start.
+ for(const {id,key,start,finish} of gaits?.values()||[]){
+  const at=start+gaitReactionDelay[key]
+  const until=Math.min(at+2.8,finish??Infinity)
+  if(!(until>at))continue
+  cues.push({at,until,gaitId:id,priority:93,ids:[1,2,3,4].map(n=>'gait-'+key+n)})
  }
  const seen=new Set()
  for(const incident of race.incidents||[]){
@@ -112,9 +125,9 @@ function createCommentary(ac,output,duck,assets=COMMENTARY_ASSETS){
   return true
  }
  function available(){return !source&&ac.currentTime>=nextTalk}
- function reset(newRace){
+ function reset(newRace,gaits){
   stop();used.clear();played.clear();gateLines.clear();introPlayed=false;postPlayed=false;lastLive=0
-  raceRef=newRace;cues=newRace?commentaryCues(newRace):[];autoReplay=false
+  raceRef=newRace;cues=newRace?commentaryCues(newRace,gaits):[];autoReplay=false
  }
  function live(t,finishing=false){
   if(!available())return false
@@ -123,6 +136,7 @@ function createCommentary(ac,output,duck,assets=COMMENTARY_ASSETS){
   const frame=raceRef?.frames?.[Math.min(raceRef.frames.length-1,Math.floor(t*Hz))]
   const distance=frame?DISTANCE-Math.max(...frame.map(h=>h.x)):DISTANCE
   const candidates=cues.filter(c=>!played.has(c)&&c.at<=t&&c.until>=t&&(!finished||c.ids.some(id=>finalIds.has(id)))&&
+   (c.gaitId==null||distance>100&&gaitVisible(frame?.[c.gaitId]))&&
    (!c.ids.includes('40')||distance>12)&&(!c.ids.includes('39')||distance>50)&&(!c.ids.includes('38')||distance>100))
     .sort((a,b)=>b.priority-a.priority||b.at-a.at)
   // The UFO sighting is a time-critical editorial cue. Reserve just enough
@@ -131,16 +145,26 @@ function createCommentary(ac,output,duck,assets=COMMENTARY_ASSETS){
   const nextUfo=!finished&&!used.has('event17')?cues.find(c=>c.at>t&&c.ids.includes('event17')):null
   const raceSecondsPerSecond=typeof LIVE_RATE==='number'?LIVE_RATE*1000:1.5
   const untilUfo=nextUfo?(nextUfo.at-t)/raceSecondsPerSecond:Infinity
+  // Leave room for a reaction without interrupting incident or finish calls.
+  const reveal=!finished&&cues.find(c=>c.gaitId!=null&&c.at>t)
+  const untilReveal=reveal?(reveal.at-t)/raceSecondsPerSecond:Infinity
   for(const c of candidates){
-   const gap=c.priority>=75?.27:.75,limit=Math.max(0,untilUfo-gap-.06)
-   if(play(c.ids,limit,gap)){played.add(c);return true}
+   const gap=c.priority>=75?.27:.75
+   let windowSeconds=untilUfo
+   if(c.priority<90)windowSeconds=Math.min(windowSeconds,untilReveal)
+   if(c.gaitId!=null&&first)windowSeconds=Math.min(windowSeconds,(first.time-t)/raceSecondsPerSecond)
+   const limit=Math.max(0,windowSeconds-gap-.06)
+   // The second tumbleweed line specifically calls a straight.
+   const ids=c.gaitId!=null&&(frame[c.gaitId].x-20+300)%300<150
+    ?c.ids.filter(id=>id!=='gait-tumbleweed2'):c.ids
+   if(play(ids,limit,gap)){played.add(c);return true}
   }
  }
- function tick({phase,t,remaining,race,presentation,betting=true}){
+ function tick({phase,t,remaining,race,gaits,presentation,betting=true}){
   const changed=phase!==phaseRef,newRace=race!==raceRef,gate=phase===1&&remaining>0
   // A new recording begins when bets lock, not during the parade itself.
-  if(newRace)reset(race)
-  if(changed&&phase===0&&!newRace)reset(race)
+  if(newRace)reset(race,gaits)
+  if(changed&&phase===0&&!newRace)reset(race,gaits)
   if((wasGate&&!gate&&phase===1)||changed&&phase===1&&!gate){stop();nextTalk=0}
   if(changed&&phase===3){autoReplay=phaseRef===1;if(!autoReplay)stop()} // manual replay is intentionally voice-free
   if(phase===0&&betting&&presentation?.kind==='parade'&&!introPlayed&&available()){
