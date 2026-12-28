@@ -10,10 +10,10 @@ function makeSky(T){
  const c=canvas.getContext('2d'),img=c.createImageData(w,h),d=img.data
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const v=y/h,u=x/w,alt=Math.cos(v*Math.PI),a=Math.max(0,alt),t=Math.pow(a,.57)
-  const base=[193-113*t,216-67*t,222-10*t]
+  const base=[200-142*t,224-91*t,237-36*t]
   // Broken, softly shaded cumulus, concentrated above the horizon.
   const b=tileNoise(u,v*1.8,8,105),m=tileNoise(u,v*1.8,23,701),f=tileNoise(u,v*1.8,63,39)
-  const cloud=clamp((b*.65+m*.25+f*.1-.54)*8,0,1)*clamp(a*11,0,1)*clamp((1-a)*2.9,0,1)
+  const cloud=clamp((b*.65+m*.25+f*.1-.54)*8,0,1)*clamp(a*16,0,1)*clamp((1-a)*2.9,0,1)
   const white=224+23*clamp((f+m)*.85,0,1),j=(y*w+x)*4
   for(let k=0;k<3;k++)d[j+k]=base[k]*(1-cloud)+[white,white+3,white+7][k]*cloud
   d[j+3]=255
@@ -100,10 +100,29 @@ function addWoodland(T,scene,modern=false){
     dummy.rotation.set(k===cards-1?Math.PI*.42:(rand()-.5)*.9,angle,(rand()-.5)*.5)
     dummy.scale.set(size*(.88+rand()*.27),size*(.82+rand()*.35),1);dummy.updateMatrix()
     color.setRGB(.72+rand()*.17,.84+rand()*.15,.70+rand()*.19)
+    if(modern){
+     const lit=.72+.46*level+.17*Math.cos(a-2.5)
+     color.multiplyScalar(lit)
+     color.b*=1.18
+     color.r*=.9+venueHash(seed,0,12)*.4
+    }
     leaves.push([dummy.matrix.clone(),color.clone()])
    }
   }
   if(!far)shadows.push([x+1.7*scale,z-1.2*scale,r*2.5,r*1.65])
+ }
+ // Dense lower planting breaks up the bare line of trunks. Reuse the
+ // canopy texture and batch so the strip camera pays no extra draw calls.
+ if(modern)for(const {x,z,scale,seed} of trees){
+  const rand=sceneryRandom(seed+949)
+  for(let j=0;j<8;j++){
+   const size=(3.1+rand()*3.8)*scale
+   dummy.position.set(x+(rand()-.5)*9,rand()*.33*size,z+(rand()-.5)*8)
+   dummy.rotation.set(rand()*.62,rand()*Math.PI,rand()*.67)
+   dummy.scale.set(size*1.45,size,1);dummy.updateMatrix()
+   color.setRGB(.55+rand()*.36,.66+rand()*.33,.63+rand()*.26)
+   leaves.push([dummy.matrix.clone(),color.clone()])
+  }
  }
  const leafBatch=new T.InstancedMesh(leaf,leafMat,leaves.length)
  leaves.forEach(([m,c],i)=>{leafBatch.setMatrixAt(i,m);leafBatch.setColorAt(i,c)});scene.add(leafBatch)
@@ -122,23 +141,33 @@ function addWoodland(T,scene,modern=false){
  }
  scene.add(shadowBatch)
 }
+// Continuous ridgelines behind the trees. The same angular coordinate
+// feeds all rings so the distant folds run down the visible slopes.
+function parkRidge(row,u){
+ const a=2*Math.PI*(u%1)
+ return 14+row*16+(6+row*3)*Math.sin(a*3+row)+4*Math.sin(a*7+row*2)+
+  2.4*Math.cos(a*11-row)+2*Math.sin(a*19+row)+1.1*Math.sin(a*42)+
+  .75*Math.sin(a*81+row)+.44*Math.cos(a*155)
+}
 function addDistantHills(T,scene){
- // Smooth, layered countryside contours behind the woodland.
+ const positions=[],colors=[],indices=[],segments=512
  for(let row=0;row<3;row++){
-  const positions=[],colors=[],indices=[],segments=128
-  const inner=211+row*82,outer=inner+101
-  const palette=[0x56745b,0x6f8c75,0x8ba39b],base=new T.Color(palette[row])
-  for(let ring=0;ring<3;ring++)for(let i=0;i<=segments;i++){
-   const a=i/segments*Math.PI*2,r=ring===0?inner:ring===1?(inner+outer)/2:outer
-   const wave=9+5*Math.sin(a*3+row)+3*Math.sin(a*7+row*2)+2*Math.cos(a*11-row)
-   const y=ring===1?(row+1)*3+wave*(1+row*.3):0
+  const inner=185+row*61,base=new T.Color([0x476a53,0x638173,0x78949a][row])
+  for(let ring=0;ring<4;ring++)for(let i=0;i<=segments;i++){
+   const u=i/segments,a=u*Math.PI*2,r=inner+[0,26,57,78][ring]
+   const y=parkRidge(row,u)*[0,.57,1,0][ring]
+   const shade=.86+.085*ring+.07*Math.sin(39*a+row)+.05*Math.sin(73*a)
+   const k=positions.length/3
    positions.push(Math.cos(a)*r,y,Math.sin(a)*r)
-   const c=base.clone().multiplyScalar(ring===1?1.05:.85);colors.push(c.r,c.g,c.b)
-   if(ring<2&&i<segments){const k=ring*(segments+1)+i;indices.push(k,k+1,k+segments+1,k+1,k+segments+2,k+segments+1)}
+   colors.push(base.r*shade,base.g*shade,base.b*shade)
+   if(ring<3&&i<segments)indices.push(k,k+1,k+segments+1,k+1,k+segments+2,k+segments+1)
   }
-  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals()
-  scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})))
  }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.setIndex(indices)
+ scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
 }
 function addScenery(T,scene,modern=false){
  scene.background=makeSky(T);addDistantHills(T,scene);addWoodland(T,scene,modern)

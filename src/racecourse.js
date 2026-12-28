@@ -45,23 +45,27 @@ function courseStrip(T,scene,data,material){
  const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({...material,side:T.DoubleSide,vertexColors:true}))
  scene.add(mesh);return mesh
 }
+// Align the mowing passes and broad patches of wear at the lap seam.
+function courseTurfTint(m,u){
+ const a=2*Math.PI*(m%LAP)/LAP
+ const edge=Math.max(0,(Math.abs(u)-6.9)/1.1)
+ const wear=Math.exp(-((u+3.15+.38*Math.sin(7*a))**2)/5)
+ const stripe=.92+.095*Math.tanh(5*Math.sin(32*a+.18*u))
+ const shade=stripe*(1+.045*Math.cos(11*a+u*.46)+.035*Math.sin(4*a-u*.8)-.24*edge)
+ return [shade*(.84+.19*wear),shade*(1.12-.16*wear),shade*(1.04-.11*wear)]
+}
 function addScannedCourseGround(T,s,renderer,assets){
  if(!assets.grass)return addVenueGround(T,s,renderer)
  const grass=courseRepeat(assets.grass,300,300)
  const ground=new T.Mesh(new T.PlaneGeometry(900,900),new T.MeshStandardMaterial({
   map:grass,normalMap:courseRepeat(assets.normal,300,300),normalScale:new T.Vector2(.27,.27),
-  roughnessMap:courseRepeat(assets.roughness,300,300),roughness:.98,color:0xd8e0ca
+  roughnessMap:courseRepeat(assets.roughness,300,300),roughness:.98,color:0xc6e2d6
  }))
  ground.rotation.x=-Math.PI/2;ground.position.y=-.006;s.add(ground)
- const turfMat={map:assets.grass,normalMap:assets.normal,normalScale:new T.Vector2(.42,.42),roughnessMap:assets.roughness,roughness:1}
+ const turfMat={map:assets.grass,normalMap:assets.normal,normalScale:new T.Vector2(.54,.54),roughnessMap:assets.roughness,roughness:1}
  // Subtle stripes transversely across the racing surface. No hard artificial lanes.
  const lanes=[-8,-7.4,-6,-4.5,-3,-1.5,0,1.5,3,4.5,6,7.4,8]
- const tone=(d,u)=>{
-  const wear=Math.exp(-((u+3.2)**2)/6),edge=Math.max(0,(Math.abs(u)-6.9)/1.1)
-  const stripe=.89+.10*(.5+.5*Math.tanh(3*Math.sin(d*Math.PI/13)))
-  const organic=.97+.03*Math.cos(d*.118+u*.46)+.025*Math.sin(d*.041-u*.8)
-  return [stripe*organic*(.99+.05*wear-.10*edge),stripe*organic*(1-.18*wear-.20*edge),stripe*organic*(.9-.10*edge)]
- }
+ const tone=courseTurfTint
  const turf={positions:[],uv:[],colors:[]}
  for(let i=1;i<lanes.length;i++){const data=courseStripData(lanes[i-1],lanes[i],.012,2.8,2,tone);for(const key of Object.keys(turf))turf[key].push(...data[key])}
  courseStrip(T,s,turf,turfMat)
@@ -75,19 +79,32 @@ function addCoursePaths(T,s,assets){
 }
 function addRacecourseRails(T,s,part){
  const dummy=new T.Object3D(),up=new T.Vector3(0,1,0),dir=new T.Vector3(),mat=new T.MeshStandardMaterial({color:0xf2f1e5,roughness:.48})
+ // Project rail and post shadows in the key light direction in one draw.
+ const shade=[]
+ function cast(x,z,X,Z,width){
+  const k=.5*width/Math.hypot(X-x,Z-z),a=(Z-z)*k,b=(x-X)*k
+  const A=[x+a,.017,z+b],B=[x-a,.017,z-b],C=[X-a,.017,Z-b],D=[X+a,.017,Z+b]
+  shade.push(...A,...B,...C,...A,...C,...D)
+ }
  const bars=[]
  for(const side of [-7,7])for(let m=0;m<LAP;m+=4){
   if(side===-7&&(m<8||m>=592))continue
   const [x,z]=track(m,side),[X,Z]=track(m+4,side)
   part(s,0xf1efe0,x,.52,z,.14,1.04,.14)
   part(s,0xb6b5a5,x,.07,z,.255,.14,.255)
+  cast(x,z,x+8/13,z-6/13,.15)
   for(const y of [.52,1]){
+   const dx=8*y/13,dz=-6*y/13
+   cast(x+dx,z+dz,X+dx,Z+dz,y===1?.14:.085)
    dir.set(X-x,0,Z-z)
    dummy.position.set((x+X)/2,y,(z+Z)/2)
    dummy.quaternion.setFromUnitVectors(up,dir.clone().normalize())
-   dummy.scale.set(.11,dir.length()+.025,.11);dummy.updateMatrix();bars.push(dummy.matrix.clone())
+   dummy.scale.set(y===1?.135:.08,dir.length()+.025,y===1?.135:.08);dummy.updateMatrix();bars.push(dummy.matrix.clone())
   }
  }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(shade,3))
+ s.add(new T.Mesh(g,new T.MeshBasicMaterial({color:0x17293a,transparent:true,opacity:.29,side:T.DoubleSide,depthWrite:false,forceSinglePass:true})))
  const mesh=new T.InstancedMesh(new T.CylinderGeometry(.5,.5,1,8),mat,bars.length)
  bars.forEach((m,i)=>mesh.setMatrixAt(i,m));s.add(mesh)
 }
@@ -105,6 +122,7 @@ function courseSeatLayout(){
 function addRacecourseStructures(T,s,part,assets,detailedCrowd=false){
  const white=0xe4e2d6,cream=0xe4dac5,green=0x385951,steel=0x58706c,asphalt=0x969994,concrete=0xb8b5a8,glass=0x365b66
  const p=(color,x,y,z,a,b,d,rotation=0,round=false)=>part(s,color,x,y,z,a,b,d,rotation,round)
+ addParkBorders(T,s)
  const z0=R+36.5,roofZ=R+46,back=R+55
  // Grandstand front remains behind the camera lane (34), roof is above the camera height.
  p(asphalt,0,.045,R+26,148,.09,16.8)
@@ -145,6 +163,32 @@ function addRacecourseStructures(T,s,part,assets,detailedCrowd=false){
   p(head,xx,y+.57+h*.48,z+.07,.23,.27,.23,0,true)
   p(hair[Math.floor(shade*hair.length)],xx,y+.69+h*.48,z+.085,.22,.12,.22,0,true)
  }
+ // Club colours above the canopy. Fold the cloth into one static mesh.
+ const cloth=[],dyes=[]
+ for(const [index,x] of [-69,-46,-23,0,23,46,69].entries()){
+  const z=R+40
+  p(white,x,15.78,z,.10,5.6,.10)
+  p(0xe8bc63,x,18.64,z,.23,.23,.23,0,true)
+  const fly=(u,v,band)=>{
+   const t=u+.14*(1-Math.abs(2*v-1))*Math.sin(Math.PI*u)
+   cloth.push(x+3.1*t,18.36-v*1.52-.22*t+.09*t*Math.cos(9*t+index),z+t*(.36*Math.sin(10*t+index+v*.55)-.38))
+   const shade=.83+.17*Math.cos(t*10+index)
+   const colour=band===1?0xe5bd64:index%2?0xf6f0de:0x1b594c
+   const c=new T.Color(colour).multiplyScalar(shade)
+   dyes.push(c.r,c.g,c.b)
+  }
+  for(const [band,start,end] of [[0,0,.26],[1,.26,.41],[2,.41,1]]){
+   for(let k=0;k<7;k++)for(let j=0;j<4;j++){
+    const a=start+(end-start)*k/7,b=start+(end-start)*(k+1)/7
+    for(const [u,v] of [[a,j],[a,j+1],[b,j+1],[a,j],[b,j+1],[b,j]])fly(u,v/4,band)
+   }
+  }
+ }
+ const flags=new T.BufferGeometry()
+ flags.setAttribute('position',new T.Float32BufferAttribute(cloth,3))
+ flags.setAttribute('color',new T.Float32BufferAttribute(dyes,3))
+ flags.computeVertexNormals()
+ s.add(new T.Mesh(flags,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})))
  // Steel roof, ribbed sheeting, deep fascia and two-storey glazed hospitality building.
  p(cream,0,13.10,roofZ,147.5,.32,20.5).rotation.x=-.035
  p(0x34574f,0,12.87,R+35.75,147.5,.55,.24)
@@ -175,6 +219,16 @@ function addRacecourseStructures(T,s,part,assets,detailedCrowd=false){
    p(roof,x,4.58,z+side*d*.265,w+.8,.23,d*.58).rotation.x=side*slope
    p(cream,x,4.18,z+side*(d*.5+.30),w+.8,.18,.17)
   }
+  // A louvred lantern and pitched copper cap, visible over the far rail.
+  p(cream,x,5.95,z,2.85,1.65,2.85)
+  for(const side of [-1,1]){
+   p(green,x,6.05,z+side*1.44,2.2,.94,.08)
+   p(green,x+side*1.44,6.05,z,.08,.94,2.2)
+   for(let k=-1;k<=1;k++)p(cream,x,6.05+k*.23,z+side*1.5,2.28,.06,.09)
+   p(roof,x,7.12,z+side*.79,3.46,.19,1.95).rotation.x=side*.48
+  }
+  p(cream,x,8.15,z,.09,1.4,.09)
+  p(0xd5ab59,x,8.9,z,.28,.28,.28,0,true)
   const fz=z+front*(d*.5+.04)
   for(let dx=-w/2+2;dx<w/2-1;dx+=3.2){
    p(white,x+dx,2.65,fz,2.03,1.81,.15)
@@ -222,4 +276,48 @@ function addRacecourseStructures(T,s,part,assets,detailedCrowd=false){
   p(cream,x-.30,4.47,z,.34,.21,.29)
   p(cream,x+.30,4.47,z,.34,.21,.29)
  }
+}
+
+// Continuous clipped hedges behind the service paths, with low flower drifts
+// in front. Leave the home gate opening clear for the tow vehicle.
+function parkBorders(){
+ const beds=[]
+ for(const lane of [-13.4,20.8])for(let m=0;m<LAP;m+=2){
+  if(m<14||m>584||m%50>=46)continue
+  if(lane>0&&(m>=468||m<20))continue
+  const [x,z]=track(m,lane),[X,Z]=track(m+2,lane)
+  beds.push({x:(x+X)/2,z:(z+Z)/2,yaw:Math.atan2(z-Z,X-x),length:Math.hypot(X-x,Z-z),m,lane})
+ }
+ return beds
+}
+function addParkBorders(T,s){
+ const beds=parkBorders(),obj=new T.Object3D(),tint=new T.Color()
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192
+ const c=canvas.getContext('2d'),rand=sceneryRandom(3472)
+ c.fillStyle='#24442b';c.fillRect(0,0,512,192)
+ for(let j=0;j<13500;j++){
+  const x=rand()*512,y=rand()*192,v=rand()*(1-y/350),size=1+rand()*4
+  c.fillStyle='rgb('+Math.floor(23+75*v)+','+Math.floor(46+92*v)+','+Math.floor(24+36*v)+')'
+  c.fillRect(x,y,size,size*.73)
+ }
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ const hedge=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({map}),beds.length)
+ const clumps=new T.InstancedMesh(new T.SphereGeometry(.5,5,3),new T.MeshLambertMaterial(),beds.length*12)
+ const colours=[0xd74859,0xffdf91,0xfff3dc,0xc64058,0xf6b751]
+ for(const [i,bed] of beds.entries()){
+  const {x,z,yaw,length,m,lane}=bed,h=lane<0?.59:1.04
+  obj.position.set(x,h*.5,z);obj.rotation.set(0,yaw,0);obj.scale.set(length+.035,h+.006*(i%2),1.03);obj.updateMatrix()
+  hedge.setMatrixAt(i,obj.matrix)
+  const bloom=colours[Math.floor(m/10)%colours.length]
+  for(let k=0;k<6;k++){
+   const u=((k+rand()*.45)/6-.46)*length,v=-Math.sign(lane)*(.63+rand()*.16)
+   const px=x+Math.cos(yaw)*u+Math.sin(yaw)*v,pz=z-Math.sin(yaw)*u+Math.cos(yaw)*v
+   const size=.31+rand()*.19,j=i*12+2*k
+   obj.position.set(px,.14,pz);obj.scale.set(.53,size,.58);obj.updateMatrix()
+   clumps.setMatrixAt(j,obj.matrix);clumps.setColorAt(j,tint.setHex(0x47632c).multiplyScalar(.64+rand()*.52))
+   obj.position.y+=size*.43;obj.scale.set(.18+rand()*.15,.09+rand()*.08,.24);obj.updateMatrix()
+   clumps.setMatrixAt(j+1,obj.matrix);clumps.setColorAt(j+1,tint.setHex(bloom).multiplyScalar(.66+rand()*.55))
+  }
+ }
+ s.add(hedge,clumps)
 }

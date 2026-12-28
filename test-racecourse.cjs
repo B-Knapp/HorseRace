@@ -14,6 +14,19 @@ for(const [mesh,min,max] of [[turf,-8,8],[gravel,13.9,16.4], [courseStripData(-1
   assert(l>=min-1e-7&&l<=max+1e-7)
  }
 }
+for(const u of [-8,-6,-3,0,5,8]){
+ assert.deepEqual(courseTurfTint(0,u),courseTurfTint(LAP,u))
+ for(let m=0;m<LAP;m++)assert(courseTurfTint(m,u).every(c=>c>.35&&c<1.3))
+}
+for(let row=0;row<3;row++)assert.equal(parkRidge(row,0),parkRidge(row,1))
+const beds=parkBorders()
+assert.deepEqual(beds,parkBorders())
+assert(beds.length>400&&beds.length<550)
+for(const bed of beds){
+ assert(Math.abs(lane(bed.x,bed.z))>13.25)
+ assert(bed.length>1&&bed.length<3&&Number.isFinite(bed.yaw))
+ assert(bed.lane>0||Math.abs(bed.x-53)>6||bed.z<R-30)
+}
 const seats=courseSeatLayout();assert.equal(seats.length,6*9*24)
 assert.deepEqual(seats,courseSeatLayout())
 assert(seats.every(s=>s.z>R+34&&lane(s.x,s.z)>34))
@@ -27,7 +40,7 @@ for(const path of Object.values(courseTextureFiles)){
  assert(b.length<128*1024)
 }
 const index=fs.readFileSync('index.html','utf8')
-assert(index.includes('src/racecourse.js?v=0.14.1'))
+assert(index.includes('src/racecourse.js?v=0.29.0'))
 assert(/ITRF [0-9]+[.][0-9]+[.][0-9]+-dev/.test(index))
 assert(index.includes('assets/racecourse/credits.html'))
 console.log('Racecourse: deterministic seating, track boundaries, tree clearance, texture budgets, cache version OK')
