@@ -1,9 +1,21 @@
 // Optional browser fullscreen; mobile/browser fallback stays inside the app.
-let theaterFallback=false
+let theaterFallback=false,windowCamera=null
 const stage=$('broadcastStage')
 function theaterActive(){return !!document.fullscreenElement||theaterFallback}
 function theaterControls(){
  const full=theaterActive()
+ // Only set a default on entry. Replays and phase changes refresh these
+ // controls too, and should respect a manual camera selection.
+ if(full&&!windowCamera){
+  windowCamera={cameraMode,overview,phase,field}
+  cameraMode='moving'
+  overview=false
+ }else if(!full&&windowCamera){
+  cameraMode=windowCamera.cameraMode
+  overview=windowCamera.overview&&phase===windowCamera.phase&&field===windowCamera.field
+  windowCamera=null
+ }
+ if(cameraSelector)cameraSelector.value=cameraMode
  $('fullBroadcast').textContent=full?'Exit full screen':'Full-screen broadcast'
  $('fsFinishReplay').hidden=!full||phase!==2||!race?.rank?.length
  $('fsIncidentReplay').hidden=!full||phase!==2||!race||!incidentReplayClip(race)
