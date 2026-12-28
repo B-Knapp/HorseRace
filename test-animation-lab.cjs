@@ -70,25 +70,35 @@ for(const key of ['sprint','shuffle']){
  assert.equal(sample(race,0,25,{...frame,state:'Retired'},7)[key],undefined)
  assert.equal(recordedGaitSampler("none")(race,0,60,frame,7),frame)
 }
-// Normal links draw one eligible horse or no gait. Replays are order independent.
+// Replays are order independent, even with simultaneous gaits.
+let activeRaces=0,multiple=0,maxCount=0
 const counts={sprint:0,shuffle:0},ids=new Set()
-for(let seed=1;seed<=1000;seed++){
+for(let seed=1;seed<=10000;seed++){
  const row=x=>Array.from({length:8},(_,i)=>({x,y:i,species:i===7?'cow':'horse',riderState:i===6?'Chasing':'Mounted',speed:16}))
  const frames=[row(0),...Array(45).fill(row(40+seed/1000)),row(951)]
  const recording={frames,rank:frames[0].map((_,id)=>({id,time:70+id}))}
- const plan=recordedGaitPlan(recording,null)
- if(!plan)continue
- counts[plan.key]++;ids.add(plan.id)
- assert(plan.id<6)
- assert.deepEqual(recordedGaitPlan(recording),plan)
+ const plans=recordedGaitPlan(recording,null)
+ if(!plans.size)continue
+ activeRaces++
+ if(plans.size>1)multiple++
+ maxCount=Math.max(maxCount,plans.size)
+ assert.deepEqual(recordedGaitPlan(recording),plans)
  const run=recordedGaitSampler(null)
- const h=frames.at(-1)[plan.id]
- assert(run(recording,plan.id,plan.finish,h,7)[plan.key].lift>.9)
- assert.equal(run(recording,plan.id,0,h,7),h)
- assert.equal(run(recording,7,60,h,7),h)
+ for(const [id,plan] of plans){
+  counts[plan.key]++;ids.add(id)
+  assert(id<6)
+  const h=frames.at(-1)[id]
+  assert(run(recording,id,plan.finish,h,7)[plan.key].lift>.9)
+  assert.equal(run(recording,id,0,h,7),h)
+  assert.equal(run(recording,7,60,h,7),h)
+ }
 }
 assert.equal(ids.size,6)
-for(const n of Object.values(counts))assert(n>120&&n<230)
+assert.equal(maxCount,6)
+assert(Math.abs(activeRaces/10000-.45)<.02)
+assert(Math.abs(multiple/activeRaces-.45)<.03)
+assert(Math.abs(counts.sprint/(counts.sprint+counts.shuffle)-.5)<.03)
+console.log({activeRaces,multiple,maxCount})
 console.log(counts)
 let phase,location,document,Option
 for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint']){

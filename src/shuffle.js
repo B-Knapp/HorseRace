@@ -60,43 +60,50 @@ function uprightSprintPreview(time,stride,finish=gaitLabFinish.sprint){
 
 // Use the recorded break as a visual seed. Neither the simulation nor pricing
 // consumes extra random draws. Rebuilding a replay makes the same selection.
+const SPECIAL_GAIT_CHANCE=.45
 function recordedGaitPlan(recording,key){
- const frames=recording.frames
- if(key==='none'||!frames.length)return null
- let id=0,k
- if(key!=='shuffle'&&key!=='sprint'){
-  let seed=0x63ac80bf
-  for(const h of frames[Math.min(3*Hz,frames.length-1)]){
-   seed=Math.imul(seed^Math.round(h.x*1000),16777619)
-   seed=Math.imul(seed^Math.round(h.y*1000),16777619)
-  }
-  const random=chaosRng(seed)
-  if(random()>=.35)return null
-  key=random()<.5?'sprint':'shuffle'
+ const frames=recording.frames,plan=new Map()
+ if(key==='none'||!frames.length)return plan
+ function assign(id,k,gait){
+  const finish=recording.rank.find(r=>r.id===id)?.time??Infinity
+  plan.set(id,{id,key:gait,start:k/Hz,finish})
+ }
+ if(key==='shuffle'||key==='sprint'){
+  const k=frames.findIndex(frame=>frame[0].x>=DISTANCE-600)
+  if(k>=0)assign(0,k,key)
+  return plan
+ }
+ let seed=0x63ac80bf
+ for(const h of frames[Math.min(3*Hz,frames.length-1)]){
+  seed=Math.imul(seed^Math.round(h.x*1000),16777619)
+  seed=Math.imul(seed^Math.round(h.y*1000),16777619)
+ }
+ const random=chaosRng(seed)
+ if(random()>=SPECIAL_GAIT_CHANCE)return plan
+ // Each eligible runner gets a separate start point. Draw without replacement.
+ const eligible=[]
+ for(let id=0;id<frames[0].length;id++){
+  if(frames[0][id].species!=='horse')continue
   const remaining=250+Math.floor(random()*251)
-  const eligible=[]
-  for(let i=0;i<frames[0].length;i++){
-   if(frames[0][i].species!=='horse')continue
-   const k=frames.findIndex(frame=>frame[i].x>=DISTANCE-remaining)
-   if(k<0)continue
-   const h=frames[k][i]
-   if(h.riderState==='Mounted'&&h.speed>8&&!h.fallPose&&!h.rearPose&&!h.air&&!h.sinkDepth)eligible.push({id:i,k})
-  }
-  if(!eligible.length)return null
-  const chosen=eligible[Math.floor(random()*eligible.length)]
-  id=chosen.id;k=chosen.k
- }else k=frames.findIndex(frame=>frame[id].x>=DISTANCE-600)
- if(k<0)return null
- const finish=recording.rank.find(r=>r.id===id)?.time??Infinity
- return {id,key,start:k/Hz,finish}
+  const k=frames.findIndex(frame=>frame[id].x>=DISTANCE-remaining)
+  if(k<0)continue
+  const h=frames[k][id]
+  if(h.riderState==='Mounted'&&h.speed>8&&!h.fallPose&&!h.rearPose&&!h.air&&!h.sinkDepth)eligible.push({id,k})
+ }
+ while(eligible.length){
+  const [{id,k}]=eligible.splice(Math.floor(random()*eligible.length),1)
+  assign(id,k,random()<.5?'sprint':'shuffle')
+  if(random()>=SPECIAL_GAIT_CHANCE)break
+ }
+ return plan
 }
 function recordedGaitSampler(key){
  const plans=new WeakMap()
  return (recording,id,time,h,stride)=>{
   if(!recording?.frames?.length)return h
   if(!plans.has(recording))plans.set(recording,recordedGaitPlan(recording,key))
-  const plan=plans.get(recording)
-  if(!plan||plan.id!==id)return h
+  const plan=plans.get(recording).get(id)
+  if(!plan)return h
   const {start,finish}=plan
   const sample=plan.key==='sprint'?uprightSprintPreview:shufflePreview
   if(time<start||time>=finish+gaitLanding||h.state==='Retired'||h.sinkDepth>0||h.fallPose>0||h.riderBlend>0)return h
