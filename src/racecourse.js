@@ -262,10 +262,15 @@ function addRacecourseStructures(T,s,part,assets,detailedCrowd=false){
  // Quarter-lap & final-straight marker posts, kept out of the rail and running lanes.
  for(let m=LAP-100;m>0;m-=100){
   const number=String(LAP-m),[x,z,yaw]=track(m,-8.7)
-  p(white,x,.96,z,.16,1.92,.16)
-  p(green,x,1.84,z,1.30,.71,.18).rotation.y=yaw
+  const colour=m===LAP-100?0xaf2f30:green
+  p(white,x,.96,z,.164,1.92,.164).rotation.y=yaw
+  p(colour,x,.124,z,.304,.24,.304).rotation.y=yaw
+  for(const y of [.46,.92,1.38])p(colour,x,y,z,.175,.228,.175).rotation.y=yaw
+  p(white,x,2.23,z,1.38,.074,.19).rotation.y=yaw
+  p(0xe8bd60,x,2.331,z,.158,.158,.158,0,true)
+  p(colour,x,1.84,z,1.30,.71,.18).rotation.y=yaw
   for(const dir of [-1,1]){
-   makeSign(T,s,number,x+dir*.10*Math.sin(yaw),1.84,z+dir*.10*Math.cos(yaw),1.22,.65,yaw+(dir<0?Math.PI:0))
+   makeSign(T,s,number,x+dir*.10*Math.sin(yaw),1.84,z+dir*.10*Math.cos(yaw),1.22,.65,yaw+(dir<0?Math.PI:0),m===LAP-100?'#a9302f':'#204535')
   }
  }
  // Ornamental planting behind the parade rail, not on the walking lane.

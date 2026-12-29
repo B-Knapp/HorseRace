@@ -84,6 +84,7 @@ async function init3(asset){
  batch.forEach((o,i)=>{o.updateMatrix();inst.setMatrixAt(i,o.matrix);s.remove(o)})
  s.add(inst)
  }
+ const staff=modern?addParkStaff(T,s,courseAssets):null
  const crowdLabel=document.getElementById("crowdBuild");if(crowdLabel)crowdLabel.textContent=spectatorModels?"Detailed spectators":"Classic spectators"
  const gate=makeStartingGate(T,s,part),attendants=makeGateAttendants(T,s,part,spectatorModels)
  const horses=makeStable(T,s,part,asset)
@@ -179,6 +180,7 @@ async function init3(asset){
  chaosVisuals.draw((phase===1||phase===3)&&!remaining&&!preview?race:null,t,frame,horses.map((variants,i)=>variants[field[i].species]||variants.horse))
  const excitement=phase===2?.95:phase===1&&!remaining&&DISTANCE-lead<100?.88:phase===1?.32:.12
  const parkSeconds=performance.now()/1000
+ staff?.(cam,parkSeconds)
  buildings?.(parkSeconds,session?.parkResult??null,currentShot.kind==='Infield'&&racing,!!preview)
  crowd.draw(parkSeconds,excitement)
  const gaits=race?.frames?gaitAt.assignments(race):null
