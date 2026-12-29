@@ -175,6 +175,24 @@ function addParkBuildings(T,s,part,assets){
   cylinder(55,4.2,z,.42,.14,.42,gold)
   leaf(55,4.44,z,.33,.42,.33,gold)
  }
+ // A flared cup, rolled rim and two open handles read in the enclosure close-up.
+ const prize=new T.Group()
+ prize.position.set(ENCLOSURE_X+3.1,1.015,ENCLOSURE_Z-1.55)
+ staticGroup.add(prize)
+ const brass=new T.MeshPhongMaterial({color:0xe6b447,specular:0xffecc3,shininess:23,side:T.DoubleSide})
+ const profile=[[0,0],[.18,0],[.18,.035],[.115,.06],[.063,.08],[.042,.135],[.042,.221],[.079,.245],[.078,.28],[.132,.29],[.201,.36],[.234,.47],[.251,.615],[.275,.66],[.275,.684],[.248,.687],[.226,.614],[.209,.47],[.16,.384],[0,.317]]
+ prize.add(new T.Mesh(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),32),brass))
+ for(const side of [-1,1]){
+  const arc=new T.CatmullRomCurve3([[.245,.608],[.38,.645],[.406,.538],[.306,.412],[.188,.367]].map(([x,y])=>new T.Vector3(x*side,y,0)))
+  prize.add(new T.Mesh(new T.TubeGeometry(arc,20,.022,8,false),brass))
+ }
+ const badge=[0,1280,756,188]
+ paint(badge,(c,w,h)=>{
+  c.fillStyle=green;c.fillRect(0,0,w,h)
+  c.strokeStyle=foil;c.lineWidth=6;c.strokeRect(8,8,w-16,h-16)
+  lettering(c,'BELLWEATHER',w/2,61,w-66,72,foil);lettering(c,"WINNER'S ENCLOSURE",w/2,135,w-65,47,linen)
+ })
+ face(badge,ENCLOSURE_X+3.1,.66,ENCLOSURE_Z-1.10,.79,.201)
  const stableX=-33.6
  solid(stableX,1.61,3.35,50.4,3.22,7.5,0x8b4734)
  solid(stableX,.18,3.35,50.68,.36,7.66,0x76675d)
@@ -238,7 +256,7 @@ function addParkBuildings(T,s,part,assets){
  }
  for(const x of [-48,-38,-29,-21,-11,0,12,23,32])border(x,20.15,13)
  for(const x of courseStandSections)border(x,R+34.52,34,.28)
- for(const x of [-46,-39,-16,-10,2,20,35]){
+ for(const x of [-46,-39,-16,-10,2,24.5,35]){
   cylinder(x,.26,19.4,1.1,.52,1.1,stone)
   cylinder(x,1.02,19.4,.19,1.34,.19,oak)
   leaf(x,1.56,19.4,1.15,1.29,1.15,0x315529)
@@ -270,12 +288,12 @@ function addParkBuildings(T,s,part,assets){
  timepiece(staticGroup,55,4.86,R-6.81,1.35)
  // Double-sided previous result, written only once per race.
  const board=canvas(1280,384),resultMap=texture(board),boardMat=new T.MeshBasicMaterial({map:resultMap})
- const bx=18,bz=12,by=2.92
- for(const dx of [-7.1,7.1])solid(bx+dx,1.61,bz,.38,3.22,.42,ivy)
- solid(bx,by,bz,15.92,4.91,.59,ivy)
- for(const dy of [-2.4,2.4])solid(bx,by+dy,bz,16.11,.115,.69,gold)
+ const bx=15.6,bz=12,by=2.64
+ for(const dx of [-3.84,3.84])solid(bx+dx,.81,bz,.28,1.62,.32,ivy)
+ solid(bx,by,bz,9.36,2.94,.59,ivy)
+ for(const dy of [-1.438,1.438])solid(bx,by+dy,bz,9.45,.075,.69,gold)
  for(const side of [-1,1]){
-  const sign=new T.Mesh(new T.PlaneGeometry(15.44,4.63),boardMat)
+  const sign=new T.Mesh(new T.PlaneGeometry(9.08,2.724),boardMat)
   sign.position.set(bx,by,bz+.31*side);sign.rotation.y=side>0?0:PI
   staticGroup.add(sign)
  }
@@ -366,7 +384,7 @@ function addPaddockPlanting(T,parent){
    spray(xx,.52+rnd()*.1,R-24.31,.47,.46,i%4?0:colour,(rnd()-.5)*1.2)
   }
  }
- for(const x of [-46,-39,-16,-10,2,20,35]){
+ for(const x of [-46,-39,-16,-10,2,24.5,35]){
   for(let j=0;j<95;j++){
    const upper=j>60,u=rnd()*2-1,r=(upper?.38:.55)*Math.sqrt(1-u*u),a=rnd()*Math.PI*2
    spray(x+r*Math.cos(a),(upper?2.34:1.56)+u*(upper?.44:.6),19.4+r*Math.sin(a),.28,.29,0,a)

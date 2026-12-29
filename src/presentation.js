@@ -97,7 +97,7 @@ function addPresentationVenue(T,s,part,park=false){
   for(const dz of [-4,0,4])part(s,white,x,.5,wz+dz,.11,1,.11)
  }
  for(const x of [wx-4.8,wx+4.8]){
-  part(s,green,x,1.35,wz-3.8,.17,2.7,.17)
+  if(!park)part(s,green,x,1.35,wz-3.8,.17,2.7,.17)
   part(s,stone,x,.23,wz-3.1,1.25,.46,1.15)
   for(let k=0;k<9;k++){
    const dx=(venueHash(k,x,91)-.5)*.9,dz=(venueHash(k,x,77)-.5)*.7
@@ -105,11 +105,12 @@ function addPresentationVenue(T,s,part,park=false){
    part(s,[0xe8b34c,0xb83349,0xe8dfc4][k%3],x+dx,.87,wz-3.1+dz,.17,.17,.17,0,true)
   }
  }
- part(s,green,wx,2.40,wz-3.82,9.8,.55,.18)
- makeSign(T,s,"WINNER'S ENCLOSURE",wx,2.40,wz-3.715,9.5,.49,0,'#334e45','#f3e9ce')
+ if(!park)part(s,green,wx,2.40,wz-3.82,9.8,.55,.18)
+ if(!park)makeSign(T,s,"WINNER'S ENCLOSURE",wx,2.40,wz-3.715,9.5,.49,0,'#334e45','#f3e9ce')
  // Trophy on a branded pedestal behind the winner, with a light metallic cup and handles.
  part(s,green,wx+3.1,.48,wz-1.55,.88,.96,.88)
  part(s,white,wx+3.1,.95,wz-1.55,1.02,.10,1.02)
+ if(park)return
  part(s,0xa47c36,wx+3.1,1.12,wz-1.55,.38,.24,.38)
  part(s,0xe1b855,wx+3.1,1.43,wz-1.55,.55,.53,.55,0,true)
  for(const side of [-1,1])part(s,0xdeb657,wx+3.1+.36*side,1.48,wz-1.55,.22,.35,.15,0,true)

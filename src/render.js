@@ -138,6 +138,8 @@ async function init3(asset){
  const racing=(phase===1&&!remaining)||comparison
  const split=racing&&!overview&&cameraMode==='split'&&w>0&&h>0
  const panes=broadcastViewports(w,h,split)
+ // Aerial diagram view needs extra depth precision for layered turf and paths.
+ cam.near=modern&&overview?4:.1
  cam.aspect=w/Math.max(1,panes.main.h);cam.updateProjectionMatrix()
  const screen=$('broadcastScreen');screen.classList.toggle('split-view',split)
 
@@ -190,6 +192,7 @@ async function init3(asset){
  // before anything else renders (including incremental slit-scan photography).
  if(panes.upper){
   const {main,upper}=panes
+  upperCam.near=modern?.65:.1
   upperCam.aspect=upper.w/upper.h
   applyCameraSpec(upperCam,s,T,fieldOverviewSpec(frame,upperCam.aspect,cameraPath.length?carSample(cameraPath,t):null))
   try{
