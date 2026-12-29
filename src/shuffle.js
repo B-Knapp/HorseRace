@@ -264,7 +264,7 @@ function playbackGaits(recording,key){
   cast.push({id,finish:rank.find(r=>r.id===id)?.time??Infinity})
  }
  // Reserve solo poses for horses that lose their jockeys.
- const paired=['pushhorse','pushjockey','tumbleweed','threeleg','rowing','leapfrog','tandem','piggyback']
+ const paired=['pushhorse','pushjockey','tumbleweed','threeleg','rowing','leapfrog','tandem','piggyback','cart','carpet']
  const detached=new Set(cast.filter(p=>frames.some(row=>row[p.id].riderState==='Left behind')))
  for(const p of [...detached,...cast.filter(p=>!detached.has(p))]){
   if(frames[0][p.id].species==='costume'){p.key='desync';continue}
@@ -326,11 +326,11 @@ function recordedGaitSampler(key,direct){
   if(!sample){
    const origin=recording.frames[Math.round(start*Hz)][id]
    // Recorded stride includes the extra ground covered in outside lanes.
-   const wheeled=plan.key==='mower'||plan.key==='tandem'
+   const wheeled=['mower','tandem','skate','cart'].includes(plan.key)
    const metres=(h.cycle-origin.cycle)*stride/(2*Math.PI)
    const distance=wheeled&&Number.isFinite(metres)?metres:h.x-origin.x
    const stunt=raceStunt(plan.key,time-start,finish-time,distance,h.speed)
-   if(plan.key==='tandem'){
+   if(['tandem','skate','cart','carpet'].includes(plan.key)){
     const d=((h.x-TURN_IN)%(LAP/2)+LAP/2)%(LAP/2)
     stunt.bank=-.095*motionEase(0,15,d)*(1-motionEase(BEND-15,BEND,d))
    }

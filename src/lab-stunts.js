@@ -8,7 +8,8 @@ const labStunts=Object.freeze({
  airboat:['Airboat Hovercraft',17,8,.05,1.32,3.52],
  unicycle:['Unicycle',6.25,2*Math.PI*.72,.1,2.05,4.95],
  skipping:['Skipping Rope',2.55,1.68,.06,2.06,5.1],
- ...varietyLab
+ ...varietyLab,
+ ...festivalLab
 })
 // Only produce pose parameters. Never substitute lab speed, cycle or travel
 // for a recorded runner's state. The wheel and fan follow actual distance.
@@ -21,8 +22,8 @@ function raceStunt(key,t,remaining,distance,speed){
  const scale=key==='unicycle'||key==='airboat'?1:pace/13
  const cyclesTravelled=travel*scale/length
  let phase=cyclesTravelled%1
- if(key==='leapfrog'){
-  // Both partners must be grounded when the rider dismounts and remounts.
+ if(key==='leapfrog'||key==='cartwheel'){
+  // Enter and leave on planted feet, never midway through a vault or inversion.
   // Fit whole exchanges between entry and the recorded crossing.
   const span=t+remaining-2.45
   const cycles=Number.isFinite(span)&&span>0?Math.max(1,Math.round(span*pace/length)):0

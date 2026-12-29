@@ -1,4 +1,4 @@
-// Lab only. Distances drive the grid and rolling contacts, never the simulation.
+// The lab pace controls preview cadence. Live rolling contacts use recorded travel.
 const festivalLab=Object.freeze({
  egg:['Egg and Spoon',2.39,1.96,.38,1.86,4.54,.35],
  skate:['Skateboarder',4.8,11.7,0,1.99,4.99,.54],
@@ -25,7 +25,7 @@ function festivalPose(T,sample,legs){
   q.y+=.095*q.save
  }else if(k==='cart'){
   q.x=-.59;q.pitch=.97+.026*sin(2*a)
-  q.steer=.075*sin(2.7*t)+.038*sin(a)
+  q.steer=(sample.bank||0)*.6+.075*sin(2.7*t)+.038*sin(a)
   q.cartPoint=(x,y,z)=>V(x,y,z).applyAxisAngle(V(0,1,0),q.steer).add(V(.49,0,0))
  }else if(k==='carpet'){
   q.float=.78+.134*sin(a);q.bank=(sample.bank||0)+.074*sin(a+.5)
