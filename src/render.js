@@ -180,7 +180,7 @@ async function init3(asset){
  chaosVisuals.draw((phase===1||phase===3)&&!remaining&&!preview?race:null,t,frame,horses.map((variants,i)=>variants[field[i].species]||variants.horse))
  const excitement=phase===2?.95:phase===1&&!remaining&&DISTANCE-lead<100?.88:phase===1?.32:.12
  const parkSeconds=performance.now()/1000
- staff?.(cam,parkSeconds)
+ staff?.(cam,parkSeconds,racing&&!overview?currentShot.kind:null)
  buildings?.(parkSeconds,session?.parkResult??null,currentShot.kind==='Infield'&&racing,!!preview)
  crowd.draw(parkSeconds,excitement)
  const gaits=race?.frames?gaitAt.assignments(race):null

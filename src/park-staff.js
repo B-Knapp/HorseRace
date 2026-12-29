@@ -38,7 +38,7 @@ function addParkStaff(T,s,assets){
     parts.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,colour.setHex(c))})
     group.add(mesh)
    })
-   yards.push({group,radius})
+   yards.push({group,radius,m,lane})
   }
   function shadow(x,z,w,d){
    const o=addContactShadow(T,group,w,d);o.position.set(x,.043,z)
@@ -177,13 +177,17 @@ function addParkStaff(T,s,assets){
  let n=0
  parkPosts.forEach((post,i)=>post.type==='tower'?observation(post,++n):vehicle(post,i))
  const eye=V(),dir=V(),offset=V()
- return (cam,seconds)=>{
+ return (cam,seconds,shot)=>{
   cam.getWorldDirection(dir);eye.copy(cam.position)
   // Retain scenery behind the field, suppress any near foreground occluder.
-  for(const {group,radius} of yards){
+  for(const {group,radius,m,lane} of yards){
    offset.copy(group.position).sub(eye)
    const depth=offset.dot(dir)
-   group.visible=depth>radius+3||depth < -radius
+   // Two fixed long lenses look across the service bays. Cull the row
+   // for the whole shot, never as a horse passes an individual vehicle.
+   const nearBend=shot==='Rail'&&m>=FINAL_TURN&&m<=HOME_START
+   const back=shot==='Infield'&&m>=TURN_IN&&m<FINAL_TURN
+   group.visible=!(lane<0&&(nearBend||back))&&(depth>radius+3||depth < -radius)
   }
   for(const [i,light] of beacons.entries())light.material.emissiveIntensity=.08+.7*Math.max(0,Math.cos(seconds*4.2+i*2.4))**9
  }

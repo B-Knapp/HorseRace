@@ -270,7 +270,7 @@ function addParkBuildings(T,s,part,assets){
  timepiece(staticGroup,55,4.86,R-6.81,1.35)
  // Double-sided previous result, written only once per race.
  const board=canvas(1280,384),resultMap=texture(board),boardMat=new T.MeshBasicMaterial({map:resultMap})
- const bx=18,bz=3,by=2.92
+ const bx=18,bz=12,by=2.92
  for(const dx of [-7.1,7.1])solid(bx+dx,1.61,bz,.38,3.22,.42,ivy)
  solid(bx,by,bz,15.92,4.91,.59,ivy)
  for(const dy of [-2.4,2.4])solid(bx,by+dy,bz,16.11,.115,.69,gold)
