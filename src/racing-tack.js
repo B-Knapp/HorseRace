@@ -139,5 +139,5 @@ function createRaceTack(T,asset,id,species,saddle,root,headDirection){
    draw(rein,[grip,p1,guide,p3,bit])
   }
  }
- return {update}
+ return {update,loose}
 }

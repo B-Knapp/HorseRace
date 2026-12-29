@@ -177,9 +177,10 @@ function gaitCameraOffset(frames,shot){
 function gaitCameraSpec(h,shot,aspect){
  const m=h.x-1.85,{lane,ahead}=shot.offset
  const [cx,cz]=cameraRail(m+ahead,lane),[tx,tz]=cameraRail(m-.28,h.y)
- const cy=shot.key==='helicopter'?6.3:4.3,ty=shot.key==='stilts'?2.34:['tumbleweed','elastic','desync','rowing','cossack','leapfrog'].includes(shot.key)?1.45:2.02,d=Math.hypot(cx-tx,cy-ty,cz-tz)
+ const fit=typeof extremeLab!=='undefined'&&extremeLab[shot.key]
+ const cy=shot.key==='helicopter'?6.3:4.3,ty=fit?fit[4]:shot.key==='stilts'?2.34:['tumbleweed','elastic','desync','rowing','cossack','leapfrog'].includes(shot.key)?1.45:2.02,d=Math.hypot(cx-tx,cy-ty,cz-tz)
  // Constant headroom includes the airborne jockey. Do not chase vertical motion.
- const height=Math.max(['stilts','skipping','hopper','sack','leapfrog'].includes(shot.key)?6:5.35,7.8/Math.max(.55,aspect))
+ const height=Math.max(fit?fit[5]+.53:0,['stilts','skipping','hopper','sack','leapfrog'].includes(shot.key)?6:5.35,7.8/Math.max(.55,aspect))
  return {cx,cy,cz,tx,ty,tz,fov:2*Math.atan(height/(2*d))*180/Math.PI}
 }
 function broadcastShot(plan,t,lead){

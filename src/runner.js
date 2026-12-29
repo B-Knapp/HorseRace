@@ -192,9 +192,23 @@ function makeStable(T,scene,part,asset){
   }
   const wake=isAkhal?rotorWake(T,root):null
   let rehearsal=null
+  const prepareGait=key=>{
+   if(!isAkhal)return
+   rehearsal??=createLabStuntRig(T,root,horseRig,boneByName,local,unposed,translations,tex,coats[id])
+   return rehearsal.prepare(key)
+  }
+  const restoreScales=new Map()
+  function resize(b,factor){
+   if(!b)return
+   restoreScales.set(b,b.scale.clone())
+   b.scale.multiplyScalar(factor)
+  }
   const hindFeet=isAkhal?['L','R'].map(side=>boneByName('DEF-hind_hoof.'+side)):[]
   function pose(h,stride,time=0,wardrobeTime=time){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
+   for(const [b,scale] of restoreScales)b.scale.copy(scale)
+   restoreScales.clear()
+   if(wheel){saddle.visible=true;if(racingTack?.loose)racingTack.loose.visible=true}
    for(const [bone,q] of unposed)bone.quaternion.copy(q)
    unposed.clear()
    for(const [bone,pos] of translations)bone.position.copy(pos)
@@ -209,7 +223,7 @@ function makeStable(T,scene,part,asset){
    const m=runnerMotion(upright?{...h,speed:upright.gallopSpeed}:h,id,time)
    const stunt=isAkhal&&h.stunt
    if(stunt){
-    if(!rehearsal)rehearsal=createLabStuntRig(T,root,horseRig,boneByName,local,unposed,translations)
+    if(!rehearsal)prepareGait(stunt.key)
     for(const name of ['Gallop','Walk']){
      m.weights.Idle+=m.weights[name]*stunt.amount
      m.weights[name]*=1-stunt.amount
@@ -309,7 +323,19 @@ function makeStable(T,scene,part,asset){
    if(rotor)horseRig.position.y+=rotor.height
    mixer.update(0);if(costume)costume.pose(m,time,h.desync)
    root.updateMatrixWorld(true)
+   const fusion=stunt?.key==='centaur'?motionEase(1.18,2.28,stunt.age):0
+   if(fusion){
+    // Gather the hindquarters inside the sash and preserve the front skeleton.
+    const f=1-.874*fusion
+    resize(boneByName('DEF-pelvis'),f)
+    resize(boneByName('DEF-spine_02'),1/f)
+    root.updateMatrixWorld(true)
+   }
    if(stunt)rehearsal.pose(stunt)
+   if(fusion>.43||stunt?.key==='helium'&&stunt.age>1.54){
+    saddle.visible=false
+    if(racingTack?.loose)racingTack.loose.visible=false
+   }
    if(rear||m.rear>.001||roll||rubber||rotor){
     const worldAxis=new T.Vector3(0,0,1).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
     const bend=(name,angle,rotationAxis=worldAxis)=>{
@@ -523,6 +549,19 @@ function makeStable(T,scene,part,asset){
     const headDelta=root.getWorldQuaternion(new T.Quaternion()).invert().multiply(skull.getWorldQuaternion(new T.Quaternion())).multiply(restSkull)
     racingTack.update(root.worldToLocal(mouth.clone()),headDelta,riderRoot,jockey.contacts)
    }
+   if(fusion&&jockey.rigged){
+    resize(jockey.bones.SpineLow||jockey.bones.Spine,1-.979*fusion)
+    riderRoot.updateMatrixWorld(true)
+   }
+   if(stunt?.key==='jack'&&rehearsal.shrink){
+    // Compress the fully assembled mount about the box cavity, including tack.
+    const f=1-.892*rehearsal.shrink
+    const center=new T.Vector3(0,.65,0)
+    resize(wheel,f);resize(riderRoot,f)
+    wheel.position.copy(center).multiplyScalar(1-f)
+    riderRoot.position.lerp(root.localToWorld(center),1-f)
+    wheel.updateMatrixWorld(true);riderRoot.updateMatrixWorld(true)
+   }
    if(roll){
     const w=roll.amount,center=new T.Vector3(.13,1.24,0)
     wheel.rotation.z=roll.angle
@@ -553,7 +592,7 @@ function makeStable(T,scene,part,asset){
    }
    riderShadowRoot.visible=root.visible&&blend>.70;riderShadowRoot.position.set(riderRoot.position.x,0,riderRoot.position.z);riderShadow.scale.set(1,1+1.1*m.freeGround,1)
   }
-  return {root,pose,jockey,saddle,setMarkings,setCostume:key=>{wardrobe.equip(key);horseWardrobe?.equip(key)},photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
+  return {root,pose,prepareGait,jockey,saddle,setMarkings,setCostume:key=>{wardrobe.equip(key);horseWardrobe?.equip(key)},photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
  }
  return names.map((_,id)=>{
   const variants={horse:create(id,'horse')}

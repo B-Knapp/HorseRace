@@ -193,7 +193,18 @@ async function init3(asset){
  if(phase===2&&race?.rank.length)photoController.step(race)
  }
  draw3.closeLab=lab.close
- draw3.shotsFor=gaitAt.shotsFor
+ // Allocate only assigned prop kits and prime their shaders during the gate sequence.
+ draw3.shotsFor=recording=>{
+  const shots=gaitAt.shotsFor(recording)
+  for(const [id,{key}] of gaitAt.assignments(recording)){
+   if(!Object.hasOwn(extremeLab,key))continue
+   const group=horses[id].horse.prepareGait(key)
+   if(!group)continue
+   group.traverse(o=>{if(o.material?.map)r.initTexture(o.material.map)})
+   r.compileAsync(group,cam,s).catch(error=>console.warn('Gait warm-up skipped',error))
+  }
+  return shots
+ }
  // Models may finish loading during the gate sequence.
  if(race?.frames)shotPlan=draw3.shotsFor(race)
 }

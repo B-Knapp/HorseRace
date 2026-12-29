@@ -14,8 +14,16 @@ function hoofDustEvents(frames,time,emit,gaits){
    const a=before[id],b=after[id]
    if(b.state==='Retired'||b.state==='Down'||b.rearPose>.22||b.fallPose>.2||(b.air||0)>.12||b.speed<3.5||b.cycle<=a.cycle)continue
    const plan=gaits?.get(id),elapsed=k/Hz-(plan?.start??Infinity)
+   if(plan?.key==='jack'&&elapsed>1.5&&k/Hz<plan.finish+.9&&!b.riderBlend){
+    const age=time-k/Hz
+    if(age>=0&&age<DUST_AGE&&k%3===0){
+     const [x,z,yaw]=track(b.x-2.88,b.y)
+     emit({x,z,yaw,age,speed:b.speed*.56,seed:k*83+id,impact:false})
+    }
+    continue
+   }
    // The skirt has its own wake. Suppress phantom gallop strikes.
-   if(['airboat','unicycle','stilts','skipping','sack','hopper','rowing','disco','leapfrog','mower','tandem','piggyback','skate','cartwheel','carpet','cart'].includes(plan?.key)&&elapsed>1.4&&k/Hz<plan.finish+.9&&!b.riderBlend)continue
+   if(['airboat','unicycle','stilts','skipping','sack','hopper','rowing','disco','leapfrog','mower','tandem','piggyback','skate','cartwheel','carpet','cart','helium','zorb','vault'].includes(plan?.key)&&elapsed>1.4&&k/Hz<plan.finish+.9&&!b.riderBlend)continue
    if(plan?.key==='helicopter'&&elapsed>.48&&k/Hz<plan.finish+1.55&&!b.riderBlend&&!b.fallPose){
     const age=time-k/Hz
     if(age>=0&&age<DUST_AGE&&k%2===0){
