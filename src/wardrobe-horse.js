@@ -1,10 +1,10 @@
 // Costume Lab. Slot IDs are serialized in presets, labels are display-only.
 const horseWardrobeSlots={
- horseHead:{none:'None',bonnet:'Ear bonnet'},
- horseEyes:{none:'None',blinkers:'Racing blinkers'},
- horseNeck:{none:'None',collar:'Breast collar'},
- horseBody:{none:'None',quarter:'Quarter sheet'},
- horseSaddle:{none:'None',roll:'Saddle roll'},
+ horseHead:{top:'Top hat',cordobes:'Córdoba hat',checks:'Checked browband',none:'None',bonnet:'Ear bonnet'},
+ horseEyes:{mask:'Domino mask',none:'None',blinkers:'Racing blinkers'},
+ horseNeck:{bib:'Tuxedo',checks:'Police checks',none:'None',collar:'Breast collar'},
+ horseBody:{monogram:'Gold Z',none:'None',quarter:'Quarter sheet'},
+ horseSaddle:{lights:'Police lights',none:'None',roll:'Saddle roll'},
  horseTail:{none:'None',ribbon:'Tail ribbon'}
 }
 const horseWardrobeDefaults={horseHead:'bonnet',horseEyes:'blinkers',horseNeck:'collar',horseBody:'quarter',horseSaddle:'roll',horseTail:'ribbon'}
@@ -24,7 +24,7 @@ function horseWardrobePanels(T,source){
   const p=verts[idx[i]]
   if(p.y<-.05||p.y>.65)continue
   if(p.x<-.16&&p.x>-.86)rear.push(i)
-  if(p.x>.06&&p.x<.7&&Math.abs(.66*p.x+.75*p.y-.498)<.14)front.push(i)
+  if(p.x>.06&&p.x<.84&&Math.abs(.66*p.x+.75*p.y-.498)<.3)front.push(i)
  }
  const ray=new T.Ray(),hit=V(),bary=V()
  // Keep only faces crossing the sampling plane for each pattern row.
@@ -65,6 +65,10 @@ function horseWardrobePanels(T,source){
    const side=2*v-1,theta=side*(1.53+.22*Math.sin(Math.PI*u)-.21*u**6)
    const x=-.325-.405*u+.023*side**4-.038*u*Math.abs(side)
    return sample(hind,V(x,.215,0),V(0,Math.cos(theta),Math.sin(theta)),.021+.008*side**4-.013*(1-u)**6)
+  }),
+  front:horseWardrobeGrid(16,16,(u,v)=>{
+   const t=(2*u-1)*(.16+.75*v),z=.207*v-.06
+   return sample(chest,V(.414+.66*z,.30+.75*z,-.02),V(.75*Math.cos(t),-.66*Math.cos(t),Math.sin(t)),.021)
   }),
   collar:horseWardrobeGrid(72,6,(u,v)=>{
    const t=(2*u-1)*Math.PI,z=.066*(v-.5)
@@ -124,9 +128,10 @@ function createHorseWardrobe(T,{root,saddle}){
   tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;m.map=tex
   textures.push({kind,tex,m});return m
  }
- function paint(primary,accent){
+ function paint(primary,accent,options){
   const base='#'+fabric.color.set(primary).getHexString(),trim='#'+braid.color.set(accent).getHexString()
   for(const {kind,tex} of textures){
+   if(kind==='plate')continue
    const canvas=tex.image,c=canvas.getContext('2d'),w=canvas.width,h=canvas.height
    c.fillStyle=base;c.fillRect(0,0,w,h)
    // Piped edges, diamond quilting, double rows of saddle stitching.
@@ -145,6 +150,17 @@ function createHorseWardrobe(T,{root,saddle}){
    if(kind==='collar'){
     c.fillStyle=trim
     for(let i=0;i<w;i+=32){c.beginPath();c.arc(i+16,32,3,0,2*PI);c.fill()}
+   }
+   if(kind==='quarter'&&options.horseBody==='monogram'){
+    c.font='italic bold 100px Georgia';c.fillStyle='#efbf56';c.textAlign='center'
+    for(const y of [88,424]){
+     c.save();c.translate(130,y);c.rotate(y<256?PI:0);c.fillText('Z',0,32);c.restore()
+    }
+   }
+   if(kind==='collar'&&options.horseNeck==='checks'){
+    for(let i=0;i<48;i++)for(let j=0;j<2;j++){
+     c.fillStyle=(i+j)%2?'#f9fafc':'#164ca4';c.fillRect(i*w/48,8+j*24,22,24)
+    }
    }
    tex.needsUpdate=true
   }
@@ -230,20 +246,63 @@ function createHorseWardrobe(T,{root,saddle}){
  }
  add(bow,new T.SphereGeometry(.041,12,8),fabric).scale.set(.92,.64,1)
  add(bow,new T.SphereGeometry(.018,10,6),brass,0,.023,0)
+ const extras=group(sk.bones[bone('head')],'Formal headgear')
+ extras.matrix.copy(bonnet.matrix);extras.position.copy(bonnet.position);extras.quaternion.copy(bonnet.quaternion);extras.scale.copy(bonnet.scale)
+ const hats={}
+ const white=mat(0xfffaf0),black=mat(0x17151b,.42)
+ for(const id of ['top','cordobes']){
+  const tall=id==='top',g=hats[id]=group(extras,id)
+  g.position.set(.769,.911,-.06);g.rotation.z=-.14
+  add(g,new T.CylinderGeometry(tall?.165:.21,tall?.166:.212,.012,48),fabric)
+  add(g,new T.CylinderGeometry(tall?.134:.09,.104,tall?.251:.09,48),fabric,0,tall?.127:.046)
+  add(g,new T.CylinderGeometry(.111,.108,.03,48),braid,0,.024)
+ }
+ const band=group(extras,'Checks'),domino=group(extras,'Mask')
+ for(let i=0;i<16;i++)for(let j=0;j<2;j++){
+  const a=(i-7.5)*.178
+  add(band,new T.BoxGeometry(.014,.019,.021),(i+j)%2?white:fabric,.782+.105*cos(a),.821+j*.018,-.058+.11*sin(a)).rotation.y=-a
+ }
+ for(const side of [-1,1]){
+  panel(domino,horseWardrobeGrid(36,5,(u,v)=>{
+   const a=u*2*PI
+   return [V(.86+(.032+.051*v)*cos(a),.758+(.025+.046*v)*sin(a),-.058+side*(.096-.016*v+.007*sin(a)))]
+  }),black)
+ }
+ const bib=group(body.parent,'Dress front')
+ const shirt=panel(bib,panels.front,white)
+ const knot=group(bib,'Chest bow')
+ const bibPoint=V()
+ const lamps=group(saddle,'Patrol pack'),flash=policeLightbar(T,lamps,true)
+ lamps.traverse(o=>{if(o.material&&!materials.includes(o.material)){materials.push(o.material);if(o.material.map)textures.push({kind:'plate',tex:o.material.map,m:o.material})}})
+ for(const side of [-1,1]){
+  const wing=add(knot,new T.SphereGeometry(1,16,10),black,0,.04,.081*side)
+  wing.scale.set(.054,.068,.083);wing.rotation.x=side*.23
+ }
+ add(knot,new T.SphereGeometry(.053,16,12),black,.035,.04)
  let palette=''
  function apply(options={}){
   for(const key in slots){
-   const on=options[key]===horseWardrobeDefaults[key]
+   const on=options[key]===horseWardrobeDefaults[key]||key==='horseNeck'&&['bib','checks'].includes(options[key])||key==='horseBody'&&options[key]==='monogram'
    slots[key].visible=on
    if(sockets[key])sockets[key].visible=on
   }
-  const next=[options.primary,options.accent].join('/')
-  if(next!==palette){paint(options.primary||'#254354',options.accent||'#d6ad6c');palette=next}
+  for(const id in hats)hats[id].visible=options.horseHead===id
+  band.visible=options.horseHead==='checks';domino.visible=options.horseEyes==='mask'
+  lamps.visible=options.horseSaddle==='lights';bib.visible=options.horseNeck==='bib'
+  const next=[options.primary,options.accent,options.horseNeck,options.horseBody].join('/')
+  if(next!==palette){paint(options.primary||'#254354',options.accent||'#d6ad6c',options);palette=next}
   const sheen=options.fabric==='satin'?.37:options.fabric==='velvet'?.98:.74
   fabric.roughness=sheen
   for(const {m} of textures)m.roughness=sheen
  }
  function update(time=0,speed=0){
+  if(bib.visible){
+   shirt.skeleton.bones[0].parent.updateWorldMatrix(true,true)
+   shirt.getVertexPosition(17*11+8,bibPoint)
+   knot.position.copy(bibPoint);knot.position.z+=.022
+   knot.rotation.y=-PI/2
+  }
+  if(lamps.visible)flash(time)
   const drift=Math.min(1,Math.abs(speed)/12)
   for(const {s,end} of ends){
    end.rotation.z=-.13-.23*drift+.09*sin(time*7+s)
@@ -251,7 +310,7 @@ function createHorseWardrobe(T,{root,saddle}){
   }
  }
  function dispose(){
-  for(const g of [...Object.values(slots),...Object.values(sockets)]){
+  for(const g of [extras,bib,lamps,...Object.values(slots),...Object.values(sockets)]){
    g.removeFromParent();g.traverse(o=>o.geometry?.dispose())
   }
   for(const m of materials)m.dispose()

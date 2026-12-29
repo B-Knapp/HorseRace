@@ -283,7 +283,7 @@ async function openCostumeLab(){
   }
   finally{e.target.disabled=false}
  }
- populate('set:'+(location.hash.length>1?examples.length-1:0))
+ populate('set:'+(location.hash.length>1?examples.length-1:({tie:3,duo:4,police:5}[new URLSearchParams(location.search).get('look')]||0)))
  restore();changeMotion()
  draw(0);$('status').hidden=true;requestAnimationFrame(render)
 }
