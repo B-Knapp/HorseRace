@@ -89,19 +89,22 @@ for(const key of Object.keys(specialGaits)){
 // Replays are order independent, even with simultaneous gaits.
 let activeRaces=0,multiple=0,maxCount=0
 const counts=Object.fromEntries(Object.keys({...specialGaits,...labStunts}).map(k=>[k,0])),ids=new Set()
+const row=x=>Array.from({length:8},(_,i)=>({x,y:i,species:i===7?'cow':i===5?'costume':'horse',riderState:'Mounted',speed:16}))
+const frames=Array.from({length:90*Hz},(_,i)=>row(i*16/Hz))
 for(let seed=1;seed<=10000;seed++){
- const row=x=>Array.from({length:8},(_,i)=>({x,y:i,species:i===7?'cow':i===5?'costume':'horse',riderState:'Mounted',speed:16}))
- const frames=[row(0),...Array(45).fill(row(40+seed/1000)),row(DISTANCE-100)]
- const recording={frames,rank:frames[0].map((_,id)=>({id,time:70+id}))}
+ frames[3*Hz]=row(40+seed/1000)
+ const recording={frames,rank:frames[0].map((_,id)=>({id,time:94+id}))}
  const plans=playbackGaits(recording,null)
  const original=recordedGaitPlan(recording,null)
- assert.deepEqual([...plans.keys()],[...original.keys()])
+ assert.equal(plans.size,7)
  for(const [id,p] of plans){
   const prev=original.get(id)
-  assert.equal(p.start,prev.start)
-  assert.equal(p.key==='elastic',prev.key==='elastic')
+  if(p.key==='elastic')assert.equal(p.start,prev.start)
+  assert.equal(p.key==='elastic',prev?.key==='elastic')
  }
- if(!plans.size)continue
+ const starts=[...plans.values()].map(p=>p.start)
+ assert(starts[0]>=DISTANCE/3/16&&starts.at(-1)<84)
+ for(let i=1;i<starts.length;i++)assert(starts[i]-starts[i-1]>=4.99)
  assert.equal(new Set([...plans.values()].map(p=>p.key)).size,plans.size)
  activeRaces++
  if(plans.size>1)multiple++
@@ -177,8 +180,8 @@ assert.deepEqual(new Set(shifts),new Set([0,265]))
 
 assert(Math.abs(counts.kangaroo/(counts.sprint+counts.shuffle+counts.kangaroo)-1/3)<.025)
 assert.equal(maxCount,Object.keys(specialGaits).length)
-assert(Math.abs(activeRaces/10000-.95)<.02)
-assert(Math.abs(multiple/activeRaces-.65)<.03)
+assert.equal(activeRaces,10000)
+assert.equal(multiple,activeRaces)
 assert(Math.abs(counts.sprint/(counts.sprint+counts.shuffle)-.5)<.03)
 console.log({activeRaces,multiple,maxCount})
 console.log(counts)

@@ -86,28 +86,33 @@ function directGaits(race,gaits){
   return {start:s.start,end:Math.min(s.end,Math.max(s.start+6,release))}
  })
  const cues=[]
- for(const gait of [...gaits.values()].sort((a,b)=>a.start-b.start)){
+ const sequence=[...gaits.values()].sort((a,b)=>a.start-b.start)
+ for(const [i,gait] of sequence.entries()){
   const {id,key}=gait
   // Keep the original visual onset whenever possible. Search nearby recorded
   // frames for a clear window if a fall, another gait or a gag has the camera.
   const origin=Math.round(gait.start*Hz)
+  // A missed close-up can play in the pack shot. Never move the reveal
+  // into another runner’s beat just to force a camera cut.
+  const earliest=gait.paced?Math.min(gait.start,(sequence[i-1]?.start??-Infinity)+5):-Infinity
+  const latest=gait.paced?Math.max(gait.start,(sequence[i+1]?.start??Infinity)-5):Infinity
   let cue=null
   // In busy stretches allow a shorter lead and one full second in gait.
   for(const [before,after,limit] of [[.75,1.6,5],[.5,1.1,10],[.5,1.1,16]]){
    if(cue)break
    const lead=before*rate,hold=(key==='kangaroo'?1.42:key==='desync'?2.6:typeof labStunts!=='undefined'&&Object.hasOwn(labStunts,key)?2.45:1.9)+after*rate
-   for(let delta=0;delta<=limit*Hz&&!cue;delta++){
+   for(let delta=0;delta<=(gait.paced?2:limit)*Hz&&!cue;delta++){
     for(const k of [origin-delta,origin+delta]){
      // The scored nose position must never depend on camera availability.
      if(key==='elastic'&&k!==origin)continue
      const onset=k/Hz,start=onset-lead,end=onset+hold
-     if(start<0||end>finish||end>gait.finish)continue
+     if(onset<earliest||onset>latest||start<0||end>finish||end>gait.finish)continue
      if(reserved.some(s=>s.start<end&&s.end>start))continue
      const h=race.frames[k]?.[id]
      if(!h||h.x<DISTANCE/3||h.x>DISTANCE-155||h.speed<8||h.air||h.rearPose)continue
      if(race.frames.slice(Math.floor(start*Hz),Math.ceil(end*Hz)).some(row=>{
       const r=row[id]
-      return r.fallPose||r.sinkDepth||r.riderBlend||r.state==='Retired'
+      return r.fallPose||r.sinkDepth||(r.riderBlend&&r.riderState!=='Left behind')||r.state==='Retired'
      }))continue
      if(race.incidents?.some(e=>e.key==='ufo'&&e.target===id&&e.end>start&&e.start<end))continue
      // These assignments belong solely to this sampler, never the simulation.
@@ -139,6 +144,7 @@ function directGaits(race,gaits){
   if(s.kind==='Incident'||s.kind==='Gait'||s.end-s.start>=6*rate)continue
   if(next.kind==='Gait'&&prev.kind!=='Incident'&&prev.kind!=='Gait')prev.end=s.end
   else if(prev.kind==='Gait'&&next.kind!=='Incident'&&next.kind!=='Gait'&&next.kind!=='Finish')next.start=s.start
+  else if(prev.kind==='Gait'&&next.kind==='Gait'&&s.end-s.start<3*rate)prev.end=s.end
   else if(prev.kind==='Gait'&&s.end-s.start<rate)prev.end=s.end
   else if(next.kind==='Gait'&&s.end-s.start<rate)next.start=s.start
   else continue

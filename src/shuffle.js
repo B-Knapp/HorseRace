@@ -239,15 +239,70 @@ function playbackGaits(recording,key){
   for(const p of plans.values())p.key=key
   return plans
  }
- if(key||!plans.size)return plans
+ if(key||!recording.frames.length)return plans
+ // The original draw remains the scoring contract for elastic reach.
+ // Build a separate, complete cast for the broadcast, independent of rank.
+ const {frames,rank}=recording
+ const elastic=[...plans.values()].find(p=>p.key==='elastic')
+ plans.clear()
  const pool=Object.keys(specialGaits).filter(k=>k!=='elastic'&&k!=='desync').concat(Object.keys(labStunts))
  let seed=0x26c19df3
- for(const h of recording.frames[Math.min(3*Hz,recording.frames.length-1)])
+ for(const h of frames[Math.min(3*Hz,frames.length-1)]){
   seed=Math.imul(seed^Math.round(h.x*1000),16777619)
- const draw=chaosRng(seed)
- for(const p of plans.values()){
-  if(p.key==='elastic'||p.key==='desync')continue
-  p.key=pool.splice(Math.floor(draw()*pool.length),1)[0]
+  seed=Math.imul(seed^Math.round(h.y*1000),16777619)
+ }
+ const draw=chaosRng(seed),pick=list=>list.splice(Math.floor(draw()*list.length),1)[0]
+ const ready=h=>h.x>=DISTANCE/3&&(h.riderState==='Mounted'||h.riderState==='Left behind')&&h.speed>8&&
+  !h.fallPose&&!h.rearPose&&!h.air&&!h.sinkDepth&&h.state!=='Retired'&&h.state!=='Finished'
+ const ids=[]
+ frames[0].forEach(({species},id)=>{
+  if((species==='horse'||species==='costume')&&id!==elastic?.id&&frames.some(row=>ready(row[id])))ids.push(id)
+ })
+ const cast=[]
+ while(ids.length){
+  const id=pick(ids)
+  cast.push({id,finish:rank.find(r=>r.id===id)?.time??Infinity})
+ }
+ // Reserve solo poses first. A tumble rolls the rider with the horse,
+ // and both wheelbarrows require hand contact with a mounted jockey.
+ const detached=new Set(cast.filter(p=>frames.some(row=>row[p.id].riderState==='Left behind')))
+ for(const p of [...detached,...cast.filter(p=>!detached.has(p))]){
+  if(frames[0][p.id].species==='costume'){p.key='desync';continue}
+  const options=detached.has(p)?pool.filter(k=>!['pushhorse','pushjockey','tumbleweed'].includes(k)):pool
+  const index=Math.floor(draw()*options.length)
+  p.key=pool.splice(pool.indexOf(options[index]),1)[0]
+ }
+ const count=cast.length+Number(!!elastic)
+ if(!count)return plans
+ // Measure the beats along the course. Longer opening holds give way to
+ // quicker reveals, then leave the last 200 m for the race to resolve.
+ const marks=[DISTANCE/3]
+ const gaps=Array.from({length:count-1},(_,i)=>1.20-.40*i/Math.max(1,count-2)+.12*(draw()-.5))
+ const span=DISTANCE-200-marks[0],total=gaps.reduce((a,b)=>a+b,0)
+ for(const gap of gaps)marks.push(marks.at(-1)+span*gap/total)
+ const leader=frames.map(row=>Math.max(...row.map(h=>h.x)))
+ const beats=marks.map(m=>leader.findIndex(x=>x>=m-1e-6))
+ if(elastic){
+  const fixed=Math.round(elastic.start*Hz)
+  const slot=beats.reduce((best,k,i)=>Math.abs(k-fixed)<Math.abs(beats[best]-fixed)?i:best,0)
+  cast.splice(slot,0,elastic)
+  beats[slot]=fixed
+  // Ease neighbouring beats away from the fixed, scored reveal.
+  for(let j=slot-1;j>=0;j--)beats[j]=Math.min(beats[j],beats[j+1]-5*Hz)
+  for(let j=slot+1;j<count;j++)beats[j]=Math.max(beats[j],beats[j-1]+5*Hz)
+ }
+ let previous=-Infinity
+ for(const [i,p] of cast.entries()){
+  if(p!==elastic){
+   // Wait for this runner to be clear of a fall or airborne incident.
+   let k=Math.max(0,beats[i],previous+5*Hz)
+   while(k<frames.length&&!ready(frames[k][p.id]))k++
+   if(k>=frames.length)continue
+   p.start=k/Hz
+  }
+  previous=Math.round(p.start*Hz)
+  p.paced=true
+  plans.set(p.id,p)
  }
  return plans
 }
@@ -267,7 +322,7 @@ function recordedGaitSampler(key,direct){
   if(!plan)return h
   const {start,finish}=plan
   const sample=specialGaits[plan.key]
-  if(time<start||time>=finish+gaitLanding||h.state==='Retired'||h.sinkDepth>0||h.fallPose>0||h.riderBlend>0)return h
+  if(time<start||time>=finish+gaitLanding||h.state==='Retired'||h.sinkDepth>0||h.fallPose>0||(h.riderBlend>0&&!(plan.paced&&h.riderState==='Left behind')))return h
   if(!sample){
    const origin=recording.frames[Math.round(start*Hz)][id].x
    const stunt=raceStunt(plan.key,time-start,finish-time,h.x-origin,h.speed)
