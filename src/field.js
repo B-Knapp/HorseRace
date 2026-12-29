@@ -15,7 +15,7 @@ const costumeDefinitions=Object.freeze(Object.fromEntries(Object.entries({
  pair11:'Mariachi',
  pair15:'Viking Duo'
 }).map(([id,label])=>[id,{category:'Costumes',label,species:'horse'}])))
-const COSTUME_CHANCE=.20
+const MIN_COSTUMES=2,COSTUME_CHANCE=.20
 const costumeLabel=key=>costumeDefinitions[key]?.label||''
 function costumePreview(search=typeof location==='undefined'?'':location.search){
  const params=new URLSearchParams(search),key=params.get('costume')
@@ -31,14 +31,27 @@ function assignWardrobe(field,mode=costumePreview()){
   seed=Math.imul(seed^Math.floor(value*1e6),16777619)>>>0
  }
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- const eligible=key=>field.filter(h=>!costumeDefinitions[key].species||h.species===costumeDefinitions[key].species)
- const keys=Object.keys(costumeDefinitions).filter(key=>eligible(key).length),forced=keys.includes(mode)
- const wardrobe=field.map(()=>null)
- if(field.length&&mode!=='none'&&(forced||random()<COSTUME_CHANCE)){
-  const key=forced?mode:keys[Math.floor(random()*keys.length)]
-  const candidates=eligible(key);if(candidates.length){const target=forced?candidates.slice().sort((a,b)=>a.gate-b.gate)[0]:candidates[Math.floor(random()*candidates.length)];wardrobe[target.id]=key}
+ const horses=field.filter(h=>h.species==='horse')
+ const pool=Object.keys(costumeDefinitions)
+ const wardrobe=new Map()
+ const draw=list=>list.splice(Math.floor(random()*list.length),1)[0]
+ if(mode!=='none'){
+  // A preview reserves one of the guaranteed places for the first horse.
+  if(horses.length&&pool.includes(mode)){
+   const first=horses.reduce((a,b)=>a.gate<b.gate?a:b)
+   wardrobe.set(first,mode)
+   horses.splice(horses.indexOf(first),1)
+   pool.splice(pool.indexOf(mode),1)
+  }
+  while(horses.length&&pool.length&&wardrobe.size<MIN_COSTUMES){
+   wardrobe.set(draw(horses),draw(pool))
+  }
+  for(const horse of horses){
+   if(pool.length&&random()<COSTUME_CHANCE)wardrobe.set(horse,draw(pool))
+  }
  }
- return field.map((h,i)=>({...h,costume:wardrobe[i]}))
+ return field.map(h=>({...h,costume:wardrobe.get(h)??null}))
+
 }
 const exoticNames={cow:'The Incident (Cow)',camel:'Humphrey (Camel)',donkey:'Sir Brayington (Donkey)',reindeer:'Dasher? (Reindeer)',stag:'Antler Management (Stag)',rhino:'Point of Order (Rhino)',buffalo:'The Bureaucrat (Buffalo)',costume:'Definitely A Horse (Costume)'}
 // Stats belong to named identities, never to a gate, saddle number or species rating.
