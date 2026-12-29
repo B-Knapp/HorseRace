@@ -134,7 +134,7 @@ async function openCostumeLab(){
   if(clock.playing||dirty){draw(clock.tick(now));dirty=false}
   requestAnimationFrame(render)
  }
- const labels={headwear:'Headwear',face:'Face',neck:'Neck',torso:'Torso',back:'Back',hands:'Hands',waist:'Waist',
+ const labels={pattern:'Body pattern',sleeves:'Sleeves',cover:'Cap cover',headwear:'Headwear',face:'Face',neck:'Neck',torso:'Torso',back:'Back',hands:'Hands',waist:'Waist',
   legs:'Legs',feet:'Feet',accessory:'Accessory',fabric:'Fabric',coat:'Coat',horseHead:'Headwear',horseEyes:'Eyes',
   horseNeck:'Neck',horseBody:'Covering',horseSaddle:'Saddle',horseTail:'Tail'}
  const controls=new Map([['primary',$('primary')],['accent',$('accent')]])
@@ -189,6 +189,7 @@ async function openCostumeLab(){
   for(const [key,element] of controls)element.value=next[key]
   for(const b of $('build').children)b.setAttribute('aria-pressed',b.dataset.shape===next.shape)
   for(const b of $('swatches').children)b.setAttribute('aria-pressed',b.dataset.primary===next.primary&&b.dataset.accent===next.accent)
+  for(const slot of ['pattern','sleeves'])controls.get(slot).parentElement.hidden=next.torso!=='silks'
   dirty=true
  }
  function change(patch){
@@ -269,7 +270,7 @@ async function openCostumeLab(){
    const gltf=await new GLTFLoader(manager).parseAsync(await file.arrayBuffer(),'')
    source=gltf.scene
    const {wardrobeShape:shape,wardrobeSlot:slot}=gltf.userData
-   if(!Object.hasOwn(wardrobeChoices.shape,shape)||!Object.hasOwn(riderWardrobeSlots,slot)||slot==='fabric')throw Error('Use the wardrobe exporter to tag a fitted garment.')
+   if(!Object.hasOwn(wardrobeChoices.shape,shape)||!Object.hasOwn(riderWardrobeSlots,slot)||['fabric','pattern','sleeves','cover'].includes(slot))throw Error('Use the wardrobe exporter to tag a fitted garment.')
    if(shape!==outfit.shape)throw Error('Choose the '+shape+' jockey first.')
    unload()
    actor.rider.wear(slot,gltf.scene)

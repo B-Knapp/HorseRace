@@ -1,19 +1,22 @@
 // Wardrobe Lab. No race state, template materials or animation channels are modified.
 const riderWardrobeSlots={
  headwear:{helmet:'Racing helmet',beret:'Wool beret',none:'None'},
- face:{goggles:'Smoked goggles',none:'None'},
+ face:{clear:'Clear goggles',goggles:'Smoked goggles',none:'None'},
  neck:{scarf:'Silk cravat',collar:'Stand collar',none:'None'},
  torso:{jacket:'Show jacket',silks:'Racing silks',base:'Base layer'},
  back:{cape:'Short cape',none:'None'},
- hands:{black:'Black gloves',ivory:'Ivory gloves',tan:'Tan gloves'},
+ hands:{white:'White gloves',black:'Black gloves',ivory:'Ivory gloves',tan:'Tan gloves'},
  waist:{belt:'Leather belt',sash:'Satin sash',none:'None'},
- legs:{ivory:'Ivory breeches',charcoal:'Charcoal breeches',tan:'Tan breeches'},
+ legs:{white:'White breeches',ivory:'Ivory breeches',charcoal:'Charcoal breeches',tan:'Tan breeches'},
  feet:{black:'Black boots',brown:'Chestnut boots'},
  accessory:{medal:'Ribbon medal',none:'None'},
+ pattern:{sash:'Sash',hoops:'Hoops',diamonds:'Diamonds',stars:'Stars',chevron:'Chevron',quarters:'Quarters',plain:'Plain'},
+ sleeves:{bands:'Twin bands',contrast:'Contrast',plain:'Plain',hoops:'Hoops',diamonds:'Diamonds'},
+ cover:{plain:'Plain',panels:'Panels',contrast:'Contrast'},
  fabric:{twill:'Twill',satin:'Satin',velvet:'Velvet'}
 }
 const riderWardrobeDefaults={
- headwear:'helmet',face:'goggles',neck:'scarf',torso:'jacket',back:'none',hands:'tan',
+ pattern:'sash',sleeves:'bands',cover:'plain',headwear:'helmet',face:'goggles',neck:'scarf',torso:'jacket',back:'none',hands:'tan',
  waist:'belt',legs:'ivory',feet:'brown',accessory:'medal',fabric:'twill',primary:'#254354',accent:'#d6ad6c'
 }
 
@@ -41,14 +44,36 @@ function cutRiderCloth(map,options){
   const u=abs(x),v=y+.008*sin(13*x+17*y)
   let c=dye,light=1
   if(sleeve){
-   if(racing&&abs(abs(v-.51)-.095)<.054)c=trim
+   if(racing){
+    const style=options.sleeves
+    if(style==='contrast'||style==='bands'&&abs(abs(v-.51)-.095)<.05||
+       style==='hoops'&&sin(v*8*Math.PI)>0||
+       style==='diamonds'&&cos(4*Math.PI*x)+cos(8*Math.PI*v)>0)c=trim
+    if(v>.845){c=style==='contrast'?dye:trim;light*=.85}
+    light*=1+.06*sin(93*v+5*sin(10*x))*v
+   }
    if(tailored){
     if(v>.81)light=.79
     if(abs(v-.811)<.013||abs(v-.78)<.006)c=trim
     if(abs(x)<.008)light*=.86
    }
   }else{
-   if(racing&&abs(y-.59-.75*x)<.092)c=trim
+   if(racing){
+    const motif=options.pattern
+    if(motif==='sash'&&abs(y-.59-(front?1:-1)*.76*x)<.095||
+       motif==='quarters'&&(x>0)!==(y>.56)||
+       motif==='hoops'&&cos((y-.58)*Math.PI*6)>0||
+       motif==='diamonds'&&cos(x*Math.PI*6)+cos((y-.56)*Math.PI*6)>0||
+       motif==='chevron'&&abs(y-.72+.83*u)<.085)c=trim
+    if(motif==='stars'){
+     // Intersect each ray with a straight edge of a five-pointed star.
+     const dx=x*1.13,dy=y-.575,a=abs(Math.atan2(dx,dy)*5/(2*Math.PI))
+     const t=abs(a-Math.round(a))*2*Math.PI/5
+     if(Math.hypot(dx,dy)*cos(t-2*Math.PI/5)<.245*cos(2*Math.PI/5))c=trim
+    }
+    if(y<.205&&options.legs==='white'){c=paper;light=y>.196?.83:1}
+    else light*=1+.09*cos(64*x+3*sin(23*y))*Math.exp(-((y-.27)**2)/.008)
+   }
    if(tailored){
     // Velvet lapel facings, welt pockets, piped centre seam and gilt buttons.
     if(front){
@@ -105,7 +130,7 @@ function createRiderWardrobe(T,riderRig){
  const hair=get('RaceHair')
  const initial=[shirt,trim,collar,cap,goggles,boots,pants,gloves,hair].map(o=>[o,o.material,o.geometry,o.visible])
  const resources=new Set(),keep=value=>{resources.add(value);return value}
- for(const [o] of initial)if(o!==goggles&&o!==hair)o.material=keep(o.material.clone())
+ for(const [o] of initial)if(o!==hair)o.material=keep(o.material.clone())
  shirt.geometry=keep(riderPattern(T,shirt.geometry))
  const cloth=keep(new T.DataTexture(new Uint8Array(768*256*4),768,256))
  cloth.colorSpace=T.SRGBColorSpace;cloth.generateMipmaps=true
@@ -114,6 +139,39 @@ function createRiderWardrobe(T,riderRig){
  cap.geometry=keep(cap.geometry.clone())
  // The hair tucked under the helmet sits very close to the skull. Give it
  // room over the temples when the rider goes bare-headed.
+ const smoked=goggles.geometry,clear=keep(smoked.clone())
+ const lens=clear.attributes.color,rgba=[]
+ for(let i=0;i<lens.count;i++){
+  const r=lens.getX(i),g=lens.getY(i),b=lens.getZ(i)
+  if(b>r*1.4)rgba.push(.28+r,.45+g,.55+b,.21+g)
+  else rgba.push(r,g,b,1)
+ }
+ clear.setAttribute('color',new T.Float32BufferAttribute(rgba,4))
+ // Sculpt only copies of the weighted surfaces. Keep ankle pivots and soles fixed.
+ const raceBoot=keep(boots.geometry.clone()),raceLeg=keep(pants.geometry.clone())
+ const originalBoot=boots.geometry,originalLeg=pants.geometry
+ function pivot(mesh,name){
+  const sk=mesh.skeleton
+  return new T.Vector3().setFromMatrixPosition(sk.boneInverses[sk.bones.findIndex(b=>b.name===name)].clone().invert()).applyMatrix4(mesh.bindMatrix.clone().invert())
+ }
+ const kneePt=pivot(boots,'calf_r'),anklePt=pivot(boots,'foot_r')
+ const ease=T.MathUtils.smoothstep
+ for(const geo of [raceBoot,raceLeg]){
+  const p=geo.attributes.position
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),h=y/kneePt.y
+   if(geo===raceBoot){
+    const shaft=ease(h,.26,.66)*(1-ease(h,.74,.94))
+    const mid=anklePt.clone().lerp(kneePt,ease(h,.2,1))
+    p.setX(i,x+(.055*shaft+.055*(1-ease(h,.22,.4)))*(Math.sign(x)*Math.abs(mid.x)-x))
+    p.setZ(i,z+.065*shaft*(mid.z-z))
+   }else{
+    const fold=.0025*sin(h*104+32*x+17*z)*(ease(h,1.03,1.13)*(1-ease(h,1.21,1.38))+ease(h,1.45,1.65))
+    p.setZ(i,z+fold)
+   }
+  }
+  geo.computeVertexNormals()
+ }
  const tucked=hair.geometry,loose=keep(tucked.clone()),hp=loose.attributes.position
  for(let i=0;i<hp.count;i++){
   const amount=T.MathUtils.smoothstep(hp.getY(i),53,93)
@@ -124,7 +182,7 @@ function createRiderWardrobe(T,riderRig){
  // On the smaller body the outside seam can cross the leather by ~2 mm.
  // Taper only the cuff in bind space. Never alter the shared race geometry.
  if(female){
-  pants.geometry=keep(pants.geometry.clone())
+  pants.geometry=raceLeg
   const p=pants.geometry.attributes.position
   const calf=pants.skeleton.bones.findIndex(b=>b.name==='calf_r')
   const knee=new T.Vector3().setFromMatrixPosition(pants.skeleton.boneInverses[calf].clone().invert())
@@ -137,6 +195,7 @@ function createRiderWardrobe(T,riderRig){
   }
   pants.geometry.computeVertexNormals()
  }
+ const fittedLeg=raceLeg
  const options={...riderWardrobeDefaults},imports=new Map(),sockets={}
  // Standard attachment frames in the GLB's +Z forward, +Y up bind space.
  // Cancel each bone's rest orientation so sockets work even when fitted mid-pose.
@@ -244,15 +303,23 @@ function createRiderWardrobe(T,riderRig){
   cap.visible=show('headwear')&&options.headwear==='helmet'
   hat.visible=show('headwear')&&options.headwear==='beret'
   hair.geometry=cap.visible||hat.visible?tucked:loose
-  goggles.visible=show('face')&&options.face==='goggles'
+  goggles.visible=show('face')&&options.face!=='none'
+  const transparent=options.face==='clear'
+  if(goggles.material.transparent!==transparent){
+   goggles.geometry=transparent?clear:smoked
+   Object.assign(goggles.material,{transparent,depthWrite:!transparent,needsUpdate:true})
+  }
+  pants.geometry=options.legs==='white'?fittedLeg:originalLeg
+  boots.geometry=options.feet==='black'?raceBoot:originalBoot
   cape.visible=show('back')&&options.back==='cape'
   badgeAnchor.visible=show('torso')&&show('accessory')&&options.accessory==='medal'&&!!indices
   gloves.visible=show('hands');pants.visible=show('legs');boots.visible=show('feet')
-  const leather={ivory:0xf8f0db,black:0x242229,charcoal:0x464550,tan:0xbe8556}
+  const leather={white:0xffffff,ivory:0xf8f0db,black:0x242229,charcoal:0x464550,tan:0xbe8556}
   pants.material.color.setHex(leather[options.legs])
   gloves.material.color.setHex(leather[options.hands])
   boots.material.color.setHex(options.feet==='brown'?0xffb989:0xe6eaff).multiplyScalar(options.feet==='brown'?2.9:1.2)
-  const roughness={twill:.59,satin:.27,velvet:.87}[options.fabric]
+  const roughness={twill:.59,satin:.435,velvet:.87}[options.fabric]
+  shirt.material.metalness=0;boots.material.roughness=.42
   shirt.material.roughness=outer.roughness=capeMat.roughness=roughness
   const dye=outer.color.set(options.primary),accent=lining.color.set(options.accent)
   collar.material.color.copy(options.neck==='none'?dye:accent)
@@ -263,7 +330,7 @@ function createRiderWardrobe(T,riderRig){
    const az=Math.atan2(x/96,z/116),h=y-48-22*cos(az)
    if(h<-.01&&!(z>109&&y>60))continue // Retain the leather straps and hardware.
    const panel=cos(8*az)
-   const c=(y>177||h<4||Math.abs(az)<.32)?accent:dye
+   const c=(options.cover==='contrast'||y>177||h<4||(options.cover==='panels'&&cos(4*az)<0))?accent:dye
    const light=.91+.09*panel
    color.setXYZ(i,c.r*light,c.g*light,c.b*light)
   }
@@ -286,7 +353,7 @@ function createRiderWardrobe(T,riderRig){
   }
   for(const k of ['primary','accent'])if(/^#[a-f0-9]{6}$/i.test(values[k]))options[k]=values[k]
   const waist=imports.has('waist')?'none':options.waist
-  const pattern=[options.torso,options.fabric,options.neck,waist].join('/')
+  const pattern=[options.pattern,options.sleeves,options.legs,options.torso,options.fabric,options.neck,waist].join('/')
   if(pattern!==cutKey){cut=cutRiderCloth(cloth,{...options,waist});cutKey=pattern}
   const key=pattern+options.primary+options.accent
   if(key!==paintKey){paintRiderCloth(T,cloth,cut,options);paintKey=key}

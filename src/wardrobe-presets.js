@@ -14,7 +14,13 @@ const wardrobeChoices={
 const wardrobeBase=Object.freeze({
  ...riderWardrobeDefaults,...horseWardrobeDefaults,shape:'male',coat:'0'
 })
+const flatKit={...wardrobeBase,face:'clear',neck:'collar',torso:'silks',hands:'black',legs:'white',
+ feet:'black',waist:'none',accessory:'none',fabric:'satin',pattern:'chevron',sleeves:'contrast',
+ primary:'#1442b5',accent:'#ffdf44',cover:'panels',...Object.fromEntries(Object.keys(horseWardrobeSlots).map(k=>[k,'none']))}
 const wardrobeExamples=[
+ ['Flat racing · 1990s',flatKit],
+ ['Scarlet hoops',{...flatKit,shape:'female',pattern:'hoops',sleeves:'hoops',primary:'#c51127',accent:'#fffaf2',cover:'plain',hands:'white'}],
+ ['Emerald star',{...flatKit,pattern:'stars',primary:'#007447',accent:'#ffffff',sleeves:'bands',cover:'contrast'}],
  ['Parade uniform',wardrobeBase],
  ['Base layers',{...wardrobeBase,headwear:'none',face:'none',neck:'none',torso:'base',back:'none',
   waist:'none',accessory:'none',hands:'black',feet:'black',primary:'#e4e6dc',accent:'#394454',
