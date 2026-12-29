@@ -43,3 +43,7 @@ wardrobe.wear(wardrobeSlot, gltf.scene)
 // To restore the built-in garment
 wardrobe.remove(wardrobeSlot)
 ```
+
+## Regression checks
+
+Run `node test-costume-lab.cjs` to check slots, presets and shared links. For offline pose checks, install Three.js 0.160.0 in a development checkout and run `node tools/check-wardrobe.mjs` from the repository root. It uses the actual fitted models, checks transforms during repeated seeks and skips WebGL. Inspect seams in the browser before adding any garment to a race.

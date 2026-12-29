@@ -121,6 +121,22 @@ function createRiderWardrobe(T,riderRig){
  }
  loose.computeVertexNormals()
  const female=cap.scale.x<.001
+ // On the smaller body the outside seam can cross the leather by ~2 mm.
+ // Taper only the cuff in bind space. Never alter the shared race geometry.
+ if(female){
+  pants.geometry=keep(pants.geometry.clone())
+  const p=pants.geometry.attributes.position
+  const calf=pants.skeleton.bones.findIndex(b=>b.name==='calf_r')
+  const knee=new T.Vector3().setFromMatrixPosition(pants.skeleton.boneInverses[calf].clone().invert())
+   .applyMatrix4(pants.bindMatrix.clone().invert())
+  for(let i=0;i<p.count;i++){
+   const tuck=.098*(1-T.MathUtils.smoothstep(p.getY(i)/knee.y,1.06,1.22))
+   const x=p.getX(i),z=p.getZ(i)
+   p.setX(i,x+tuck*(Math.sign(x)*Math.abs(knee.x)-x))
+   p.setZ(i,z+tuck*(knee.z-z))
+  }
+  pants.geometry.computeVertexNormals()
+ }
  const options={...riderWardrobeDefaults},imports=new Map(),sockets={}
  // Standard attachment frames in the GLB's +Z forward, +Y up bind space.
  // Cancel each bone's rest orientation so sockets work even when fitted mid-pose.
