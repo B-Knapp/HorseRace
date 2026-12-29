@@ -176,6 +176,11 @@ function fitPairHat(T,parent,horse,scale,keep){
      return V(.06-.31*v+.057*h,-.143-.048*v+(.165+.083*puff)*h,(.123+.084*puff)*sin(a))
     }
     sheet(mat(0x8b4920),(u,v)=>ruff(u*2*PI,v).toArray(),52,22)
+    // Return the lining behind the cheeks, leaving the eyes and muzzle free.
+    sheet(mat(0x79401b),(u,v)=>{
+     const a=u*2*PI
+     return ruff(a,0).lerp(V(-.039,-.131+.106*cos(a),.044*sin(a)),v).toArray()
+    },52,5)
     for(let i=0;i<2700;i++){
      const a=rand()*PI*2,v=rand()*.91,h=cos(a),s=sin(a)
      const p=ruff(a,v),axis=V(0,-s,h),out=V(0,h,s)
