@@ -282,7 +282,7 @@ function createHorseWardrobe(T,{root,saddle}){
  strip.dispose()
  const colors=[]
  for(let i=0;i<80;i++){
-  const dye=(i+Math.floor(i/40))%2?white.color:black.color
+  const dye=(i+Math.floor(i/2))%2?white.color:black.color
   for(let v=0;v<6;v++)colors.push(dye.r,dye.g,dye.b)
  }
  checks.setAttribute('color',new T.Float32BufferAttribute(colors,3))
