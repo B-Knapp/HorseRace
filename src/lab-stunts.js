@@ -28,7 +28,7 @@ function raceStunt(key,t,remaining,distance,speed){
  }
  return {key,t,age,amount,travel,speed,length,phase}
 }
-const labCatalogue=labStunts
+const labCatalogue=Object.freeze({...varietyLab,...labStunts})
 function labStuntPreview(key,t,stride){
  const [,pace,length]=labCatalogue[key],tau=2*Math.PI
  const age=Math.min(t,12-t),amount=motionEase(.55,2.45,age)
@@ -38,7 +38,7 @@ function labStuntPreview(key,t,stride){
  const travel=pace*t+(t<=6?excess:2.6*(16-pace)-excess)
  const speed=motionMix(16,pace,u*u*(3-2*u))
  const phase=key==='leapfrog'?Math.max(0,Math.min(3,(t-2.45)*3/7.1))%1:travel/length%1
- const free=key.startsWith('push')||['threeleg','rowing','leapfrog'].includes(key)
+ const free=key.startsWith('push')||['threeleg','rowing','leapfrog','tandem','piggyback'].includes(key)
  const stage=age<.55?'Gallop':age>=2.45?'Stride':t<6?free?'Dismount':'Entry':free?'Remount':'Exit'
  const h=motionPreview(2,t,stride)
  // Match gallop on the loop seam. Apply the phase offset only while
@@ -224,7 +224,14 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
   const delta=end.clone().sub(start),s=l.side,k=q.key
   const along=(u,x,y,z=0)=>start.clone().addScaledVector(delta,u).add(V(x,y,z*s))
   let knee,hock,ankle,tilt=0
-  if(k==='cossack'&&!front){
+  if(k==='piggyback'){
+   knee=along(.35,front?-.14:.22,front?-.1:.13,.13)
+   hock=along(.72,front?.074:-.1,front?.06:-.14,.082)
+   ankle=along(.91,-.02,.01)
+  }else if(k==='waiter'&&front){
+   knee=along(.35,-.065,-.32,.15);hock=along(.76,.045,-.18,.075);ankle=along(.94,-.02,-.06)
+   tilt=s<0?.82:0
+  }else if(k==='cossack'&&!front){
    const bend=1-l.kick
    knee=along(.34,.44*bend,.026,.045);hock=along(.71,-.22*bend,.061)
    ankle=along(.92,-.05*bend,.019);tilt=l.kick*1.12
@@ -298,13 +305,14 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
   }
   const q={...sample,a,save,balance,pitch,roll,sway:z}
   const legs=[-1,1].map((side,i)=>({side,foot:labFoot(phase+i*.5,length,k==='stilts'?.29:.22,k==='pushhorse'?.34:.5)}))
-  const sport=Object.hasOwn(sportsDay,k)
+  const variety=Object.hasOwn(varietyLab,k)
+  const sport=variety||Object.hasOwn(sportsDay,k)
   if(sport){
-   Object.assign(q,sportsPose(T,sample,legs))
+   Object.assign(q,(variety?varietyPose:sportsPose)(T,sample,legs))
    x=q.x;y=q.y;z=q.z;roll=q.roll;pitch=q.pitch
    if(!kits.has(k)){
     const g=group(props)
-    kits.set(k,{g,...sportsRig(k,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains})})
+    kits.set(k,{g,...(variety?varietyRig:sportsRig)(k,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains})})
    }
   }
   current={q,legs,sport}
@@ -321,7 +329,8 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
   bend('neck_01',neckWeight*(upright?-.32:.11-.55*(q.bow||0)))
   bend('neck_03',neckWeight*((upright?-.42:.09)+.04*sin(2*a)))
   bend('head',neckWeight*(upright?-.3:.04))
-  const tail={rowing:2.36,cossack:-2.52,hopper:-2.18,sack:-2.04,leapfrog:-.87*(q.under||0)}
+  if(k==='piggyback')turn(bone('DEF-neck_02'),Q().setFromAxisAngle(up,w*.24*sin(2.4*t)))
+  const tail={tandem:-2.88,piggyback:-1.82,rowing:2.36,cossack:-2.52,hopper:-2.18,sack:-2.04,leapfrog:-.87*(q.under||0)}
   bend('tail_01',w*(tail[k]??(upright?-1.25:k==='pushhorse'?-1.02:k==='airboat'?.52:.1)))
   bend('tail_03',w*(k==='skipping'?-.32:.18*sin(a)))
   for(const kit of kits.values())kit.g.visible=false
@@ -341,6 +350,7 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
    if(k==='skipping')l.hind=V(.12*sin(a)+.14*l.side,.14+jump,l.side*.18)
    if(k==='pushhorse')l.front=V(1.02+l.foot.x,.14+l.foot.y,.19*l.side)
    if(k==='pushjockey')l.hind=V(-.78+l.foot.x,.14+l.foot.y,.19*l.side)
+   if(k==='piggyback')return
    if(l.front&&!(k==='leapfrog'&&q.over>0))limb(q,l,i,true)
    if(l.hind)limb(q,l,i,false)
   })
@@ -353,6 +363,7 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
  function riderPose(m,rider){
   if(!current)return
   const {q}=current,{amount:w,key:k,a,phase,length}=q
+  if(k==='piggyback'||k==='tandem')return varietyRider(T,q,m,rider,root)
   if(['threeleg','leapfrog','rowing'].includes(k)){
    if(k==='leapfrog')q.seat=local(bone('DEF-spine_03'))
    return sportsRider(T,q,m,rider,root)
@@ -389,6 +400,15 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
   if(!current)return
   if(current.sport){
    const {q,legs}=current
+   if(q.key==='piggyback'){
+    const catchUp=motionEase(1.7,2.36,q.age)
+    for(const [i,l] of legs.entries()){
+     const s=l.side,hand=jockey.contacts.find(c=>c.side===s).grip.clone()
+     l.front.lerp(local(jockey.bones['UpperArm_'+(s>0?'L':'R')]).add(V(.134,-.085,s*.057)),catchUp)
+     l.hind.lerp(root.worldToLocal(rider.localToWorld(hand)).add(V(.015,-.155,s*.025)),catchUp)
+     limb(q,l,i,true);limb(q,l,i,false)
+    }
+   }
    if(q.key==='leapfrog'&&q.over>0){
     const back=local(jockey.bones.Spine)
     for(const [i,l] of legs.entries()){

@@ -1,6 +1,15 @@
 const assert=require('node:assert/strict'),fs=require('node:fs')
-const source=['field','race','chaos','jockey','runner-motion','shuffle-curves','shuffle','dust','sports-day','lab-stunts','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
+const source=['field','race','chaos','jockey','runner-motion','shuffle-curves','shuffle','dust','sports-day','variety-lab','lab-stunts','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
 eval(source+`
+for(const k of ['hobby','mower','tandem','waiter','piggyback']){
+ assert(labCatalogue[k] && !labStunts[k] && !specialGaits[k])
+ for(const phase of [0,.25,.5,.75]){
+  const t=labStrideTime(k,phase),frame=labStuntPreview(k,t,7).stunt
+  assert.equal(frame.amount,1)
+  assert(Math.abs(Math.sin(Math.PI*(frame.phase-phase)))<1e-7)
+ }
+ for(const t of [0,12])assert.equal(labStuntPreview(k,t,7).stunt.amount,0)
+}
 const clock=labPlayhead()
 clock.reset(10,8)
 assert.equal(clock.tick(1010),1)
