@@ -62,13 +62,20 @@ for(const {horse} of actors){
  rider.dispose();mount.dispose()
  const tunic=horse.jockey.rider.getObjectByName('JockeyTunic_1'),original=tunic.material
  horse.enablePhotoLayer()
- for(const [key,hat] of [['hat','top'],['zorro','cordobes'],['police','peaked'],['hat','top']]){
+ for(const [key,hat] of [['hat','top'],['zorro','cordobes'],['police','peaked'],...Array.from(labPairs.keys(),key=>[key,key]),['hat','top']]){
   horse.setCostume(key)
   const material=tunic.material
   assert.notEqual(material,original)
   const head=horse.root.getObjectByName('Formal headgear')
   assert(head.getObjectByName(hat==='peaked'?'Mounted police cap':hat).visible)
   assert(head.layers.isEnabled(1))
+  if(labPairs.has(key)){
+   for(const parent of [head,horse.jockey.rider]){
+    const item=parent.getObjectByName(key)
+    assert(item.visible,key)
+    item.traverse(o=>assert(o.layers.isEnabled(1),key+' photo layer'))
+   }
+  }
   for(const k of [1,0,3,16,18,3,1]){
    horse.setCostume(key)
    horse.pose(motionPreview(k,1.2,7),7,1.2)

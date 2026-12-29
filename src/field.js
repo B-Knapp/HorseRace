@@ -1,7 +1,20 @@
 const $=id=>document.getElementById(id),names=['Sir Reginald','Long Geoffrey','Damp Biscuit','Colin','Minor Inconvenience','Office Hours','Velvet Hammer','The Incident'],colors=['#dc3349','#206bea','#edac0c','#1da276','#984cdc','#e65e20','#178ba3','#be478b']
 const styles=['Front runner','Stalker','Closer','Rail hugger','Bully','Nervous','Opportunist','Wildcard']
 // Costumes are selected once with the field, never by the timed incident director.
-const costumeDefinitions=Object.freeze({hat:{category:'Costumes',label:'Black Tie',species:'horse'},zorro:{category:'Costumes',label:'Zorro & Zorro',species:'horse'},police:{category:'Costumes',label:'Mounted Police',species:'horse'}})
+const costumeDefinitions=Object.freeze(Object.fromEntries(Object.entries({
+ hat:'Black Tie',zorro:'Zorro & Zorro',police:'Mounted Police',
+ pair1:'Pirates',
+ pair2:'Detective Duo',
+ pair3:'Pharaohs',
+ pair4:'Royal Pair',
+ pair5:'Disco Duo',
+ pair7:'Aviators',
+ pair8:'Ringmaster & Lion',
+ pair9:'Kitchen Crew',
+ pair10:'Wild West',
+ pair11:'Mariachi',
+ pair15:'Viking Duo'
+}).map(([id,label])=>[id,{category:'Costumes',label,species:'horse'}])))
 const COSTUME_CHANCE=.20
 const costumeLabel=key=>costumeDefinitions[key]?.label||''
 function costumePreview(search=typeof location==='undefined'?'':location.search){

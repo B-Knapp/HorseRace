@@ -1,4 +1,4 @@
-// Costume Lab only. No entries in raceOutfits or the race selection stream.
+// Approved matching pairs share a stable concept ID in the lab and race replays.
 const pairSheets=[
  [1,'Pirates','17141a','edbf57','69172b','Tricorn'],
  [2,'Detective Duo','866448','412e22','997858','Deerstalker'],
@@ -25,6 +25,7 @@ for(const [n,title,base,trim,cloth,hat] of pairSheets){
   hands:[4,5,8,9].includes(n)?'white':'black',coat:[3,5,7,11,15].includes(n)?'1':'0'}
  labPairs.set(key,{n,cloth:'#'+cloth,name,preset})
  wardrobeExamples.push([name,preset])
+ raceOutfits.set(key,preset)
 }
 
 // Both heads use the same millinery patterns in metres, +X towards the nose.
@@ -40,7 +41,7 @@ function fitPairHat(T,parent,horse,scale,keep){
  const steel=mat(0x969ea3,.38,.55),leather=mat(0x513224),glass=mat(0x263346,.19,.26)
  const sphere=keep(new T.SphereGeometry(1,16,12))
  function build(n){
-  const g=new T.Group()
+  const g=new T.Group();g.name="pair"+n
   parent.add(g)
   if(horse)g.position.set(.753,.857,-.064)
   else {g.position.set(0,.074,-.006);g.rotation.y=-PI/2;g.scale.setScalar(scale)}

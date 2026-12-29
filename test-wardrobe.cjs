@@ -1,14 +1,15 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),read=n=>fs.readFileSync('src/'+n+'.js','utf8')
 eval(['field','race','chaos','jockey','standings','camera','broadcast','runner-motion','presentation','wardrobe','runner'].map(read).join('\n')+`
 assert.deepEqual(CHAOS_CATEGORIES,['Global','Singular','Cosmetic','Costumes'])
-for(const key of ['hat','zorro','police']){assert.equal(chaosDefinitions[key].category,'Costumes');assert(!isRaceIncident(key));assert.equal(costumePreview('?costume='+key),key);assert.deepEqual(chaosSchedule(chaosRng(42),key),chaosSchedule(chaosRng(42),null))}
+for(const key of Object.keys(costumeDefinitions)){assert.equal(chaosDefinitions[key].category,'Costumes');assert(!isRaceIncident(key));assert.equal(costumePreview('?costume='+key),key);assert.deepEqual(chaosSchedule(chaosRng(42),key),chaosSchedule(chaosRng(42),null))}
 assert.equal(costumePreview('?costume=hat'),'hat')
 assert.equal(costumePreview('?incident=hat'),'hat')
 assert.equal(costumePreview('?incident=hat&costume=none'),'none')
 assert.equal(costumePreview('?animal=costume'),null)
 assert.equal(costumePreview('?incident=boot&costume=hat'),'hat')
 assert.deepEqual(chaosSchedule(chaosRng(42),'hat'),chaosSchedule(chaosRng(42),null))
-let hats=0,targets=new Set(),distribution={hat:0,zorro:0,police:0}
+let hats=0,targets=new Set(),distribution=Object.fromEntries(Object.keys(costumeDefinitions).map(key=>[key,0]))
+assert.equal(Object.keys(distribution).length,14)
 for(let seed=1;seed<=1000;seed++){
  const a=chaosRng(seed*98761),b=chaosRng(seed*98761),f=createField(a),plain=createField(b,'none')
  assert.equal(a(),b(),'Wardrobe must not consume any field random draws')
@@ -20,13 +21,13 @@ for(let seed=1;seed<=1000;seed++){
  const p=chaosSchedule(chaosRng(seed),null,f)
  assert(p.items.every(e=>isRaceIncident(e.key)))
 }
-assert(hats>140&&hats<260&&targets.size===8);assert(Object.values(distribution).every(n=>n>35&&n<100))
+assert(hats>140&&hats<260&&targets.size===8);assert(Object.values(distribution).every(n=>n>0&&n<40))
 const original=createField(chaosRng(25),'none'),dressed=assignWardrobe(original,'hat'),id=dressed.find(h=>h.costume==='hat').id
 const bare=simulate(original,chaosRng(77),true,'boot'),race=simulate(dressed,chaosRng(77),true,'boot'),fast=simulate(dressed,chaosRng(77),false,'boot')
 assert.deepEqual(bare.rank,race.rank);assert.deepEqual(bare.frames,race.frames);assert.deepEqual(bare.events,race.events);assert.deepEqual(bare.incidents,race.incidents)
 assert.deepEqual(race.costumes,fast.costumes);assert.equal(race.costumes[id],'hat')
 assert.deepEqual(broadcastPlan(bare),broadcastPlan(race))
-for(const key of ['hat','zorro','police']){
+for(const key of Object.keys(costumeDefinitions)){
  const field=original.map((h,i)=>i>=6?{...h,species:'cow'}:h),dressed=assignWardrobe(field,key),chosen=dressed.find(h=>h.costume===key)
  assert(chosen&&chosen.species==='horse')
  const baseline=simulate(field,chaosRng(77),true,'boot'),costumed=simulate(dressed,chaosRng(77),true,'boot')
@@ -60,5 +61,5 @@ const backup=new Group();makeJockeyWardrobe(T,{helmet:backup}).equip('hat');asse
 const renderer=read('render')
 assert(renderer.includes('active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)'))
 assert(!read('chaos-visuals').includes("key==='hat'"),'Timed renderer no longer controls the top hat')
-console.log('Costumes: '+hats+'/1000 fields '+JSON.stringify(distribution)+', all three preview URLs, horse-only paired outfits, unchanged physics, replay persistence, photo-layer attachments and deterministic police flashes passed')
+console.log('Costumes: '+hats+'/1000 fields '+JSON.stringify(distribution)+', all fourteen preview URLs, horse-only paired outfits, unchanged physics, replay persistence, photo-layer attachments and deterministic police flashes passed')
 `)

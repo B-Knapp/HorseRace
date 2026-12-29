@@ -224,9 +224,10 @@ function makeStable(T,scene,part,asset,count=names.length){
    }
    if(!paired){
     paired={rider:createRiderWardrobe(T,jockey),mount:createHorseWardrobe(T,{root,saddle})}
-    for(const obj of [root,riderRoot])obj.traverse(o=>o.layers.enable(1))
    }
    paired.rider.apply(outfit);paired.mount.apply(outfit)
+   // Pair accessories are built lazily during apply, including on outfit swaps.
+   for(const obj of [root,riderRoot])obj.traverse(o=>o.layers.enable(1))
   }
   function pose(h,stride,time=0,wardrobeTime=time){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
