@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs')
 const source=['field','race','chaos','jockey','runner-motion','shuffle-curves','shuffle','dust','sports-day','variety-lab','lab-stunts','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
 eval(source+`
 for(const k of ['hobby','mower','tandem','waiter','piggyback']){
- assert(labCatalogue[k] && !labStunts[k] && !specialGaits[k])
+ assert(labCatalogue[k] && labStunts[k]===labCatalogue[k] && !specialGaits[k])
  for(const phase of [0,.25,.5,.75]){
   const t=labStrideTime(k,phase),frame=labStuntPreview(k,t,7).stunt
   assert.equal(frame.amount,1)
@@ -195,13 +195,27 @@ assert(Math.abs(counts.sprint/(counts.sprint+counts.shuffle)-.5)<.03)
 console.log({activeRaces,multiple,maxCount})
 console.log(counts)
 let phase,location,document,Option
-assert.equal(Object.keys(labStunts).length,13)
+assert.equal(Object.keys(labStunts).length,18)
 assert.equal(Object.keys(sportsDay).length,7)
 for(const t of [0,2.45,32,32.5,33.89])assert.equal(raceStunt('leapfrog',t,32-t,16*t,16).phase,0)
 for(const t of [3,10,32])assert(Number.isFinite(raceStunt('leapfrog',t,Infinity,t*16,16).phase))
 const loose=frames.map(row=>row.map(h=>({...h,riderState:'Left behind',riderBlend:1})))
-for(const p of playbackGaits({frames:loose,rank:[]}).values()){
- assert(!['pushhorse','pushjockey','threeleg','leapfrog','rowing','tumbleweed'].includes(p.key))
+for(let seed=0;seed<80;seed++){
+ loose[3*Hz][0].x=40+seed/1000
+ for(const p of playbackGaits({frames:loose,rank:[]}).values()){
+  assert(!['pushhorse','pushjockey','threeleg','leapfrog','rowing','tumbleweed','tandem','piggyback'].includes(p.key))
+ }
+}
+for(const key of ['tandem','mower','piggyback']){
+ assert.equal(strikes(new Map([[0,{key,start:1,finish:30}]])).length,0)
+}
+for(const key of ['mower','tandem']){
+ const start={x:520,cycle:480,species:'horse'},h={...start,x:550,cycle:480+10*Math.PI,speed:17}
+ const race={frames:[[start]],rank:[{id:0,time:85}]}
+ const {stunt}=recordedGaitSampler(key)(race,0,3,h,7)
+ assert(Math.abs(stunt.travel-35)<1e-8)
+ assert.equal(stunt.phase,stunt.cyclesTravelled%1)
+ if(key==='tandem')assert(stunt.bank<0)
 }
 for(const key of Object.keys(sportsDay)){
  assert(Object.hasOwn(labStunts,key)&&!Object.hasOwn(specialGaits,key))
@@ -282,5 +296,5 @@ for(const link of [...Object.keys(labCatalogue).map(k=>'?lab='+k),'','?lab=jocke
  assert.equal(late.update(),true)
  assert.equal(late.pantomime,link==='?lab=desync')
 }
-console.log('Animation lab controls, frame stepping, playback, links, automatic exit and thirteen speed-neutral race gaits passed')
+console.log('Animation lab controls, frame stepping, playback, links, automatic exit and eighteen speed-neutral race gaits passed')
 `)

@@ -7,7 +7,8 @@ const labStunts=Object.freeze({
  pushjockey:['Wheelbarrow • Horse pushes',1.65,1.14,.26,1.66,4.04],
  airboat:['Airboat Hovercraft',17,8,.05,1.32,3.52],
  unicycle:['Unicycle',6.25,2*Math.PI*.72,.1,2.05,4.95],
- skipping:['Skipping Rope',2.55,1.68,.06,2.06,5.1]
+ skipping:['Skipping Rope',2.55,1.68,.06,2.06,5.1],
+ ...varietyLab
 })
 // Only produce pose parameters. Never substitute lab speed, cycle or travel
 // for a recorded runner's state. The wheel and fan follow actual distance.
@@ -18,7 +19,8 @@ function raceStunt(key,t,remaining,distance,speed){
  const amount=motionEase(.55,2.45,age)
  const travel=Math.max(0,distance)
  const scale=key==='unicycle'||key==='airboat'?1:pace/13
- let phase=travel*scale/length%1
+ const cyclesTravelled=travel*scale/length
+ let phase=cyclesTravelled%1
  if(key==='leapfrog'){
   // Both partners must be grounded when the rider dismounts and remounts.
   // Fit whole exchanges between entry and the recorded crossing.
@@ -26,7 +28,7 @@ function raceStunt(key,t,remaining,distance,speed){
   const cycles=Number.isFinite(span)&&span>0?Math.max(1,Math.round(span*pace/length)):0
   phase=remaining<=0||t<=2.45?0:cycles?(t-2.45)/span*cycles%1:(t-2.45)*pace/length%1
  }
- return {key,t,age,amount,travel,speed,length,phase}
+ return {key,t,age,amount,travel,speed,length,phase,cyclesTravelled}
 }
 const labCatalogue=Object.freeze({...varietyLab,...labStunts})
 function labStuntPreview(key,t,stride){
@@ -313,6 +315,8 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
    if(!kits.has(k)){
     const g=group(props)
     kits.set(k,{g,...(variety?varietyRig:sportsRig)(k,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains})})
+    // Props are built after the stable has enabled the photo-finish layer.
+    if(variety)g.traverse(o=>o.layers.enable(1))
    }
   }
   current={q,legs,sport}

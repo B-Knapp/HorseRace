@@ -1,4 +1,4 @@
-// Preview only. Distances here drive the lab floor and props.
+// Shared visual gaits. The lab pace sets cadence, never race speed.
 const varietyLab=Object.freeze({
  hobby:['Hobby Horse',2.94,2.18,.24,1.88,4.6,.34],
  mower:['Lawn Mower',3.12,1.84,.29,1.79,4.35,.49],
@@ -21,7 +21,7 @@ function varietyPose(T,sample,legs){
   q.pitch=1.27+.024*cos(a);q.y+=.04
   q.tray=V(1.28+.033*cos(a),2.464-.023*sin(2*a),-.34)
  }else if(k==='tandem'){
-  const lean=.053*sin(t*2.1)+.028*cos(a),axis=V(1,0,0)
+  const lean=(sample.bank||0)+.053*sin(t*2.1)+.028*cos(a),axis=V(1,0,0)
   q.bike=v=>v.applyAxisAngle(axis,lean)
   q.pedal=(front,s)=>V((front?.57:-.96)+s*(front?.19:.147)*cos(a),.535-s*(front?.19:.147)*sin(a),s*(front?.245:.155))
   q.steer=.055*cos(2.1*t)+.018*sin(a)
@@ -178,7 +178,7 @@ function varietyRig(k,g,kit){
    const grip=local(chains[0][1][4]).lerp(local(chains[1][1][4]),.5).sub(body.position)
    handle.position.copy(body.position);handle.rotation.z=Math.atan2(-grip.x,grip.y)
    handle.scale.set(w,Math.hypot(grip.x,grip.y),w)
-   const d=4.46*grow(q,2.03,3.48)
+   const d=4.46*motionEase(2.03,3.48,q.t)*w
    stripe.scale.x=d;stripe.position.x=x-d/2
    grass.forEach((b,i)=>{
     const u=(q.travel/1.61+i*.618034)%1
@@ -257,7 +257,9 @@ function varietyRig(k,g,kit){
     c.rotation.z=-q.a
     for(const p of pedals)p.rotation.z=q.a
    }
-   chainsDrive.forEach(move=>move(q.travel*tau/q.length))
+   // Keep chain pins coupled to the cranks through each phase wrap.
+   const angle=(q.cyclesTravelled??q.travel/q.length)*tau
+   chainsDrive.forEach(move=>move(angle))
   }
  }
  return {draw,after}
