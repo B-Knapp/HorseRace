@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
-eval(['race','commentary-assets','event-commentary','commentary'].map(read).join('\n')+`
+eval(['race','broadcast','commentary-assets','event-commentary','commentary'].map(read).join('\n')+`
 ;(async()=>{
  const all=Object.entries(COMMENTARY_ASSETS).flatMap(([id,clips])=>clips.map(c=>({...c,id})))
  const oldFetch=global.fetch
@@ -17,11 +17,11 @@ eval(['race','commentary-assets','event-commentary','commentary'].map(read).join
    let current=null,calls=[]
    const ac={currentTime:0,decodeAudioData:async bank=>({duration:999,bank}),createBufferSource(){return {connect(){},start(now,offset,duration){
     assert(!current,'Overlapping voice');const clip=all.find(c=>c.bank===this.buffer.bank&&Math.abs(c.start-offset)<.00001);assert(clip)
-    calls.push({id:clip.id,t:now*1.5});current={node:this,end:now+duration}
+    calls.push({id:clip.id,t:now*(LIVE_RATE*1000)});current={node:this,end:now+duration}
    },stop(){if(current?.node===this)current=null}}}}
    const voice=createCommentary(ac,{},()=>{});voice.preload();await new Promise(r=>setImmediate(r))
    for(let t=0;t<=end+5;t+=.05){
-    ac.currentTime=t/1.5
+    ac.currentTime=t/(LIVE_RATE*1000)
     if(current&&current.end<=ac.currentTime){const source=current.node;current=null;source.onended?.()}
     voice.tick({phase:1,t,remaining:0,race})
    }
