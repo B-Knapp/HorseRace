@@ -335,6 +335,13 @@ function createHorseWardrobe(T,{root,saddle}){
  })
  const tassels=millinery?panel(slots.horseBody,pairFringe(panels.quarter),mat(0xffffff)):null
  const redBow=mat(0xc62028)
+ const loops=[]
+ if(millinery)for(const side of [-1,1]){
+  const loop=add(knot,new T.CylinderGeometry(.083,.019,.134,20),redBow,0,.04,.078*side)
+  loop.rotation.x=side*1.42;loop.scale.x=.49
+  const ribbon=panel(knot,horseWardrobeGrid(4,8,(u,v)=>[V(.009+.018*sin(v*6),.026-.161*v+.018*Math.abs(2*u-1),side*(.014+.068*v+.056*u))]),redBow)
+  loops.push(loop,ribbon)
+ }
  const apron=millinery?panel(bib,panels.mantle,print('apron')):null
  let palette=''
  function apply(options={}){
@@ -354,7 +361,10 @@ function createHorseWardrobe(T,{root,saddle}){
    apron.visible=!!theme;shirt.visible=!theme
    knot.visible=!theme||[9,10,11].includes(theme.n)
    knot.scale.setScalar(theme?.n===11?1.32:theme?.n===9||theme?.n===10?.68:1)
-   for(const child of knot.children)child.material=theme?redBow:black
+   for(const child of knot.children){
+    child.material=theme?redBow:black
+    child.visible=loops.includes(child)?!!theme:!theme||child===knot.children[2]
+   }
   }
   const next=[options.primary,options.accent,options.horseNeck,options.horseBody].join('/')
   if(next!==palette){paint(options.primary||'#254354',options.accent||'#d6ad6c',options);palette=next}

@@ -179,12 +179,6 @@ function fitPairHat(T,parent,horse,scale,keep){
     oval(leather,.048,.112,s*.139,.021,.036,.035)
    }
   }
-  if(horse&&[9,10].includes(n)){
-   sheet(red,(u,v)=>{
-    const a=(u-.5)*3.6
-    return [-.13+.19*cos(a)-v*.068,-.192+.078*cos(a)-v*(.057+.105*(1-Math.abs(2*u-1))),.169*sin(a)*(1+.19*v)]
-   })
-  }
   if(n===9){
    drum(cream,.058,.123,r*1.15,r);drum(red,.008,.011,r+.002)
    oval(cream,cx,.146,0,.144,.087,.13)
