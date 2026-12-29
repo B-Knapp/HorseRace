@@ -126,12 +126,84 @@ function fitPairHat(T,parent,horse,scale,keep){
    oval(gold,cx,.173,0,.019,.02,.019)
    line(gold,[[cx,.18,0],[cx,.217,0]],.005);line(gold,[[cx,.203,-.015],[cx,.203,.015]],.005)
   }
-  if(n===5&&!horse){
-   crown(black,.177)
-   for(let j=0;j<84;j++){
-    const a=j*2.4,v=j/84,b=Math.sqrt(1-v*v)
-    oval(mat(j%2?0x20181b:0x2c2120),.146*b*cos(a)-.023,.024+.157*v,.142*b*sin(a),.035,.036,.035)
+  // Batch the curls or locks into one mesh. Use a local sequence so swapping
+  // presets never changes either the silhouette or the game's random stream.
+  if(n===5&&!horse||n===8&&horse){
+   let seed=74021
+   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+   const pos=[],rgb=[],indices=[]
+   function lock(path,width,axis,tone){
+    const first=pos.length/3
+    for(let j=0;j<path.length;j++){
+     const t=j/(path.length-1),w=width*(1-t**3)
+     for(const side of [-1,1]){
+      const p=path[j].clone().addScaledVector(axis,w*side)
+      pos.push(p.x,p.y,p.z)
+      const c=tone.clone().multiplyScalar(.46+.82*t)
+      rgb.push(c.r,c.g,c.b)
+     }
+     const i=first+j*2
+     if(j)indices.push(i-2,i-1,i,i,i-1,i+1)
+    }
    }
+   if(!horse){
+    // Rounded crown with a swept-back hairline above the glasses and
+    // longer curls down behind the ears and across the nape.
+    function scalp(a,t){
+     const b=t*(2.06-.72*cos(a)),r=sin(b)
+     return V(-.038+.164*r*cos(a),.014+.151*cos(b),.161*r*sin(a))
+    }
+    sheet(mat(0x22191a),(u,v)=>scalp(u*2*PI,v).toArray(),48,24)
+    for(let i=0;i<1650;i++){
+     const a=rand()*2*PI,t=Math.sqrt(rand()),p=scalp(a,t)
+     const normal=p.clone().sub(V(-.038,.014,0)).normalize()
+     const axis=V(-sin(a),0,cos(a)),up=normal.clone().cross(axis)
+     const phase=rand()*6.28,r=.006+rand()*.008
+     const path=[]
+     for(let j=0;j<=12;j++){
+      const angle=phase+j*.78
+      path.push(p.clone().addScaledVector(normal,.003+.006*sin(angle)+.00064*j)
+       .addScaledVector(axis,r*cos(angle)).addScaledVector(up,r*sin(angle)+.001*j))
+     }
+     lock(path,.002+rand()*.0025,axis.clone().addScaledVector(up,rand()*2-1).normalize(),
+      new T.Color([0x201717,0x332328,0x493334,0x2c2021,0x1b1518][i%5]))
+    }
+   }else{
+    // A face opening surrounded by a continuous ruff. Sweep the upper
+    // locks back from the brow and the lower ones down over the chest.
+    function ruff(a,v){
+     const puff=sin(v*PI),h=cos(a)
+     return V(.06-.31*v+.057*h,-.143-.048*v+(.165+.083*puff)*h,(.123+.084*puff)*sin(a))
+    }
+    sheet(mat(0x8b4920),(u,v)=>ruff(u*2*PI,v).toArray(),52,22)
+    for(let i=0;i<2700;i++){
+     const a=rand()*PI*2,v=rand()*.91,h=cos(a),s=sin(a)
+     const p=ruff(a,v),axis=V(0,-s,h),out=V(0,h,s)
+     const length=.057+.098*rand(),sweep=.04*(rand()-.5),phase=rand()*6.28
+     const path=[]
+     for(let j=0;j<=6;j++){
+      const t=j/6
+      const point=p.clone().addScaledVector(out,.008+length*(.58*t+.19*sin(t*PI)))
+        .addScaledVector(axis,sweep*t+.006*sin(phase+t*7))
+      point.x-=length*t*(.49+.35*h)
+      point.y-=length*t*t*(.63-.45*h)
+      path.push(point)
+     }
+     const tone=new T.Color([0x8a461d,0xc58239,0xb46c2c,0xe0a358,0x703815,0x99521d][i%6])
+     lock(path,.004+rand()*.009,axis.addScaledVector(V(1,0,0),rand()*1.7-.85).normalize(),tone)
+    }
+    for(const s of sides){
+     const ear=oval(mat(0xcb8439),.036,.091,s*.122,.036,.061,.054)
+     ear.rotation.x=.33*s
+     oval(mat(0x6a351c),.062,.094,s*.129,.016,.044,.038).rotation.x=.33*s
+     oval(mat(0xe1ab68),.073,.085,s*.129,.009,.027,.024)
+    }
+   }
+   const fibres=new T.BufferGeometry()
+   fibres.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+   fibres.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+   fibres.setIndex(indices);fibres.computeVertexNormals()
+   mesh(fibres,keep(new T.MeshStandardMaterial({vertexColors:true,roughness:.96,side:T.DoubleSide})))
   }
   if(n===7){
    crown(leather,.112)
@@ -160,24 +232,6 @@ function fitPairHat(T,parent,horse,scale,keep){
   }
   if(n===8&&!horse){
    drum(black,.1,.2,.118,.105);drum(gold,.021,.028,.11);brim(black,.163,()=>.005,black)
-  }
-  if(n===8&&horse){
-   for(let j=0;j<72;j++){
-    const a=j*2.4,v=j/71,b=.129+.047*sin(v*PI)
-    const tuft=oval(mat([0x905027,0xb66b2d,0xd19044,0x9c5724][j%4]),-.085-.155*v+.079*cos(a),.021-.338*v,b*sin(a),.065,.096,.051)
-    tuft.rotation.z=-.57+.17*sin(a);tuft.rotation.x=.38*cos(a)
-   }
-   // Tapered locks follow the ruff, with shorter fibres around the ears.
-   for(const s of sides){
-    for(let i=0;i<56;i++){
-     const v=i/56,q=sin(i*16.1),x=-.046-.159*v+.067*q,y=.041-.323*v
-     const tuft=mesh(new T.ConeGeometry(.033,.142+.049*sin(i*11),8),mat([0x945225,0xb56b30,0xe7a94c,0x9c5425][i%4]),
-      x,y,s*(.145+.045*sin(v*PI)+.014*cos(i*3)))
-     tuft.rotation.z=2.67+.23*q;tuft.rotation.x=-s*.24
-    }
-    oval(mat(0xcc853b),.018,.106,s*.135,.04,.058,.053)
-    oval(leather,.048,.112,s*.139,.021,.036,.035)
-   }
   }
   if(n===9){
    drum(cream,.058,.123,r*1.15,r);drum(red,.008,.011,r+.002)
