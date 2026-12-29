@@ -89,7 +89,7 @@ function makeJockeyWardrobe(T,jockey){
   cylinder(band,.18,.29,.29,.17);cylinder(silk,.86,.34,.34,.075)
   const rest=jockey.rest?.Head?.q
   if(rest)g.quaternion.copy(rest).invert()
-  g.position.set(0,.20,0).applyQuaternion(g.quaternion)
+  g.position.set(0,jockey.modern?.108:.20,0).applyQuaternion(g.quaternion)
   g.traverse(o=>o.layers.enable(1))
   head.add(g);props.set(key,g);return g
  }
@@ -102,7 +102,7 @@ function makeJockeyWardrobe(T,jockey){
    if(!outfits.has(key))outfits.set(key,createJockeyCostume(T,jockey,key))
    selected=outfits.get(key);selected?.show(true)
   }
-  if(jockey.racingHelmet)jockey.racingHelmet.visible=!(prop||selected)
+  if(jockey.racingHelmet)jockey.racingHelmet.visible=!prop&&!selected
   const goggles=jockey.rider?.getObjectByName?.('RaceGoggles');if(goggles)goggles.visible=!selected
  },update(m,time){selected?.update(m,time)}}
 }
@@ -508,6 +508,9 @@ function makeStable(T,scene,part,asset){
     const localTarget=v=>riderRoot.worldToLocal(new T.Vector3(...v).applyQuaternion(riderQuat).add(saddlePos)).toArray()
     m.mountPose={...mount,roll:0,hip:[0,0,0],target:s=>{const target=mount.target(s);for(const k of ['ankle','wrist','kneePole','elbowPole'])target[k]=localTarget(target[k]);return target}}
    }
+   // Ease out of the everyday riding posture as authored poses take over.
+   m.softReins=1-clamp(Math.max(stunt?.amount||0,upright?.brace||0,roll?.amount||0,rotor?.amount||0,
+    m.rear,m.fall,m.hang,m.free,m.celebrate),0,1)
    if(stunt)rehearsal.riderPose(m,riderRoot)
    jockey.pose(m,riderRoot.worldToLocal(mouth.clone()))
    if(stunt&&jockey.rigged)rehearsal.connect(jockey,riderRoot)

@@ -132,6 +132,8 @@ async function init3(asset){
  const screen=$('broadcastScreen');screen.classList.toggle('split-view',split)
 
  const preview=lab.update(),presentation=preview?null:broadcastPresentation
+ // The lab can inspect any set of silks without changing a betting selection.
+ const portrait=preview&&lab.lane!=null
  gate.pose(t,phase===0,presentation?.kind==='gate'?presentation:null)
  attendants.draw(presentation?.kind==='gate'?presentation:null)
  horses.forEach((variants,i)=>{
@@ -140,8 +142,9 @@ async function init3(asset){
   if(!active)return
   const {root,pose}=active
   active.setMarkings?.(field[i].markings)
-  active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
-  root.visible=preview?(lab.pantomime?i===7:choice===i):presentation?.kind==='enclosure'?presentation.id===i:true
+  if(portrait)active.setCostume(null)
+  else active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
+  root.visible=preview?(lab.pantomime?i===7:(portrait?lab.lane:choice)===i):presentation?.kind==='enclosure'?presentation.id===i:true
   if(!root.visible){active.hide();return}
   if(preview){
    lab.draw(active,field[i].stride)

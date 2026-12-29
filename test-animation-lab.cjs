@@ -250,7 +250,7 @@ for(const key of Object.keys(labStunts)){
   }
  }
 }
-for(const link of [...Object.keys(labCatalogue).map(k=>'?lab='+k),'','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','?lab=tumbleweed','?lab=desync','?lab=elastic','?lab=helicopter']){
+for(const link of [...Object.keys(labCatalogue).map(k=>'?lab='+k),'','?lab=jockey','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','?lab=tumbleweed','?lab=desync','?lab=elastic','?lab=helicopter']){
  phase=0;location={search:link};const nodes={}
  const element=()=>({classList:{toggle(k,v){this[k]=v}},after(child){this.next=child},add(){},setAttribute(k,v){this[k]=v}})
  document={createElement:element,getElementById:id=>nodes[id]??=element()}
@@ -272,7 +272,11 @@ for(const link of [...Object.keys(labCatalogue).map(k=>'?lab='+k),'','?lab=rear'
  assert.equal(button.hidden,true)
  phase=0
  const late=createAnimationLab(T,{add(){}},{addEventListener(){}},true,false)
- const explicit=Object.hasOwn(labCatalogue,link.slice(5))
+ const explicit=link==='?lab=jockey'||Object.hasOwn(labCatalogue,link.slice(5))
+ if(link==='?lab=jockey'){
+  assert.equal($('labSilks').hidden,false)
+  for(let i=0;i<8;i++){$('labLane').value=String(i);assert.equal(late.lane,i)}
+ }else assert.equal(late.lane,null)
  assert.equal(late.update(),explicit)
  if(!explicit)$('angle').next.onclick()
  assert.equal(late.update(),true)

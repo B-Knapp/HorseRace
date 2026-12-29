@@ -133,6 +133,12 @@ function createRiggedJockey(T,part,id,asset){
   hip.lerp(V(.01,.01-.095*run+.024*run*Math.sin((m.freeCycle||0)*1.1)-.025*ground,0),f)
   let lean=motionMix(m.lean,.09+.30*run+.72*ground,f),roll=motionMix(m.sway*.70,0,f),headPitch=m.headPitch,headYaw=m.headYaw*(1-f)
   const authored=m.mountPose||jockeyIncidentPose(m)
+  const soft=fitted?.modern&&!authored?m.softReins||0:0
+  if(soft){
+   const tuck=soft*m.run*(m.bootFit===jockeyBootFits.akhal?.17:0)
+   lean+=tuck
+   headPitch+=.14*soft*m.run+.28*tuck
+  }
   if(authored){const w=authored.weight;hip.lerp(from(authored.hip||[0,0,0]),w);lean=motionMix(lean,authored.lean,w);roll=motionMix(roll,authored.roll??0,w);headPitch=motionMix(headPitch,authored.headPitch??0,w);headYaw=motionMix(headYaw,0,w)}
   const pelvis=bones.Pelvis
   pelvis.position.copy(pelvis.parent.worldToLocal(rider.localToWorld(hip.clone())))
@@ -145,6 +151,20 @@ function createRiggedJockey(T,part,id,asset){
   contacts.length=0
   for(const [i,s] of ['L','R'].entries()){
    const side=i===0?1:-1,target=jockeyTargets(m,side,mouth)
+   if(soft){
+    // Leave some reach in reserve for the reins. Measure from each shoulder
+    // so both body shapes have the same relaxed bend in their elbows.
+    const shoulder=point('UpperArm_'+s)
+    const reach=rest['UpperArm_'+s].len+rest['Forearm_'+s].len
+    const x=shoulder.x+reach*(.488+.16*m.run+.29*(m.grip-.56))
+    const y=shoulder.y-reach*(.61-.17*m.run)+.42*(m.handY-.19)
+    target.wrist[0]=motionMix(target.wrist[0],x,soft)
+    target.wrist[1]=motionMix(target.wrist[1],Math.max(.136,y),soft)
+    target.wrist[2]=motionMix(target.wrist[2],side*.14,soft)
+    target.elbowPole[0]=motionMix(target.elbowPole[0],shoulder.x-.23,soft)
+    target.elbowPole[1]=motionMix(target.elbowPole[1],shoulder.y-.34,soft)
+    target.elbowPole[2]=motionMix(target.elbowPole[2],side*.205,soft)
+   }
    if(authored){const key=authored.target(side),w=authored.weight;for(const k of ['ankle','wrist','kneePole','elbowPole'])target[k]=target[k].map((v,i)=>motionMix(v,key[k][i],w));target.roll=motionMix(target.roll,key.roll,w);if(w>.35){target.rein=key.rein;target.stirrup=key.stirrup}}
    if(m.bootFit&&target.stirrup&&f<.05&&!authored){
     target.ankle=jockeyClearMountedReach(point('Thigh_'+s).toArray(),target.ankle,rest['Thigh_'+s].len,rest['Shin_'+s].len)
@@ -182,5 +202,5 @@ function createRiggedJockey(T,part,id,asset){
   for(const mesh of skinMeshes){const count=mesh.geometry.attributes.position.count;for(let i=0,step=fitted?Math.max(1,Math.floor(count/400)):1;i<count;i+=step){mesh.getVertexPosition(i,v);v.applyMatrix4(mesh.matrixWorld);min=Math.min(min,v.y)}}
   return min
  }
- return {rider,pose,rigged:true,bones,rest,lowestPoint,contacts,setExternalTack:value=>{externalTack=value},fitted:!!fitted,racingHelmet:fitted?.helmet}
+ return {rider,pose,rigged:true,bones,rest,lowestPoint,contacts,setExternalTack:value=>{externalTack=value},fitted:!!fitted,modern:!!fitted?.modern,racingHelmet:fitted?.helmet}
 }
