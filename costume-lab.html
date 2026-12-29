@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Costume Lab · ITRF</title>
+<link rel="stylesheet" href="src/costume-lab.css?v=0.45.0">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./">ITRF <i>///</i></a><h1>Costume Lab</h1>
+  <a class="back" href="./">← Racecourse</a>
+</header>
+<main>
+  <section aria-label="Fitting room">
+    <div id="stage">
+      <div class="views">
+        <div id="angles" class="seg" role="group" aria-label="Camera">
+          <button data-view="quarter" aria-pressed="true">¾ view</button>
+          <button data-view="side">Side</button>
+          <button data-view="front">Front</button>
+          <button data-view="rear">Rear</button>
+        </div>
+        <button id="fit">Reset view</button>
+      </div>
+      <div id="status" role="status">Loading the fitting room…</div>
+      <div class="tools">
+        <span class="help">Drag to rotate · Scroll to zoom · Right-drag to pan</span>
+        <div class="seg">
+          <button id="out" aria-label="Zoom out">−</button>
+          <button id="in" aria-label="Zoom in">+</button>
+        </div>
+      </div>
+    </div>
+    <div class="player">
+      <div class="row">
+        <select id="motion" aria-label="Preview pose"></select>
+        <button id="prev" title="Previous frame" aria-label="Previous frame">−1f</button>
+        <button id="play">Pause</button>
+        <button id="next" title="Next frame" aria-label="Next frame">+1f</button>
+        <select id="speed" aria-label="Playback speed">
+          <option value=".1">0.1×</option><option value=".25">0.25×</option>
+          <option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+        </select>
+        <label class="check"><input type="checkbox" checked id="mount">Show horse</label>
+      </div>
+      <div class="row"><input type="range" id="seek" aria-label="Animation time" min="0" step="0.001" value="0"><output id="time"></output></div>
+    </div>
+  </section>
+  <aside aria-label="Wardrobe">
+    <div class="row presets">
+      <select id="looks" aria-label="Outfit"></select>
+      <button id="save" class="primary">Save outfit</button>
+    </div>
+    <div class="row tabs" role="group" aria-label="Dress">
+      <button aria-pressed="true" id="riderTab" aria-controls="riderPanel">Jockey</button>
+      <button id="horseTab" aria-controls="horsePanel">Horse</button>
+    </div>
+    <div class="panel" id="riderPanel">
+      <div id="build" class="seg" role="group" aria-label="Jockey model">
+        <button data-shape="male" aria-pressed="true">Male</button>
+        <button data-shape="female">Female</button>
+      </div>
+      <div id="riderSlots" class="slots"></div>
+    </div>
+    <div class="panel" id="horsePanel" hidden>
+      <div id="horseSlots" class="slots"></div>
+    </div>
+    <div class="panel palette">
+      <div class="row"><label>Primary <input type="color" id="primary"></label><label>Trim <input type="color" id="accent"></label></div>
+      <div class="row" id="swatches" role="group" aria-label="Colour combinations"></div>
+    </div>
+    <div class="row actions"><button id="reset">Reset outfit</button><button id="share">Copy link</button><button id="del" hidden>Delete</button></div>
+    <div id="message" role="status"></div>
+    <details id="importer"><summary>Fit a Blender garment</summary>
+      <p>Preview one self-contained GLB from the wardrobe exporter. It stays on this device and is excluded from presets and links.</p>
+      <input type="file" id="file" accept=".glb">
+      <p id="garment" role="status"></p>
+      <button id="remove" hidden>Remove garment</button>
+    </details>
+  </aside>
+</main>
+<footer>ITRF 0.45.0-dev · Preview only
+  <a href="assets/equipped-jockeys/credits.html">Rider credits</a>
+  <a href="assets/akhal/CREDITS.md">Horse credits</a>
+  <a href="assets/race-tack/credits.html">Tack credits</a>
+</footer>
+<dialog id="dialog">
+  <form id="saveForm">
+    <h2>Save outfit</h2>
+    <label>Outfit name<input id="outfitName" type="text" maxlength="36" required autocomplete="off"></label>
+    <p id="hint">Saved in this browser.</p>
+    <div class="row"><button type="button" id="cancel">Cancel</button><button class="primary" type="submit">Save</button></div>
+  </form>
+</dialog>
+<script src="src/field.js?v=0.26.0"></script>
+<script src="src/jockey.js?v=0.24.0"></script>
+<script src="src/race.js?v=0.34.0"></script>
+<script src="src/runner-motion.js?v=0.22.1"></script>
+<script src="src/jockey-incidents.js?v=0.13.5"></script>
+<script src="src/silk-cap.js?v=0.40.0"></script>
+<script src="src/racing-silks.js?v=0.40.0"></script>
+<script src="src/race-jockey.js?v=0.40.0"></script>
+<script src="src/jockey-model.js?v=0.40.0"></script>
+<script src="src/racing-tack.js?v=0.44.0"></script>
+<script src="src/akhal.js?v=0.15.2"></script>
+<script src="src/wardrobe.js?v=0.16.0"></script>
+<script src="src/markings.js?v=0.22.0"></script>
+<script src="src/runner.js?v=0.45.0"></script>
+<script src="src/venue.js?v=0.34.0"></script>
+<script src="src/shuffle-curves.js?v=0.23.0"></script>
+<script src="src/shuffle.js?v=0.44.0"></script>
+<script src="src/sports-day.js?v=0.38.0"></script>
+<script src="src/variety-lab.js?v=0.41.0"></script>
+<script src="src/festival-lab.js?v=0.43.0"></script>
+<script src="src/extreme.js?v=0.44.1"></script>
+<script src="src/extreme-props.js?v=0.44.1"></script>
+<script src="src/lab-stunts.js?v=0.44.1"></script>
+<script src="src/animation-lab.js?v=0.42.0"></script>
+<script src="src/wardrobe-rider.js?v=0.45.0"></script>
+<script src="src/wardrobe-horse.js?v=0.45.0"></script>
+<script src="src/wardrobe-presets.js?v=0.45.0"></script>
+<script src="src/costume-lab.js?v=0.45.0"></script>
+</body>
+</html>

@@ -107,7 +107,7 @@ function makeJockeyWardrobe(T,jockey){
  },update(m,time){selected?.update(m,time)}}
 }
 
-function makeStable(T,scene,part,asset){
+function makeStable(T,scene,part,asset,count=names.length){
  const coats=[0x914427,0x372626,0xc0733b,0xd8d6ca,0x63331e,0x292932,0xbd9261,0x785544]
  const create=(id,species)=>{
   const isCostume=species==='costume',isCow=species==='cow',isCamel=species==='camel',isDonkey=species==='donkey',isReindeer=species==='reindeer',isStag=species==='stag',isRhino=species==='rhino',isBuffalo=species==='buffalo',isDeer=isReindeer||isStag,isHeavy=isRhino||isBuffalo,alternate=isCow||isCamel||isDonkey||isDeer||isHeavy,isAkhal=species==='horse'&&!!asset.akhal,visualSpecies=isAkhal?'akhal':species,runnerAsset=isCow?asset.cow:isCamel?asset.camel:isDonkey?asset.donkey:isReindeer?asset.reindeer:isStag?asset.stag:isRhino?asset.rhino:isBuffalo?asset.buffalo:isAkhal?asset.akhal:asset.data
@@ -599,7 +599,7 @@ function makeStable(T,scene,part,asset){
   }
   return {root,pose,prepareGait,jockey,saddle,setMarkings,setCostume:key=>{wardrobe.equip(key);horseWardrobe?.equip(key)},photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
  }
- return names.map((_,id)=>{
+ return names.slice(0,count).map((_,id)=>{
   const variants={horse:create(id,'horse')}
   if(asset.cow&&(id===7||(asset.camel||asset.donkey||asset.reindeer||asset.stag||asset.rhino)&&id===6))variants.cow=create(id,'cow')
   if(asset.camel&&id>=6)variants.camel=create(id,'camel')
