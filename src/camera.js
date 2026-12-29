@@ -338,73 +338,149 @@ function broadcastViewports(w,h,split){
  return {main:{x:0,y:0,w,h:h-strip},upper:strip?{x:0,y:h-strip,w,h:strip}:null}
 }
 
-// The ordinary feed follows the course. Keep the original plan available for
-// stationary comparison and preserve each protected cut to the exact frame.
+// Live television rundown. Marks are on the unwrapped two-lap course.
+// Only the physical posts drive cuts. Race events normally play inside a shot.
 const coursePlans=new WeakMap()
-function courseCoverage(plan,path){
- if(!path?.length)return plan
+function courseCoverage(plan,path,race){
+ if(!path?.length||!race)return plan
  if(coursePlans.has(plan))return coursePlans.get(plan)
- const result=[],ordinary=s=>s&&!['Incident','Gait','Finish','Start'].includes(s.kind)
- const metres=t=>path[clamp(Math.round(t*Hz),0,path.length-1)].aim
- const sections=[170,320,470,620,770,920,1070]
- const angles=['Tracking','Infield','Rail','Grandstand','Approach','Tracking','Rail','Grandstand']
- const hold=9 // Six real seconds at 1.5x live playback.
- for(let i=0;i<plan.length;i++){
-  if(!ordinary(plan[i])){result.push(plan[i]);continue}
-  let {start,end}=plan[i]
-  while(ordinary(plan[i+1]))end=plan[++i].end
-  const cuts=[start]
-  for(const mark of sections){
-   if(mark<=metres(start)||mark>=metres(end))continue
-   const k=path.findIndex(p=>p.aim>=mark)
-   const cut=Math.max(k/Hz,cuts.at(-1)+hold)
-   if(cut<=end-hold)cuts.push(cut)
+ const {frames,rank}=race,first=rank[0],finish=first?.time??race.endTime
+ const at=m=>{
+  const k=path.findIndex(p=>p.aim>=m)
+  return k<0?finish:k/Hz
+ }
+ const cuts=[],add=(kind,start,id)=>cuts.push({kind,start,id,course:true})
+ const post=Math.max(0,finish-1.35)
+ add('Start',0)
+ const release=frames.findIndex(row=>row.some(h=>h.x>=12))
+ if(release>0&&release/Hz<post)add('Break',release/Hz)
+ // Keep the break, rail pass and distant pan on the correct side of the oval.
+ // If a gag overlaps a boundary, let it land before handing over.
+ const scenes=(race.incidents||[]).map(e=>{
+  const contacts=Object.values(e.contacts||{}).map(c=>c.start).filter(Number.isFinite)
+  const thru=e.target==null?Math.max(e.start+4,...contacts)+1.65:e.end+(e.key==='hounds'?2.9:1)
+  return {from:e.start,to:thru,id:e.target,key:e.key,x:e.x}
+ })
+ const reveals=plan.filter(s=>s.kind==='Gait').map(s=>({from:s.start,to:s.end,id:s.id,key:s.key,gait:true}))
+ const focus=[...scenes,...reveals]
+ for(const [m,kind] of [[150,'Tracking'],[466,'Approach'],[635,'Infield'],[890,'Rail'],[1008,'Grandstand']]){
+  let start=at(m)
+  for(const e of scenes)if(e.from<start&&start<e.to){
+   // Move a neutral establishing cut earlier if the camera would miss its mark.
+   const early=e.from-.5
+   start=early<at(m-45)||early<cuts.at(-1).start+6||e.to-start<2.5?e.to:early
   }
-  cuts.push(end)
-  for(let j=1;j<cuts.length;j++){
-   const a=cuts[j-1],b=cuts[j],mid=metres((a+b)/2)
-   const kind=a===0||b-a<hold?'Tracking':angles[sections.filter(m=>mid>=m).length]
-   const last=result.at(-1)
-   if(last?.kind===kind&&last.course)last.end=b
-   else result.push({kind,start:a,end:b,course:true})
+  start=Math.max(start,cuts.at(-1).start+6)
+  // Don't let the end of a long incident consume the entire home view.
+  // Keep the same subject in both angles if the scene spans the handover.
+  if(kind==='Grandstand'&&start>post-6)start=Math.max(cuts.at(-1).start+6,at(m))
+  if(start>=post-5)continue
+  add(kind,start)
+ }
+ // A single tight insert follows a late pass or a neck-and-neck duel. No reference
+ // to final placings, and never take it over another reveal or the winning post.
+ const last=cuts.at(-1)
+ if(last.kind==='Grandstand'){
+  let previous,duel=0
+  for(let k=Math.floor(last.start*Hz);k<frames.length&&k/Hz<=post-2.1;k++){
+   const row=frames[k],pair=row.filter(h=>h.state!=='Retired').sort((a,b)=>b.x-a.x)
+   if(pair.length<2)continue
+   const leader=row.indexOf(pair[0]),pass=previous!=null&&previous!==leader
+   duel=pair[0].x-pair[1].x<1.1?duel+1:0
+   if((pass||duel>=Hz)&&k/Hz>=last.start+6&&post-k/Hz<=4&&
+     !focus.some(e=>e.from<post&&e.to>k/Hz)){
+    add('Action',k/Hz);break
+   }
+   previous=leader
   }
  }
- coursePlans.set(plan,result)
- return result
+ if(first){
+  add('Finish',post)
+  // The simulation records only until the last finisher. Leave short finishes
+  // on the post rather than manufacturing extra motion or delaying results.
+  const through=Math.max(finish+1,Math.min(finish+2.4,(rank[2]?.time??finish)+.2))
+  if(race.endTime-through>=1.1)add('Runout',through,first.id)
+ }
+ for(let i=0;i<cuts.length;i++){
+  const s=cuts[i];s.end=cuts[i+1]?.start??Infinity
+  s.focus=focus.filter(e=>e.from<s.end&&e.to>s.start)
+ }
+ coursePlans.set(plan,cuts)
+ return cuts
 }
-
-// Three fixed long lenses pan from the apron, bend exit and stand.
-// The low outside car looks back along the rail as the field fans out.
-function courseCameraSpec(shot,sample,aspect){
- const m=sample.aim
- const [tx,tz]=cameraRail(m,sample.lane*.65)
- let cx,cy,cz,ty=1.48,minHeight,margin
- switch(shot.kind){
-  case 'Infield':
-   cx=6;cy=8.2;cz=R-12;minHeight=18;margin=1.55
-   break
-  case 'Rail':
-   cx=-62;cy=5.9;cz=R-25;minHeight=10;margin=1.18
-   break
-  case 'Grandstand':
-   cx=52;cy=19;cz=R+29;minHeight=12;margin=1.22
-   break
-  case 'Approach':
-   ;[cx,cz]=cameraRail(sample.position+21,13)
-   cy=2.65;ty=1.55;minHeight=8.6;margin=1.07
-   break
+function broadcastEase(u){u=clamp(u,0,1);return u*u*(3-2*u)}
+function courseCameraSpec(shot,sample,aspect,t,frame){
+ const {kind,start,end}=shot
+ if(kind==='Start')return gateCameraSpec({seconds:GATE_CAMERA_CUT},aspect)
+ const lens=(cx,cy,cz,tx,ty,tz,height)=>{
+  const d=Math.hypot(cx-tx,cy-ty,cz-tz)
+  return {cx,cy,cz,tx,ty,tz,fov:clamp(2*Math.atan(height/(2*d))*180/Math.PI,3,78)}
+ }
+ const ratio=Math.max(.6,aspect)
+ if(kind==='Finish')return lens(48,6.2,R+36,48,1.55,R,Math.max(14,53/ratio))
+ if(kind==='Runout'){
+  const h=frame[shot.id],m=h.x-1.1
+  const [tx,tz]=cameraRail(m,h.y),[cx,cz]=cameraRail(m+15,15)
+  return lens(cx,3.2,cz,tx,1.65,tz,Math.max(7.4,16/ratio))
+ }
+ // Smoothing is in the sampled rail path. Scan the field once, from the
+ // front group through midfield to the tail, without ever tracking a stride.
+ const u=clamp((t-start)/(end-start),0,1),scan=broadcastEase((u-.08)/.8)
+ const spread=Math.min(36,sample.upperSpread)
+ let m=sample.aim,lane=sample.lane*.55,ty=1.65,room=6,width=sample.width
+ if(kind==='Tracking'){
+  m=sample.upperM+(.38-.74*scan)*spread+1.4
+  width=16+4*Math.sin(Math.PI*u)
+ }
+ if(kind==='Action'){
+  const front=frame.filter(h=>h.state!=='Retired').sort((a,b)=>b.x-a.x)
+  if(front.length){
+   m=front[0].x-1.5
+   const weights=front.map(h=>Math.exp((h.x-front[0].x)/2))
+   lane=front.reduce((a,h,i)=>a+h.y*weights[i],0)/weights.reduce((a,b)=>a+b,0)
+  }
+  width=14
+ }
+ let attention=0
+ for(const e of shot.focus){
+  if(t<e.from||t>=e.to)continue
+  const h=frame[e.id],global=e.id==null
+  if(!global&&!h)continue
+  const w=Math.min(broadcastEase((t-e.from)/(e.gait?1.65:1.28)),broadcastEase((e.to-t)/1.75))*(1-attention)
+  const subject=global?e.x:h.x-(e.key==='hounds'?6:1.85)
+  const reach=global?13:e.key==='ufo'?26:16
+  const target=m+clamp(subject-m,-reach,reach)
+  const tall=e.key==='ufo'?20:e.key==='boot'?15:e.key==='piano'?12:global?9:7
+  m+=(target-m)*w
+  lane+=((global?0:h.y*.76)-lane)*w
+  width+=((global?44:e.key==='hounds'?27:e.gait?15:19)-width)*w
+  room+=(tall-room)*w;ty+=(tall*.38-ty)*w
+  attention+=w
+ }
+ const [tx,tz]=cameraRail(m,lane)
+ if(kind==='Tracking'||kind==='Action'){
+  const rig=kind==='Action'?m+5:sample.position+clamp(m-sample.position,-8,8)*.64+1.8
+  const [cx,cz]=cameraRail(rig,17+Math.max(0,room-7)*.55)
+  return lens(cx,3.55,cz,tx,ty,tz,Math.max(room,width/ratio))
+ }
+ // Fixed pedestals. Physical distance controls subject size on the low pass.
+ let cx,cy,cz,base,margin
+ switch(kind){
+  case 'Break':cx=75;cy=6;cz=0;base=13;margin=1.32;break
+  case 'Approach':cx=36;cy=2.65;cz=R+20;base=7.8;margin=1;break
+  case 'Infield':cx=6;cy=10;cz=R+20;base=21;margin=1.6;break
+  case 'Rail':cx=-62;cy=5.9;cz=R-25;base=10;margin=1.12;break
+  case 'Grandstand':cx=-22;cy=30;cz=R+33;base=13;margin=1.25;break
   default:return cameraCarSpec(sample,aspect)
  }
- // Fit the smoothed group envelope projected across and along the lens.
- // A change of leader or a vertical animation never drives the zoom.
  const dx=cx-tx,dz=cz-tz,h=Math.hypot(dx,dz),d=Math.hypot(h,cy-ty)
- const [ax,az]=cameraRail(m+1,sample.lane*.65)
+ const [ax,az]=cameraRail(m+1,lane)
  const yaw=Math.atan2(az-tz,ax-tx)
  const along=Math.abs((dx*Math.cos(yaw)+dz*Math.sin(yaw))/h)
  const across=Math.abs((dx*Math.sin(yaw)-dz*Math.cos(yaw))/h)
- const width=sample.width*across+12*along
- const depth=sample.width*along+12*across
- const height=Math.max(minHeight,width*margin/Math.max(.6,aspect),5+depth*(cy-ty)/d)
- const fov=2*Math.atan(height/(2*Math.max(4,d-depth*.23)))*180/Math.PI
- return {cx,cy,cz,tx,ty,tz,fov:clamp(fov,3,68)}
+ const depth=width*along+12*across
+ const projected=(width*across+12*along)*margin/ratio
+ const fit=Math.max(base,room+depth*Math.abs(cy-ty)/d,projected)
+ const height=kind==='Approach'?Math.max(base+.105*d,room,projected*.83):fit
+ return lens(cx,cy,cz,tx,ty,tz,height*d/Math.max(5,d-depth*.19))
 }

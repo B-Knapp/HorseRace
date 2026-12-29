@@ -1,5 +1,5 @@
 // A broadcast is an editorial layer over the recorded race, never a second simulation.
-const GATE_PRESENTATION_MS=11000, LIVE_RATE=.0015, REPLAY_RATE=.00025, CLOSE_FINISH=.25
+const GATE_PRESENTATION_MS=11000, LIVE_RATE=.001, REPLAY_RATE=.00025, CLOSE_FINISH=.25
 function raceClock(seconds,tenths=true){
  const n=Math.max(0,Math.floor((seconds+1e-8)*(tenths?10:1))),whole=tenths?Math.floor(n/10):n
  return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0')+(tenths?'.'+n%10:'')
