@@ -55,7 +55,7 @@ for(let n=0;n<TRIALS;n++){
  assert(frames[Math.floor(GATE_OPEN_TIME*Hz)].every(h=>h.x<.31))
  assert.equal(gateState(0).open,0);assert.equal(gateState(GATE_OPEN_TIME).open,1)
  assert.equal(gateState(GATE_CLEAR_START).withdraw,0);assert.equal(gateState(GATE_CLEAR_END).withdraw,1)
- for(const [i,metres] of [600,900,1150].entries()){
+ for(const [i,metres] of [LAP,DISTANCE*.75,DISTANCE-50].entries()){
   const xs=frames.find(row=>row.some(h=>h.x>=metres)).filter(h=>h.state!=='Retired').map(h=>h.x)
   spreads[i].push(Math.max(...xs)-Math.min(...xs))
  }
@@ -103,7 +103,7 @@ for(let n=0;n<TRIALS;n++){
 }
 console.log({gates,byStyle,byTactic,states,min,changes,falls,rears,recovered,retired,covered,eligible,minLaunch,meanLaunch:launchTotal/(TRIALS*8),swerveFrames,hazardClose,stumblesPerRace:stumbleEvents/TRIALS,boxedPct:100*boxedFrames/racingFrames})
 const medians=spreads.map(row=>row.sort((a,b)=>a-b)[Math.floor(row.length/2)])
-console.log('Median field spread at 600, 900 and 1150 metres',medians)
+console.log('Median field spread at 750, 1125 and 1450 metres',medians)
 assert(medians[0]<32&&medians[1]<36&&medians[2]<50)
 assert(swerveFrames>0)
 assert.equal(stumbleEvents,0);assert(!states.has('Temper tantrum')&&!states.has('Stumbling'))

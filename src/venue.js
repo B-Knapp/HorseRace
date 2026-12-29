@@ -119,7 +119,7 @@ function addVenueDetails(T,scene,part){
   part(scene,0x344f48,x,1.02,signZ,17.5,1.36,.2)
   makeSign(T,scene,['BELLWEATHER','ITRF','PARKSIDE STABLES','TURF CLUB'][i%4],x,1.02,signZ-.111,17.1,1.23,Math.PI,'#304b43','#eee7cf')
  }
- for(const [m,number] of [[200,'400'],[400,'200']]){
+ for(const [m,number] of [[LAP-600,'600'],[LAP-400,'400'],[LAP-200,'200']]){
   const [x,z,yaw]=track(m,-8.8)
   part(scene,0xeae7d5,x,.95,z,.17,1.9,.17)
   const panel=part(scene,0x304b43,x,1.78,z,1.65,.77,.16);panel.rotation.y=yaw
@@ -147,9 +147,9 @@ function addCourseLandscaping(T,scene,part,grass){
  // of the small seamless surface texture. Keep the animation-lab area flat.
  const p=[],uv=[],col=[],r=R-9.5
  const vert=(x,z,t)=>{p.push(x,.004,z);uv.push((x+450)/900,(450-z)/900);col.push(t,t,t)}
- for(let x=-75-r;x<75+r;x+=4){
-  const xx=Math.min(x+4,75+r),z1=Math.sqrt(Math.max(0,r*r-Math.max(0,Math.abs(x)-75)**2)),z2=Math.sqrt(Math.max(0,r*r-Math.max(0,Math.abs(xx)-75)**2))
-  const tone=Math.floor((x+75+r)/8)%2?.92:1.015
+ for(let x=-HALF_STRAIGHT-r;x<HALF_STRAIGHT+r;x+=4){
+  const xx=Math.min(x+4,HALF_STRAIGHT+r),z1=Math.sqrt(Math.max(0,r*r-Math.max(0,Math.abs(x)-HALF_STRAIGHT)**2)),z2=Math.sqrt(Math.max(0,r*r-Math.max(0,Math.abs(xx)-HALF_STRAIGHT)**2))
+  const tone=Math.floor((x+HALF_STRAIGHT+r)/8)%2?.92:1.015
   for(const [a,b] of [[x,-z1],[xx,-z2],[xx,z2],[x,-z1],[xx,z2],[x,z1]])vert(a,b,tone)
  }
  const mesh=(pos,tex,colors,material)=>{

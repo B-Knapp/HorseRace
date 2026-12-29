@@ -250,8 +250,8 @@ function recordedGaitSampler(key,direct){
   const gait=pose[plan.key]
   // Keep recorded progress, rider state, energy and stride phase intact.
   if(pose.helicopter){
-   const d=((h.x-20)%300+300)%300
-   gait.bank=.085*motionEase(0,15,d)*(1-motionEase(135,150,d))*gait.spin
+   const d=((h.x-TURN_IN)%(LAP/2)+LAP/2)%(LAP/2)
+   gait.bank=.085*motionEase(0,15,d)*(1-motionEase(BEND-15,BEND,d))*gait.spin
   }
   if(gait.amount!==undefined)return {...h,[plan.key]:gait}
   gait.gallopSpeed*=h.speed/(stride*2)

@@ -16,7 +16,7 @@ const chaosDefinitions=Object.freeze({
  sinkhole:{category:'Global',label:'Sinkhole opens',duration:22,priority:6,zone:13,leadIn:.8},
 
 })
-const CHAOS_SLOTS=[{trigger:175,zone:210},{trigger:300},{trigger:520,zone:555},{trigger:765,zone:800},{trigger:930}]
+const CHAOS_SLOTS=[{trigger:225,zone:260},{trigger:380},{trigger:650,zone:685},{trigger:970,zone:1005},{trigger:1175}]
 function chaosPreview(){
  const key=typeof location==='undefined'?'':new URLSearchParams(location.search).get('incident')
  return isRaceIncident(key)?key:null
@@ -35,7 +35,7 @@ function chaosSchedule(random,mode,roster=[]){
  }
  let keys=[],tier='ordinary'
  if(mode==='none')return {tier,items:[]}
- if(isRaceIncident(mode))return {tier:'preview',items:[{key:mode,trigger:175,...(chaosDefinitions[mode].category==='Global'?{x:210}:{})}]}
+ if(isRaceIncident(mode))return {tier:'preview',items:[{key:mode,trigger:225,...(chaosDefinitions[mode].category==='Global'?{x:260}:{})}]}
  else{
   const r=random()
   if(r<.20)return {tier,items:[]}

@@ -1,11 +1,11 @@
 function flat(xs,lead,t,frame){
  let c=ctx,w=view.width=view.clientWidth*2,h=view.height=view.clientHeight*2
  c.fillStyle='#27654c';c.fillRect(0,0,w,h)
- let scale=Math.min(w/278,h/174)
+ let scale=Math.min(w/353,h/174)
  c.translate(w/2,h/2);c.scale(scale,scale)
  for(let size of [25,23]){
  c.beginPath()
- for(let m=0;m<=600;m++){let [x,z]=track(m);c.lineTo(x,z)}
+ for(let m=0;m<=LAP;m++){let [x,z]=track(m);c.lineTo(x,z)}
  c.strokeStyle=size===25?'white':'#91bd59';c.lineWidth=size;c.stroke()
  }
  c.fillStyle='white';c.fillRect(54,R-12,2,24)
@@ -18,7 +18,7 @@ function flat(xs,lead,t,frame){
   if(e.category==='Global'){const [x,z]=track(e.x);c.fillStyle=e.key==='wall'?'#a56040':'#dc9b46';c.fillRect(x-2,z-7,5,14)}
  }
  c.textAlign='center';c.font='italic bold 12px Arial';c.fillText('BELLWEATHER',0,0)
- c.font='bold 5px Arial';c.fillText('1200 M   /   TWO LAPS',0,10)
+ c.font='bold 5px Arial';c.fillText(DISTANCE+' M   /   TWO LAPS',0,10)
  xs.forEach((m,i)=>{
  if((phase===1||phase===3)&&frame[i].sinkDepth>=4.8)return
 
@@ -49,10 +49,10 @@ async function init3(asset){
  addScenery(T,s,modern)
  if(modern)addRacecourseRails(T,s,part)
  else for(let side of [-7,7]){
- for(let m=0;m<600;m+=4){
+ for(let m=0;m<LAP;m+=4){
  // Leave a service opening on the inside rail so the towable gate can clear the oval.
- if(side===-7&&(m<8||m>=592))continue
- let [x,z]=track(m,side),[X,Z]=track(m+4,side)
+ if(side===-7&&(m<8||m>=LAP-8))continue
+ let [x,z]=track(m,side),[X,Z]=track(Math.min(LAP,m+4),side)
  part(s,0xf5f3ea,x,.53,z,.15,1.06,.15)
  for(let y of [.53,1])part(s,0xf8f7ef,(x+X)/2,y,(z+Z)/2,Math.hypot(X-x,Z-z)+.05,.125,.11).rotation.y=Math.atan2(z-Z,X-x)
  }}

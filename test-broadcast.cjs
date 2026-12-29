@@ -12,7 +12,7 @@ x=broadcastInfo({...input,remaining:1});assert.deepEqual([...gates,...x.rows.map
 x=broadcastInfo({...input,t:1,remaining:0});assert.equal(x.status,'LIVE');assert(!x.rows.some(r=>r.value==='FIN'))
 x=broadcastInfo({...input,t:22-.01,remaining:0});assert(!x.detail.includes('Falling'))
 x=broadcastInfo({...input,t:22.01,remaining:0});assert.equal(x.detail,'Falling')
-x=broadcastInfo({...input,t:36.1,remaining:0});assert(x.detail.startsWith('600 m split'))
+x=broadcastInfo({...input,t:36.1,remaining:0});assert(x.detail.startsWith('750 m split'))
 const clip=finishReplayClip(race);assert(clip.close);assert(clip.from<72&&clip.to>72.105)
 assert(!finishReplayClip({...race,rank:[race.rank[0],{id:1,time:73}]}).close)
 assert.equal(finishReplayClip({...race,rank:[]}),null)

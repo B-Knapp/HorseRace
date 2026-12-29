@@ -1,12 +1,15 @@
-const R=150/Math.PI
+// Two straights and two semicircles, measured down the centreline.
+// Keep the gate and photo slit fixed at x=55 when extending the straights.
+const STRAIGHT=225,BEND=150,R=BEND/Math.PI,HALF_STRAIGHT=STRAIGHT/2
+const LAP=2*(STRAIGHT+BEND),DISTANCE=2*LAP,TIME_LIMIT=180
+const TURN_IN=HALF_STRAIGHT-55,BACK_START=TURN_IN+BEND,FINAL_TURN=TURN_IN+LAP/2,HOME_START=FINAL_TURN+BEND
 function track(m,lane=0){
- const d=((m-20)%600+600)%600,r=R+lane
- if(d<150){let a=d/R;return [75+r*Math.sin(a),r*Math.cos(a),a]}
- if(d<300)return [225-d,-r,Math.PI]
- if(d<450){let a=(d-150)/R;return [-75+r*Math.sin(a),r*Math.cos(a),a]}
- return [d-525,r,0]
+ const d=((m-TURN_IN)%LAP+LAP)%LAP,r=R+lane
+ if(d<BEND){const a=d/R;return [HALF_STRAIGHT+r*Math.sin(a),r*Math.cos(a),a]}
+ if(d<LAP/2)return [HALF_STRAIGHT+BEND-d,-r,Math.PI]
+ if(d<LAP/2+BEND){const a=(d-STRAIGHT)/R;return [-HALF_STRAIGHT+r*Math.sin(a),r*Math.cos(a),a]}
+ return [d-LAP+HALF_STRAIGHT,r,0]
 }
-const LAP=600, DISTANCE=1200, TIME_LIMIT=180
 const Hz=15, dt=1/Hz
 const STALL_WIDTH=1.6,GATE_OPEN_TIME=.18,GATE_CLEAR_START=4.5,GATE_CLEAR_END=13.5
 function gateState(t){
@@ -14,7 +17,7 @@ function gateState(t){
  return {open:ease(t/GATE_OPEN_TIME),withdraw:ease((t-GATE_CLEAR_START)/(GATE_CLEAR_END-GATE_CLEAR_START))}
 }
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
-function curve(x){x=((x%LAP)+LAP)%LAP;return (x>=20&&x<170)||(x>=320&&x<470)}
+function curve(x){x=((x%LAP)+LAP)%LAP;return (x>=TURN_IN&&x<BACK_START)||(x>=FINAL_TURN&&x<HOME_START)}
 function initial(field){
  return field.map(h=>({name:h.name,species:h.species,id:h.id,gate:h.gate,stride:h.stride,rating:h.rating,corner:h.corner,style:h.style,accelerationStat:(h.profile?.acceleration??50)/100,staminaStat:(h.profile?.stamina??50)/100,composure:(h.profile?.composure??50)/100,agility:(h.profile?.agility??50)/100,aggression:(h.profile?.aggression??50)/100,consistency:(h.profile?.consistency??50)/100,form:0,delay:0,kick:0,noise:0,speed:0,x:0,y:(h.gate-3.5)*STALL_WIDTH,v:0,energy:100,
   aim:(h.gate-3.5)*STALL_WIDTH,cycle:0,state:'Ready',time:0,travel:0,fallPose:0,rearPose:0,lateralSpeed:0,avoidId:-1,evading:false,riderState:'Mounted',riderAnim:0,riderPlan:null,riderBlend:0,riderHang:0,riderX:-1.85,riderY:(h.gate-3.5)*STALL_WIDTH,riderHeight:1.62,riderRoll:0,riderPitch:0,riderSpeed:0,riderCycle:0,riderSide:1,riderDir:1,air:0,wobble:0,sinkDepth:0}))
@@ -167,10 +170,10 @@ function advanceSinkRetirement(h,t,events){
 // Tactical tendencies follow the enrolled racer, not their numerical identity.
 function stylePace(h,lead){
  switch(h.style){
-  case 'Front runner':return h.x<540?1.1:-.7
-  case 'Closer':return h.x<700?-.85:1.45
+  case 'Front runner':return h.x<DISTANCE*.45?1.1:-.7
+  case 'Closer':return h.x<DISTANCE*7/12?-.85:1.45
   case 'Stalker':return clamp((lead-h.x-5)*.18,-.55,.7)
-  case 'Opportunist':return h.x>850&&lead-h.x<25?.45:0
+  case 'Opportunist':return h.x>DISTANCE*17/24&&lead-h.x<25?.45:0
   case 'Wildcard':return .45*Math.sin(h.x*.024+h.form*2)
   default:return 0
  }
@@ -314,7 +317,8 @@ function simulate(field,random=Math.random,record=true,chaosMode=undefined){
    h.v=dx<0?0:dx*factor*Hz/assist
    h.x+=dx;h.y=y;h.travel+=moved
    h.cycle+=(dx<0?-moved:moved)*2*Math.PI/h.stride
-   const cost=(1.02*(Math.max(0,h.v-tow)/16)**3*(draft?.72:1)+exposure*.65+(sprint?.95:0))*(1.20-.40*h.staminaStat)
+   // Keep the energy budget per race stable on the longer course.
+   const cost=(1200/DISTANCE)*(1.02*(Math.max(0,h.v-tow)/16)**3*(draft?.72:1)+exposure*.65+(sprint?.95:0))*(1.20-.40*h.staminaStat)
    h.energy=clamp(h.energy+dt*(h.v<13?1.8:-cost),0,100)
    h.state=blocked?'Boxed in':dy>.001?'Moving out':dy<-.001?'Moving in':sprint?'Sprinting':draft?'Drafting':'Cruising'
    if(h.evading&&Math.abs(dy)>.001)h.state=dy>0?'Swerving out':'Swerving in'

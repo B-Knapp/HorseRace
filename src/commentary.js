@@ -12,7 +12,7 @@ function commentaryCues(race,gaits){
  emit(0,[6,7],110,2.5)
  let prev=order(frames[0]),lastLead=prev[0]?.x||0
  const fired=new Set(),once=(key,at,ids,priority,ttl)=>{if(!fired.has(key)){fired.add(key);emit(at,ids,priority,ttl)}}
- const landmarks=[[20,[31],62,5],[170,[32],62,12],[320,[33],58,12],[920,[34],74,12],[1070,[35],74,7],[900,[37],62,10],[1000,[38],79,5],[1100,[39],90,4],[1150,[40],96,2.6]]
+ const landmarks=[[TURN_IN,[31],62,5],[BACK_START,[32],62,12],[FINAL_TURN,[33],58,12],[LAP+FINAL_TURN,[34],74,12],[LAP+HOME_START,[35],74,7],[DISTANCE-300,[37],62,10],[DISTANCE-200,[38],79,5],[DISTANCE-100,[39],90,4],[DISTANCE-50,[40],96,2.6]]
  for(let k=Hz;k<frames.length;k+=Hz){
   const t=k/Hz,now=order(frames[k]);if(!now.length)break
   const lead=now[0],second=now[1],distance=DISTANCE-lead.x
@@ -155,7 +155,7 @@ function createCommentary(ac,output,duck,assets=COMMENTARY_ASSETS){
    if(c.gaitId!=null&&first)windowSeconds=Math.min(windowSeconds,(first.time-t)/raceSecondsPerSecond)
    const limit=Math.max(0,windowSeconds-gap-.06)
    // The second tumbleweed line specifically calls a straight.
-   const ids=c.gaitId!=null&&(frame[c.gaitId].x-20+300)%300<150
+   const ids=c.gaitId!=null&&curve(frame[c.gaitId].x)
     ?c.ids.filter(id=>id!=='gait-tumbleweed2'):c.ids
    if(play(ids,limit,gap)){played.add(c);return true}
   }

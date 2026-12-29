@@ -1,6 +1,12 @@
-# HorseRace · ITRF v0.30.0-dev
+# HorseRace · ITRF v0.34.0-dev
 
 Open **index.html** in a browser after cloning this repository. No build or server is required. Three.js loads from jsDelivr. An offline map runs automatically when WebGL or the CDN is unavailable.
+
+### Bellweather Park · 1,500 m
+
+Two 750 m laps at real-time playback give a typical race of about 90 seconds. Each straight is 225 m long and each semicircle is 150 m. The start and photo slit remain at the same point. The first special gait becomes eligible at 500 m. Energy drain and tactical phases scale with race distance.
+
+In 2,048 seeded races the median winning time was 89.43 s and the median last finish was 91.35 s. Median field spreads at 750 m, 1,125 m and 1,437.45 m were 21.7 m, 21.4 m and 30.4 m. For the current course, run `node tools/check-odds.cjs 512 validation`. Average returns per 100 credits were 85.17 Win, 103.40 Place and 100.26 Show. Favourites won 24.48% of their starts and outsiders won 5.60%.
 
 ### Betting
 
@@ -18,7 +24,7 @@ The card and parade show one fixed win quote per runner. The quote stays the sam
 
 The game computes each runner’s strength from speed, cornering, stamina and acceleration. It divides the runner’s strength by the field total to estimate win probability, applies a 0.94 payout factor, then rounds the profit odds to the nearest listed fraction from 1/2 through 12/1. The prices use no random draws. Gate and style are left for players to weigh. G1 is the inside gate. The optional stats panel includes style.
 
-We fitted the relative weights using 6,400 seeded races and checked another 6,400 with separate seeds. The full simulation ran offline, including the active unusual animals, incidents and Elastic Horse. For 100 credits on every runner, the validation averages were 81.78 returned for Win, 101.24 for Place and 99.00 for Show. These are sample averages. The 12/1 ceiling limits big payouts on outsiders and makes Win the toughest bet. Favourites won 27.70% of their starts and longest shots won 4.68%, counting tied quotes individually. Active species won between 10.59% and 12.81% of starts.
+On the original 1,200 m course we fitted the relative weights using 6,400 seeded races and checked another 6,400 with separate seeds. The full simulation ran offline, including the active unusual animals, incidents and Elastic Horse. For 100 credits on every runner, the validation averages were 81.78 returned for Win, 101.24 for Place and 99.00 for Show. These are sample averages. The 12/1 ceiling limits big payouts on outsiders and makes Win the toughest bet. Favourites won 27.70% of their starts and longest shots won 4.68%, counting tied quotes individually. Active species won between 10.59% and 12.81% of starts.
 
 Run `node test-betting.cjs` for settlement and `node test.cjs` for the game flow. Run `node tools/check-odds.cjs 1600 fit` and `node tools/check-odds.cjs 1600 validation` for the seed blocks. Each report groups finish frequencies and average returns by quoted fraction and species.
 
@@ -252,7 +258,7 @@ Open cow-test.html from the hosted game. Select your existing private ITRF-0.9.0
 ### Broadcast camera evaluation (0.18.0-dev)
 Use the camera selector below the broadcast during a race: **Stationary tracking** keeps the tripod/pan-and-zoom style, **Moving tracking** (default) puts the main camera on a low travelling rail rig, and **Moving + overview** adds a field strip covering the upper 20% of the screen. Fixed gate, incident, infield, rail, grandstand and finish cameras are shared across modes. After the result, **Compare camera replay** plays the same recorded race at live speed without settling tickets again. Switch modes mid-replay or restart the replay to compare the same section. The existing slow-motion incident and finish replays are unaffected.
 
-The camera car is 14.5 m outside the nominal racing line and 2.7 m high. Its trajectory is generated from recorded runner progress with speed/acceleration limiting and a cubic spline across the oval joins; the field overview also has a smoothed centre. The 20% strip uses a scissored second pass of the already-posed scene and omits dust; only the main camera drives audio. Ordinary editorial holds are at least nine simulation seconds (six real seconds at live playback speed), subject to incident/finish interruptions.
+The camera car is 14.5 m outside the nominal racing line and 2.7 m high. Its trajectory is generated from recorded runner progress with speed/acceleration limiting and a cubic spline across the oval joins; the field overview also has a smoothed centre. The 20% strip uses a scissored second pass of the already-posed scene and omits dust; only the main camera drives audio. Ordinary editorial holds are at least nine seconds at real-time playback, subject to incident/finish interruptions.
 
 **0.18.1-dev:** Temper tantrums and stumbles no longer trigger dedicated camera cuts. Their animations, effects on the race and normal broadcast coverage remain unchanged.
 

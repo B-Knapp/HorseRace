@@ -116,7 +116,7 @@ function openRace(){
  $('stake').disabled=true;showStandings(false);$('skipBet').hidden=true
  $('go').disabled=true;$('replay').hidden=$('incidentReplay').hidden=$('skipReplay').hidden=true;$('newGame').disabled=true
  $('card').innerHTML='';$('result').textContent='';$('ticket').textContent=''
- $('heading').textContent='RACE '+num+' / BELLWEATHER PARK · 1200 M TURF'+(chaosPreview()?' · INCIDENT PREVIEW: '+chaosDefinitions[chaosPreview()].label.toUpperCase():'')+(costumeLabel(costumePreview())?' · COSTUME PREVIEW: '+costumeLabel(costumePreview()).toUpperCase():'')
+ $('heading').textContent='RACE '+num+' / BELLWEATHER PARK · '+DISTANCE+' M TURF'+(chaosPreview()?' · INCIDENT PREVIEW: '+chaosDefinitions[chaosPreview()].label.toUpperCase():'')+(costumeLabel(costumePreview())?' · COSTUME PREVIEW: '+costumeLabel(costumePreview()).toUpperCase():'')
  price(field);renderPlayers();marketUI(true);renderHistory()
  // The lab and oval view both override the pre-race camera. Hand the
  // broadcast back to the parade before enabling the first betting turn.

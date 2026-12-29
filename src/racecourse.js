@@ -88,8 +88,8 @@ function addRacecourseRails(T,s,part){
  }
  const bars=[]
  for(const side of [-7,7])for(let m=0;m<LAP;m+=4){
-  if(side===-7&&(m<8||m>=592))continue
-  const [x,z]=track(m,side),[X,Z]=track(m+4,side)
+  if(side===-7&&(m<8||m>=LAP-8))continue
+  const [x,z]=track(m,side),[X,Z]=track(Math.min(LAP,m+4),side)
   part(s,0xf1efe0,x,.52,z,.14,1.04,.14)
   part(s,0xb6b5a5,x,.07,z,.255,.14,.255)
   cast(x,z,x+8/13,z-6/13,.15)
@@ -249,7 +249,7 @@ function addRacecourseStructures(T,s,part,assets,detailedCrowd=false){
  pavilion(-52,-R-46,37,12,'PARKSIDE STABLES',1)
  pavilion(38,-R-48,29,11,'THE RACING CLUB',1)
  // Quarter-lap & final-straight marker posts, kept out of the rail and running lanes.
- for(const m of [100,200,300,400,500]){
+ for(let m=LAP-100;m>0;m-=100){
   const number=String(LAP-m),[x,z,yaw]=track(m,-8.7)
   p(white,x,.96,z,.16,1.92,.16)
   p(green,x,1.84,z,1.30,.71,.18).rotation.y=yaw
@@ -283,8 +283,8 @@ function addRacecourseStructures(T,s,part,assets,detailedCrowd=false){
 function parkBorders(){
  const beds=[]
  for(const lane of [-13.4,20.8])for(let m=0;m<LAP;m+=2){
-  if(m<14||m>584||m%50>=46)continue
-  if(lane>0&&(m>=468||m<20))continue
+  if(m<14||m>LAP-16||m%50>=46)continue
+  if(lane>0&&(m>=HOME_START-2||m<TURN_IN))continue
   const [x,z]=track(m,lane),[X,Z]=track(m+2,lane)
   beds.push({x:(x+X)/2,z:(z+Z)/2,yaw:Math.atan2(z-Z,X-x),length:Math.hypot(X-x,Z-z),m,lane})
  }

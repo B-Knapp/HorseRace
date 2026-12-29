@@ -5,14 +5,14 @@ const frames=Array.from({length:1501},(_,k)=>Array.from({length:8},(_,i)=>({
 })))
 const recording={frames,rank:[{time:98}],events:[],endTime:100}
 // Elastic runner trails by two metres before the reach, then wins by 0.65.
-const reachRace={frames:Array.from({length:1202},(_,k)=>[0,2].map(offset=>({x:k+offset,species:'horse',speed:15}))),rank:[{id:1,time:1198/Hz},{id:0,time:1200/Hz}]}
+const reachRace={frames:Array.from({length:1502},(_,k)=>[0,2].map(offset=>({x:k+offset,species:'horse',speed:15}))),rank:[{id:1,time:1498/Hz},{id:0,time:1500/Hz}]}
 scoreElasticReach(reachRace,'elastic')
 assert.equal(reachRace.rank[0].id,0)
-assert(Math.abs(reachRace.rank[0].time-(1200-2.65)/Hz)<1e-8)
-assert.equal(reachRace.frames[400][0].x,400)
-assert.equal(reachRace.frames[1198][0].state,'Finished')
-assert.equal(reachRace.frames[1198][0].x,1200.65)
-assert.equal(reachRace.frames[1198][1].x,1200)
+assert(Math.abs(reachRace.rank[0].time-(1500-2.65)/Hz)<1e-8)
+assert.equal(reachRace.frames[500][0].x,500)
+assert.equal(reachRace.frames[1498][0].state,'Finished')
+assert.equal(reachRace.frames[1498][0].x,1500.65)
+assert.equal(reachRace.frames[1498][1].x,1500)
 const location={search:'?gait=elastic'}
 const runners=createField(chaosRng(36))
 const live=simulate(runners,chaosRng(25),true,'none')
@@ -39,7 +39,7 @@ for(let i=1;i<path.length;i++){
  assert(Math.abs(spec.fov-prev.fov)<2)
 }
 assert(maxAccel<8.00001&&maxSpeed<30)
-for(const m of [20,170,320,470,620,770,920,1070,1200]){
+for(const m of [TURN_IN,BACK_START,FINAL_TURN,HOME_START,LAP,LAP+TURN_IN,LAP+BACK_START,LAP+FINAL_TURN,LAP+HOME_START,DISTANCE]){
  const a=cameraRail(m-.01,14.5),b=cameraRail(m,14.5),c=cameraRail(m+.01,14.5)
  assert(Math.hypot(b[0]-a[0],b[1]-a[1])<.02)
  assert(Math.hypot(c[0]-2*b[0]+a[0],c[1]-2*b[1]+a[1])<.0001)
@@ -67,17 +67,17 @@ for(let seed=0;seed<100;seed++){
  let previous=0
  for(const {id,start} of gaits.values()){
   const x=ordinary.frames[Math.round(start*Hz)][id].x
-  if(!previous)assert(x>=400&&x<401)
+  if(!previous)assert(x>=500&&x<501)
   else assert(x-previous>=84&&x-previous<=96)
   previous=x
   starts.push(x)
  }
 }
 assert(starts.length>100&&Math.max(...starts)>725)
-const early={id:0,key:'shuffle',start:34,finish:98}
+const early={id:0,key:'shuffle',start:43,finish:98}
 const directed=directGaits(ordinary,new Map([[0,early]]))
-assert.equal(early.start,34)
-assert.equal(broadcastShot(directed,33.9).kind,'Gait')
+assert.equal(early.start,43)
+assert.equal(broadcastShot(directed,42.9).kind,'Gait')
 console.log('Sampled gait starts',starts.length,Math.round(Math.min(...starts)),Math.round(Math.max(...starts)))
 // Exercise forced previews through the same shared camera/pose sampler as live races.
 for(const key of Object.keys(specialGaits)){

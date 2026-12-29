@@ -3,26 +3,26 @@ function direct(cam,s,T,xs,lead,wide,replay,focusLane){
  let front=Math.min(lead-lapOffset,LAP+4),span=Math.min(24,Math.max(0,lead-Math.min(...xs)))
  let focus=front-span*.30, distance=Math.max(19,(span+17)/(.61*cam.aspect))
  let [x,z,a]=track(focus),ahead=0,height=.48
- if(front<33){ahead=.62-front*.02;height=.42}
- else if(front<170){ahead=.45-(front-33)*.006;height=.87;distance*=1.17}
- else if(front<315){ahead=-.22+(front-170)*.003;height=.34}
- else if(front<458){ahead=.66-(front-315)*.006;height=.77;distance*=1.2}
- else if(front<580){ahead=.46-(front-458)*.005;height=.36}
+ if(front<TURN_IN+13){ahead=.62-front*.62/(TURN_IN+13);height=.42}
+ else if(front<BACK_START){ahead=.45-(front-TURN_IN-13)*.006;height=.87;distance*=1.17}
+ else if(front<FINAL_TURN-5){ahead=-.22+(front-BACK_START)*.003;height=.34}
+ else if(front<HOME_START-12){ahead=.66-(front-FINAL_TURN+5)*.006;height=.77;distance*=1.2}
+ else if(front<LAP-20){ahead=.46-(front-HOME_START+12)*.005;height=.36}
  else if(lapOffset===0){ahead=.15;height=.45}
  else{
- x=Math.min(55,front-545);z=R;a=0;distance=Math.max(24,32/cam.aspect)
+ x=Math.min(55,front-LAP+55);z=R;a=0;distance=Math.max(24,32/cam.aspect)
  ahead=(55-x)/distance;height=.51
  }
  if(focusLane!==null){
   ;[x,z,a]=track(front-1,focusLane)
   distance=Math.max(12,16/cam.aspect);height=.29;ahead=.32
- }else if(front>225&&front<267){
-  distance=Math.max(23,25/cam.aspect);height=.23;ahead=(246-front)/distance
+ }else if(front>BACK_START+90&&front<BACK_START+132){
+  distance=Math.max(23,25/cam.aspect);height=.23;ahead=(BACK_START+111-front)/distance
  }
  cam.position.set(x+distance*(ahead*Math.cos(a)+Math.sin(a)),distance*height,z+distance*(Math.cos(a)-ahead*Math.sin(a)))
  cam.lookAt(x,1.15,z);
  if(wide){
- let radius=Math.max(145,252/cam.aspect)
+ let radius=Math.max(155,335/cam.aspect)
  cam.position.set(0,radius*1.38,radius*.86);cam.lookAt(0,0,11)
  s.fog=null;cam.far=Math.max(650,radius*3);cam.updateProjectionMatrix()
  }else if(!s.fog)s.fog=new T.Fog(0xc1d8de,100,410)
@@ -53,7 +53,7 @@ function broadcastPlan(race){
    const now=order(t),before=order(t-4),leader=now[0];
    if(leader&&before[0]&&leader.id!==before[0].id&&previous!=='Overtake')shot={kind:'Overtake',id:leader.id};
    else if(leader&&now[1]&&leader.h.x-now[1].h.x<4&&previous!=='Battle')shot={kind:'Battle',id:leader.id};
-   else shot={kind:previous==='Tracking'?(curve(leader?.h.x||0)?'Rail':((leader?.h.x||0)%LAP<320?'Infield':'Grandstand')):'Tracking'};
+   else shot={kind:previous==='Tracking'?(curve(leader?.h.x||0)?'Rail':((leader?.h.x||0)%LAP<FINAL_TURN?'Infield':'Grandstand')):'Tracking'};
   }
   const gag=urgent?.chaosKey?race.incidents?.find(e=>e.uid===urgent.chaosUid):null;
   const cover=gag?(gag.key==='hounds'?gag.end+3.1:Math.min(gag.end,gag.start+(gag.category==='Global'?12:10))+.25):0;
@@ -346,9 +346,9 @@ function courseCoverage(plan,path){
  if(coursePlans.has(plan))return coursePlans.get(plan)
  const result=[],ordinary=s=>s&&!['Incident','Gait','Finish','Start'].includes(s.kind)
  const metres=t=>path[clamp(Math.round(t*Hz),0,path.length-1)].aim
- const sections=[170,320,470,620,770,920,1070]
+ const sections=[BACK_START,FINAL_TURN,HOME_START,LAP+TURN_IN,LAP+BACK_START,LAP+FINAL_TURN,LAP+HOME_START]
  const angles=['Tracking','Infield','Rail','Grandstand','Approach','Tracking','Rail','Grandstand']
- const hold=9 // Six real seconds at 1.5x live playback.
+ const hold=9 // Preserve the existing nine-second minimum at real-time playback.
  for(let i=0;i<plan.length;i++){
   if(!ordinary(plan[i])){result.push(plan[i]);continue}
   let {start,end}=plan[i]
@@ -384,7 +384,7 @@ function courseCameraSpec(shot,sample,aspect){
    cx=6;cy=8.2;cz=R-12;minHeight=18;margin=1.55
    break
   case 'Rail':
-   cx=-62;cy=5.9;cz=R-25;minHeight=10;margin=1.18
+   cx=13-HALF_STRAIGHT;cy=5.9;cz=R-25;minHeight=10;margin=1.18
    break
   case 'Grandstand':
    cx=52;cy=19;cz=R+29;minHeight=12;margin=1.22

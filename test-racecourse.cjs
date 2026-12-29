@@ -3,8 +3,17 @@ const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
 for(const n of ['racecourse','render','scenery'])new Function(read(n))
 eval(['field','race','venue','scenery','racecourse'].map(read).join('\n')+`
 assert(courseModern('?v=0.14.0'));assert(!courseModern('?venue=classic'))
+assert.equal(LAP,750);assert.equal(DISTANCE,1500)
+assert.deepEqual(track(0),[55,R,0])
+for(const m of [LAP,DISTANCE])assert.deepEqual(track(m),track(0))
+for(const m of [TURN_IN,BACK_START,FINAL_TURN,HOME_START]){
+ assert.notEqual(curve(m-.01),curve(m+.01))
+ assert.equal(curve(m),curve(m+LAP))
+ const [x,z]=track(m-.01),[X,Z]=track(m+.01)
+ assert(Math.abs(Math.hypot(x-X,z-Z)-.02)<1e-6)
+}
 const turf=courseStripData(-8,8,.012),gravel=courseStripData(13.9,16.4,.022)
-const lane=(x,z)=>Math.hypot(Math.max(0,Math.abs(x)-75),z)-R
+const lane=(x,z)=>Math.hypot(Math.max(0,Math.abs(x)-HALF_STRAIGHT),z)-R
 for(const [mesh,min,max] of [[turf,-8,8],[gravel,13.9,16.4], [courseStripData(-11.8,-9.8,.022),-11.8,-9.8]]){
  assert.equal(mesh.positions.length/3,mesh.uv.length/2)
  assert.equal(mesh.positions.length,mesh.colors.length)
@@ -21,7 +30,7 @@ for(const u of [-8,-6,-3,0,5,8]){
 for(let row=0;row<3;row++)assert.equal(parkRidge(row,0),parkRidge(row,1))
 const beds=parkBorders()
 assert.deepEqual(beds,parkBorders())
-assert(beds.length>400&&beds.length<550)
+assert(beds.length>500&&beds.length<650)
 for(const bed of beds){
  assert(Math.abs(lane(bed.x,bed.z))>13.25)
  assert(bed.length>1&&bed.length<3&&Number.isFinite(bed.yaw))
@@ -40,7 +49,7 @@ for(const path of Object.values(courseTextureFiles)){
  assert(b.length<128*1024)
 }
 const index=fs.readFileSync('index.html','utf8')
-assert(index.includes('src/racecourse.js?v=0.29.0'))
+assert(index.includes('src/racecourse.js?v=0.34.0'))
 assert(/ITRF [0-9]+[.][0-9]+[.][0-9]+-dev/.test(index))
 assert(index.includes('assets/racecourse/credits.html'))
 console.log('Racecourse: deterministic seating, track boundaries, tree clearance, texture budgets, cache version OK')

@@ -91,7 +91,7 @@ let activeRaces=0,multiple=0,maxCount=0
 const counts=Object.fromEntries(Object.keys(specialGaits).map(k=>[k,0])),ids=new Set()
 for(let seed=1;seed<=10000;seed++){
  const row=x=>Array.from({length:8},(_,i)=>({x,y:i,species:i===7?'cow':i===5?'costume':'horse',riderState:'Mounted',speed:16}))
- const frames=[row(0),...Array(45).fill(row(40+seed/1000)),row(951)]
+ const frames=[row(0),...Array(45).fill(row(40+seed/1000)),row(DISTANCE-100)]
  const recording={frames,rank:frames[0].map((_,id)=>({id,time:70+id}))}
  const plans=recordedGaitPlan(recording,null)
  if(!plans.size)continue
@@ -159,7 +159,7 @@ for(const finish of [8,12.5,40,Infinity]){
  }
 }
 const strikes=plan=>{
- const frames=Array.from({length:301},(_,k)=>[{x:500+k/Hz*2,y:0,cycle:k/Hz*4*Math.PI,v:16,speed:16}])
+ const frames=Array.from({length:301},(_,k)=>[{x:HOME_START+30+k/Hz*2,y:0,cycle:k/Hz*4*Math.PI,v:16,speed:16}])
  const hits=[]
  hoofDustEvents(frames,20,e=>hits.push(e.x),plan)
  return hits
