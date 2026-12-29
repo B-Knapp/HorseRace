@@ -152,9 +152,10 @@ function createHorseWardrobe(T,{root,saddle}){
     for(let i=0;i<w;i+=32){c.beginPath();c.arc(i+16,32,3,0,2*PI);c.fill()}
    }
    if(kind==='quarter'&&options.horseBody==='monogram'){
-    c.font='italic bold 100px Georgia';c.fillStyle='#efbf56';c.textAlign='center'
+    c.strokeStyle='#ffcc61';c.lineWidth=10;c.lineJoin='bevel'
     for(const y of [88,424]){
-     c.save();c.translate(130,y);c.rotate(y<256?PI:0);c.fillText('Z',0,32);c.restore()
+     c.save();c.translate(130,y);c.rotate(y<256?PI:0)
+     c.beginPath();c.moveTo(-56,-27);c.lineTo(53,-36);c.lineTo(-53,34);c.lineTo(58,24);c.stroke();c.restore()
     }
    }
    if(kind==='collar'&&options.horseNeck==='checks'){
@@ -268,15 +269,20 @@ function createHorseWardrobe(T,{root,saddle}){
    return [V(.86+(.032+.051*v)*cos(a),.758+(.025+.046*v)*sin(a),-.058+side*(.096-.016*v+.007*sin(a)))]
   }),black)
  }
+ panel(domino,horseWardrobeGrid(14,4,(u,v)=>{
+  const a=(u-.5)*PI
+  return [V(.863+.088*cos(a)+.029*v,.79-.057*v+.023*cos(a),-.058+.091*sin(a))]
+ }),black)
  const bib=group(body.parent,'Dress front')
  const shirt=panel(bib,panels.front,white)
  const knot=group(bib,'Chest bow')
  const bibPoint=V()
  const lamps=group(saddle,'Patrol pack'),flash=policeLightbar(T,lamps,true)
+ lamps.position.set(.07,-.104,0);lamps.rotation.z=-.055
  lamps.traverse(o=>{if(o.material&&!materials.includes(o.material)){materials.push(o.material);if(o.material.map)textures.push({kind:'plate',tex:o.material.map,m:o.material})}})
  for(const side of [-1,1]){
   const wing=add(knot,new T.SphereGeometry(1,16,10),black,0,.04,.081*side)
-  wing.scale.set(.054,.068,.083);wing.rotation.x=side*.23
+  wing.scale.set(.046,.063,.097);wing.rotation.x=side*.23
  }
  add(knot,new T.SphereGeometry(.053,16,12),black,.035,.04)
  let palette=''
