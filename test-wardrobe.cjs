@@ -16,7 +16,7 @@ for(let seed=1;seed<=1000;seed++){
  const selected=f.filter(h=>h.costume)
  assert(selected.length<=1)
  assert.deepEqual(f,assignWardrobe(f,null),'Wardrobe stays fixed')
- hats+=selected.length;if(selected.length){targets.add(selected[0].id);distribution[selected[0].costume]++;if(selected[0].costume!=='hat')assert.equal(selected[0].species,'horse')}
+ hats+=selected.length;if(selected.length){targets.add(selected[0].id);distribution[selected[0].costume]++;assert.equal(selected[0].species,'horse')}
  const p=chaosSchedule(chaosRng(seed),null,f)
  assert(p.items.every(e=>isRaceIncident(e.key)))
 }
@@ -26,7 +26,7 @@ const bare=simulate(original,chaosRng(77),true,'boot'),race=simulate(dressed,cha
 assert.deepEqual(bare.rank,race.rank);assert.deepEqual(bare.frames,race.frames);assert.deepEqual(bare.events,race.events);assert.deepEqual(bare.incidents,race.incidents)
 assert.deepEqual(race.costumes,fast.costumes);assert.equal(race.costumes[id],'hat')
 assert.deepEqual(broadcastPlan(bare),broadcastPlan(race))
-for(const key of ['zorro','police']){
+for(const key of ['hat','zorro','police']){
  const field=original.map((h,i)=>i>=6?{...h,species:'cow'}:h),dressed=assignWardrobe(field,key),chosen=dressed.find(h=>h.costume===key)
  assert(chosen&&chosen.species==='horse')
  const baseline=simulate(field,chaosRng(77),true,'boot'),costumed=simulate(dressed,chaosRng(77),true,'boot')
@@ -41,7 +41,7 @@ const parade=paradeAt(dressed,(dressed[id].gate+.5)*PARADE_SLOT_MS)
 assert.equal(parade.id,id);assert(parade.tallWardrobe)
 const plain=dressed.find(h=>!h.costume);assert(!paradeAt(dressed,(plain.gate+.5)*PARADE_SLOT_MS).tallWardrobe,'Only the featured costume needs expanded framing')
 const info=broadcastInfo({phase:0,t:0,race:null,field:dressed,frame:initial(dressed),number:1,parade})
-assert(info.detail.includes('Enormous top hat'))
+assert(info.detail.includes('Black Tie'))
 // Minimal scene graph: the accessory is actually parented to the head and
 // therefore follows it in every stage and both the live scene and photo scene.
 class Q{copy(){return this}invert(){return this}}

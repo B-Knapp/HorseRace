@@ -59,6 +59,25 @@ for(const {horse} of actors){
   }
   console.log(title,'poses OK', all.length)
  }
- rider.dispose();mount.dispose();horse.hide()
+ rider.dispose();mount.dispose()
+ const tunic=horse.jockey.rider.getObjectByName('JockeyTunic_1'),original=tunic.material
+ horse.enablePhotoLayer()
+ for(const [key,hat] of [['hat','top'],['zorro','cordobes'],['police','peaked'],['hat','top']]){
+  horse.setCostume(key)
+  const material=tunic.material
+  assert.notEqual(material,original)
+  const head=horse.root.getObjectByName('Formal headgear')
+  assert(head.getObjectByName(hat==='peaked'?'Mounted police cap':hat).visible)
+  assert(head.layers.isEnabled(1))
+  for(const k of [1,0,3,16,18,3,1]){
+   horse.setCostume(key)
+   horse.pose(motionPreview(k,1.2,7),7,1.2)
+   assert.equal(tunic.material,material)
+  }
+ }
+ horse.setCostume(null)
+ assert.equal(tunic.material,original)
+ assert(!horse.root.getObjectByName('Formal headgear'))
+ horse.hide()
 }
 `,context)

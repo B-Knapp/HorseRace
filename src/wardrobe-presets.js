@@ -35,6 +35,9 @@ const wardrobeExamples=[
   hands:'ivory',feet:'black',waist:'sash',legs:'charcoal',primary:'#7e213d',accent:'#ffe3b3',
   horseSaddle:'none',horseEyes:'none',coat:'8',fabric:'satin'}]
 ]
+// Stable race IDs are also used in saved replays and preview URLs.
+const raceOutfits=new Map([['hat','Black Tie'],['zorro','Zorro & Zorro'],['police','Mounted Police']]
+ .map(([key,title])=>[key,wardrobeExamples.find(([name])=>name===title)[1]]))
 function normalizeWardrobe(input){
  const outfit={...wardrobeBase}
  for(const [key,choices] of Object.entries(wardrobeChoices)){

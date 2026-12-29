@@ -209,6 +209,25 @@ function makeStable(T,scene,part,asset,count=names.length){
    b.scale.multiplyScalar(factor)
   }
   const hindFeet=isAkhal?['L','R'].map(side=>boneByName('DEF-hind_hoof.'+side)):[]
+  // Actors are pooled across races. Restore their original silks when the
+  // assignment changes, and never rebuild clothing while sampling frames.
+  let assigned=null,paired=null
+  function setCostume(key){
+   key=key||null
+   if(key===assigned)return
+   assigned=key
+   const outfit=isAkhal&&jockey.modern&&typeof raceOutfits!=='undefined'&&raceOutfits.get(key)
+   if(!outfit){
+    if(paired){paired.rider.dispose();paired.mount.dispose();paired=null}
+    wardrobe.equip(key);horseWardrobe?.equip(key)
+    return
+   }
+   if(!paired){
+    paired={rider:createRiderWardrobe(T,jockey),mount:createHorseWardrobe(T,{root,saddle})}
+    for(const obj of [root,riderRoot])obj.traverse(o=>o.layers.enable(1))
+   }
+   paired.rider.apply(outfit);paired.mount.apply(outfit)
+  }
   function pose(h,stride,time=0,wardrobeTime=time){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
    for(const [b,scale] of restoreScales)b.scale.copy(scale)
@@ -545,7 +564,10 @@ function makeStable(T,scene,part,asset,count=names.length){
    if(stunt)rehearsal.riderPose(m,riderRoot)
    jockey.pose(m,riderRoot.worldToLocal(mouth.clone()))
    if(stunt&&jockey.rigged)rehearsal.connect(jockey,riderRoot)
-   wardrobe.update(m,wardrobeTime);horseWardrobe?.update(wardrobeTime)
+   if(paired){
+    paired.rider.update(wardrobeTime,h.riderSpeed||h.speed)
+    paired.mount.update(wardrobeTime,h.speed)
+   }else{wardrobe.update(m,wardrobeTime);horseWardrobe?.update(wardrobeTime)}
    const contact=jockeyGroundContact(state,progress)
    if(contact>0&&jockey.lowestPoint){
     const low=jockey.lowestPoint();if(Number.isFinite(low)){riderRoot.position.y+=clamp(.026-low,-.45,.38)*contact;riderRoot.updateMatrixWorld(true)}
@@ -597,7 +619,7 @@ function makeStable(T,scene,part,asset,count=names.length){
    }
    riderShadowRoot.visible=root.visible&&blend>.70;riderShadowRoot.position.set(riderRoot.position.x,0,riderRoot.position.z);riderShadow.scale.set(1,1+1.1*m.freeGround,1)
   }
-  return {root,pose,prepareGait,jockey,saddle,setMarkings,setCostume:key=>{wardrobe.equip(key);horseWardrobe?.equip(key)},photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
+  return {root,pose,prepareGait,jockey,saddle,setMarkings,setCostume,photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
  }
  return names.slice(0,count).map((_,id)=>{
   const variants={horse:create(id,'horse')}
