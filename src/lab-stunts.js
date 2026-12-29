@@ -1,6 +1,7 @@
 // Shared poses. Cruise speeds apply only to the lab grid.
 // [title, cruise speed, stride, camera centre X/Y, vertical frame size]
 const labStunts=Object.freeze({
+ ...sportsDay,
  stilts:['Circus Stilts • Classic hand-held',2.05,2.32,.05,2.25,5.45],
  pushhorse:['Wheelbarrow • Jockey pushes',3.55,1.88,-.15,1.21,3.5],
  pushjockey:['Wheelbarrow • Horse pushes',1.65,1.14,.26,1.66,4.04],
@@ -17,9 +18,17 @@ function raceStunt(key,t,remaining,distance,speed){
  const amount=motionEase(.55,2.45,age)
  const travel=Math.max(0,distance)
  const scale=key==='unicycle'||key==='airboat'?1:pace/13
- return {key,t,age,amount,travel,speed,length,phase:travel*scale/length%1}
+ let phase=travel*scale/length%1
+ if(key==='leapfrog'){
+  // Both partners must be grounded when the rider dismounts and remounts.
+  // Fit whole exchanges between entry and the recorded crossing.
+  const span=t+remaining-2.45
+  const cycles=Number.isFinite(span)&&span>0?Math.max(1,Math.round(span*pace/length)):0
+  phase=remaining<=0||t<=2.45?0:cycles?(t-2.45)/span*cycles%1:(t-2.45)*pace/length%1
+ }
+ return {key,t,age,amount,travel,speed,length,phase}
 }
-const labCatalogue=Object.freeze({...sportsDay,...labStunts})
+const labCatalogue=labStunts
 function labStuntPreview(key,t,stride){
  const [,pace,length]=labCatalogue[key],tau=2*Math.PI
  const age=Math.min(t,12-t),amount=motionEase(.55,2.45,age)

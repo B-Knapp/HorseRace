@@ -1,4 +1,4 @@
-// Rehearsal only. Never include these keys in the race sampler's labStunts.
+// Shared visual poses for Animation Lab and recorded races.
 const sportsDay=Object.freeze({
  threeleg:['Three-Legged Race',2.65,1.64,0,1.66,4.15,1.17],
  hopper:['Space Hopper',2.6,1.96,.05,2,4.85,1.09],

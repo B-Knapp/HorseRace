@@ -263,12 +263,12 @@ function playbackGaits(recording,key){
   const id=pick(ids)
   cast.push({id,finish:rank.find(r=>r.id===id)?.time??Infinity})
  }
- // Reserve solo poses first. A tumble rolls the rider with the horse,
- // and both wheelbarrows require hand contact with a mounted jockey.
+ // Reserve solo poses for horses that lose their jockeys.
+ const paired=['pushhorse','pushjockey','tumbleweed','threeleg','rowing','leapfrog']
  const detached=new Set(cast.filter(p=>frames.some(row=>row[p.id].riderState==='Left behind')))
  for(const p of [...detached,...cast.filter(p=>!detached.has(p))]){
   if(frames[0][p.id].species==='costume'){p.key='desync';continue}
-  const options=detached.has(p)?pool.filter(k=>!['pushhorse','pushjockey','tumbleweed'].includes(k)):pool
+  const options=detached.has(p)?pool.filter(k=>!paired.includes(k)):pool
   const index=Math.floor(draw()*options.length)
   p.key=pool.splice(pool.indexOf(options[index]),1)[0]
  }

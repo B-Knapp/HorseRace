@@ -186,10 +186,16 @@ assert(Math.abs(counts.sprint/(counts.sprint+counts.shuffle)-.5)<.03)
 console.log({activeRaces,multiple,maxCount})
 console.log(counts)
 let phase,location,document,Option
-assert.equal(Object.keys(labStunts).length,6)
+assert.equal(Object.keys(labStunts).length,13)
 assert.equal(Object.keys(sportsDay).length,7)
+for(const t of [0,2.45,32,32.5,33.89])assert.equal(raceStunt('leapfrog',t,32-t,16*t,16).phase,0)
+for(const t of [3,10,32])assert(Number.isFinite(raceStunt('leapfrog',t,Infinity,t*16,16).phase))
+const loose=frames.map(row=>row.map(h=>({...h,riderState:'Left behind',riderBlend:1})))
+for(const p of playbackGaits({frames:loose,rank:[]}).values()){
+ assert(!['pushhorse','pushjockey','threeleg','leapfrog','rowing','tumbleweed'].includes(p.key))
+}
 for(const key of Object.keys(sportsDay)){
- assert(!Object.hasOwn(labStunts,key)&&!Object.hasOwn(specialGaits,key))
+ assert(Object.hasOwn(labStunts,key)&&!Object.hasOwn(specialGaits,key))
  for(const t of [0,12])assert.equal(labStuntPreview(key,t,7).stunt.amount,0)
  for(const p of [.001,.18,.25,.5,.75,.999]){
   const t=labStrideTime(key,p),sample=labStuntPreview(key,t,7)
@@ -263,5 +269,5 @@ for(const link of [...Object.keys(labCatalogue).map(k=>'?lab='+k),'','?lab=rear'
  assert.equal(late.update(),true)
  assert.equal(late.pantomime,link==='?lab=desync')
 }
-console.log('Animation lab controls, frame stepping, playback, links, automatic exit and six speed-neutral race gaits passed')
+console.log('Animation lab controls, frame stepping, playback, links, automatic exit and thirteen speed-neutral race gaits passed')
 `)
