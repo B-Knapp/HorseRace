@@ -280,8 +280,8 @@ function addRacecourseStructures(T,s,part,assets,detailedCrowd=false){
   p(0x594f3b,x,.29,z,3.96,.12,1.14)
   for(let j=0;j<15;j++){
    const xx=x+(venueHash(j,x,95)-.5)*3.8,zz=z+(venueHash(j,x,34)-.5)*.94
-   p(0x4d7345,xx,.46,zz,.4,.54,.36,0,true)
-   p([0xe4d5b7,0xb84854,0xe4bd53][j%3],xx,.73,zz,.18,.14,.18,0,true)
+   p(0x375231,xx,.49,zz,.52,.51,.49,0,true)
+   p([0xe4d5b7,0xb84854,0xe4bd53][j%3],xx,.70,zz,.11,.10,.11,0,true)
   }
  }
  // Concourse lamps positioned beyond all low broadcast mounts.

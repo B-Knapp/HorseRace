@@ -185,6 +185,14 @@ function addParkBuildings(T,s,part,assets){
    solid(x-2.06,1.76,z+.06*dir,.24,2.965,.23,0x80412f)
    solid(x-2.06,2.89,z+.07*dir,.39,.21,.31,stone)
    if(dir>0){
+    const plate=[j*156,1156,144,92]
+    paint(plate,(c,w,h)=>{
+     c.fillStyle=green;c.fillRect(0,0,w,h)
+     c.strokeStyle=foil;c.lineWidth=5;c.strokeRect(5,5,w-10,h-10)
+     lettering(c,String(j+1).padStart(2,'0'),72,49,122,74,linen)
+    })
+    face(plate,x-1.674,1.87,z+.045,.52,.34)
+    solid(x,2.184,z+.098,2.63,.067,.18,oak)
     for(const dx of [-1.245,1.245])solid(x+dx,1.12,z+.06,.125,2.02,.13,cream)
     solid(x,.23,z+.08,2.55,.46,.11,ivy)
     solid(x,.09,z+.29,2.71,.18,.55,stone)
@@ -236,6 +244,7 @@ function addParkBuildings(T,s,part,assets){
   leaf(x,1.56,19.4,1.15,1.29,1.15,0x315529)
   leaf(x,2.34,19.4,.84,.94,.84,0x426535)
  }
+ addPaddockPlanting(T,staticGroup)
  const page=new T.BufferGeometry()
  page.setAttribute('position',new T.Float32BufferAttribute(pv,3))
  page.setAttribute('uv',new T.Float32BufferAttribute(uv,2));page.computeVertexNormals()
@@ -316,4 +325,54 @@ function addParkBuildings(T,s,part,assets){
   }
   cloth.needsUpdate=true
  }
+}
+
+// One cut-out atlas for the close flower boxes and clipped bay trees.
+// Overlapping leaf sprays break up the hard edge of the solid inner canopy.
+function addPaddockPlanting(T,parent){
+ const rnd=sceneryRandom(8214),sheet=document.createElement('canvas')
+ sheet.width=1024;sheet.height=256
+ const ctx=sheet.getContext('2d')
+ for(let tile=0;tile<4;tile++){
+  ctx.save();ctx.translate(128+tile*256,128)
+  for(let j=0;j<910;j++){
+   const r=111*Math.sqrt(rnd()),a=rnd()*Math.PI*2
+   const x=r*Math.cos(a),y=r*Math.sin(a)
+   ctx.fillStyle='hsl('+(79+rnd()*39)+',45%,'+(17+rnd()*21-y*.068)+'%)'
+   ctx.beginPath();ctx.ellipse(x,y,3+rnd()*4,6+rnd()*9,a+rnd(),0,Math.PI*2);ctx.fill()
+  }
+  if(tile)for(let j=0;j<10;j++){
+   const x=rnd()*156-78,y=rnd()*96-75
+   for(let i=0;i<15;i++){
+    const a=rnd()*2*Math.PI,d=rnd()*23
+    ctx.fillStyle=[['#c22948','#821c32','#ee4861'],['#f6d9aa','#fff6e1','#c49665'],['#ffae22','#e4780d','#ffd064']][tile-1][i%3]
+    ctx.beginPath();ctx.arc(x+d*Math.cos(a),y+d*Math.sin(a),4+4*rnd(),0,2*Math.PI);ctx.fill()
+   }
+  }
+  ctx.restore()
+ }
+ const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace
+ const pts=[],uv=[]
+ const spray=(x,y,z,w,h,tile,yaw)=>{
+  for(const [i,j] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+   pts.push(x+(i-.5)*w*Math.cos(yaw),y+(j-.5)*h,z-(i-.5)*w*Math.sin(yaw))
+   uv.push((tile+.01+.98*i)*.25,.01+.98*j)
+  }
+ }
+ for(const x of [-43,-34,-25,-16,-7,2,11,23,33]){
+  for(let i=0;i<27;i++){
+   const xx=x-1.98+i*.15,colour=1+Math.floor(rnd()*3)
+   spray(xx,.54+rnd()*.14,R-24.46,.57,.52+rnd()*.14,colour,(rnd()-.5)*1.3)
+   spray(xx,.52+rnd()*.1,R-24.31,.47,.46,i%4?0:colour,(rnd()-.5)*1.2)
+  }
+ }
+ for(const x of [-46,-39,-16,-10,2,20,35]){
+  for(let j=0;j<95;j++){
+   const upper=j>60,u=rnd()*2-1,r=(upper?.38:.55)*Math.sqrt(1-u*u),a=rnd()*Math.PI*2
+   spray(x+r*Math.cos(a),(upper?2.34:1.56)+u*(upper?.44:.6),19.4+r*Math.sin(a),.28,.29,0,a)
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals()
+ parent.add(new T.Mesh(g,new T.MeshLambertMaterial({side:T.DoubleSide,map,alphaTest:.49})))
 }

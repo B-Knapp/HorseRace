@@ -57,7 +57,10 @@ if(compareButton)compareButton.onclick=()=>{if(phase===2&&race){overview=false;s
 let shotPlan=[],currentShot={kind:'Start'},gateShot={kind:'Start'},winnerShot={kind:'Finish'},replayClip=null,replayShot=null,halfwaySplit=null,overview=false,broadcastPresentation=null,resultStart=0,photoController=null,paradeStart=performance.now()
 let session=null,activePlayer=-1,tickets=[],outcomes=[],num=0,field=createField(),choice=0,phase=0,start,race,draw3,ready=false
 const view=$('view'),ctx=view.getContext('2d')
-let storage;try{storage=window.localStorage}catch{}
+// Optional course inspection uses a disposable seat, never the hot-seat save.
+const parkPreview=new URLSearchParams(location.search).get('venue')==='preview'
+let storage
+if(!parkPreview)try{storage=window.localStorage}catch{}
 const fmt=n=>n.toLocaleString()
 const currentPlayer=()=>session?.players[activePlayer]
 function renderPlayers(){
@@ -281,5 +284,5 @@ function tick(now){
  if(typeof raceAudio!=='undefined'&&!draw3)raceAudio?.tick({phase,t,remaining,race,presentation:broadcastPresentation,cam:null,betting:!!session})
  requestAnimationFrame(tick)
 }
-session=readSession(storage);if(session)openRace();else{$('go').textContent='New game';$('go').disabled=true;$('stake').disabled=true;$('heading').textContent='BELLWEATHER PARK';showSetup()}
+session=parkPreview?createSession(['Park preview']):readSession(storage);if(session)openRace();else{$('go').textContent='New game';$('go').disabled=true;$('stake').disabled=true;$('heading').textContent='BELLWEATHER PARK';showSetup()}
 requestAnimationFrame(tick)
