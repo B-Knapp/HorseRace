@@ -1,4 +1,4 @@
-// Preview catalogue deliberately separate from raceStunts and labCatalogue.
+// Costume actions are selected separately from the unrestricted stunt pool.
 const signatures=Object.create(null)
 for(const [costume,ids,titles] of [
  ['hat','1.1 1.2 1.3 1.4','Viennese Waltz|Gentleman’s Stroll|Curtain Call|High Society'],
@@ -30,13 +30,17 @@ function signaturePose(T,sample,legs){
  const side=['1.2','5.2','8.3','12.3'].includes(k)
  if(side){q.z-=.55;q.partner=V(.04,.59+.05*beat,.62)}
  if(k==='1.1'||k==='13.3'){
-  const angle=2*PI*(motionEase(2.45,6,t)+motionEase(6,9.55,t)),rad=k==='1.1'?.84:1.19
+  const angle=2*PI*(Math.floor(Math.max(0,t-2.45)/3.55)+motionEase(0,3.55,Math.max(0,t-2.45)%3.55)),rad=k==='1.1'?.84:1.19
   q.turn=angle;q.x=-rad*cos(angle);q.z=rad*sin(angle)
   q.partner=V(rad*cos(angle),.67+.046*cos(6*a),-rad*sin(angle));q.heading=angle+PI
   if(k==='13.3'){q.y+=.12;q.partner.y+=.12}
  }
  if(k==='2.1'){q.x=-1.48+.25*u;q.partner=V(1.12+.25*u,.59+.05*beat,.08);q.heading=PI;q.pitch=1.09+.13*v}
- if(k==='5.2'){q.pitch=.76;q.y=1.05+.035*beat;q.x=-.92;q.z=-.45;q.roll=0;q.partner=V(.47,.64+.035*beat,.45)}
+ if(k==='5.2'){
+  const bob=.035*beat
+  q.pitch=.45;q.y=1.09+bob;q.x=-1.08;q.z=-.46;q.roll=0
+  q.partner=V(.49,.64+bob,.46);q.eyeLine=1.39+bob
+ }
  if(k==='4.1'){q.roll=.19*u;q.y+=.11*u;q.pitch+=.06*v}
  if(k==='4.4'){q.pitch=0;q.bow=0}
  if(k==='1.3'||k==='7.4'){
@@ -86,6 +90,13 @@ function signaturePose(T,sample,legs){
   const kick=['12.3','13.3','8.2'].includes(k)?Math.max(0,-h)**3:0
   l.hind=V(q.x+.15+f.x+.44*kick,.134+f.y+.34*kick,q.z+s*.21)
   if(dance||k==='6.1')l.hind=q.point(.15+f.x,.14+f.y+.29*kick-q.y+(k==='13.3'?.12:0),s*(.19+.28*h))
+  if(k==='6.1'){
+   // Lift the thigh, kick sideways, then stamp on alternating beats.
+   const lift=Math.max(0,h),kick=lift*lift*(1-c)*.85
+   l.march=lift;l.kick=kick
+   l.hind=q.point(.12+.24*c,.14+.68*lift-q.y,s*(.26+.54*kick))
+   l.hind.y=.14+.68*lift
+  }
   if(['8.1','8.4','8.2'].includes(k))l.hind=q.point(.16+.12*h,.14+(k==='8.4'?.15:0)-q.y+.22*Math.max(0,-s*v)**2,s*(.32+.16*Math.max(0,-s*v)))
   if(k==='1.3'||k==='7.4')l.hind=V(q.x+.1,.14,s*.26)
   if(k==='4.1'&&i)l.hind.y+=.68
@@ -274,11 +285,11 @@ function signatureRig(k,g,{T,V,bar,mesh,ring,block,group,root,local,chains,bone}
     if(!lens.material.transparent){lens.material=lens.material.clone();Object.assign(lens.material,{transparent:true,opacity:.29,depthWrite:false})}break
    }
    case '5.2':{
-    const head=local(bone('DEF-head')),human=jockey.bones.Head?local(jockey.bones.Head):V(.49,1.34,.45)
+    const human=jockey.bones.Head?local(jockey.bones.Head):V(.49,1.34,.45)
     const seam=V(Math.max(muzzle.x+.18,human.x+.34),1.46+.035*cos(2*a),0)
     for(const s of [-1,1]){
-     const angle=-s*.22,eye=s<0?head:human
-     const y=Math.max(-.4,Math.min(.63,eye.y-seam.y+(s<0?.04:.09)))
+     const angle=-s*.22
+     const y=q.eyeLine-seam.y
      const page=(z,h,w,d,c=cream,offset=0)=>{
       const pos=V(offset,h,z*s).applyAxisAngle(up,angle).add(seam)
       box(pos,c,.018,d,w).rotation.y=angle

@@ -39,6 +39,16 @@ vm.runInContext(src.slice(0,-1).concat('src/signatures.js').map(read).join('\n')
 const actors=makeStable(T,scene,part,asset,2)
 assert.equal(Object.keys(signatures).length,36)
 assert(!signatures["5.4"]&&!signatures["10.4"])
+for(const t of [0,2.45,4,6,9,12]){
+ const h=labStuntPreview('4.4',t,7)
+ assert.equal(h.speed,16)
+ assert.equal(h.stunt.travel,16*t)
+}
+for(const key of Object.keys(signatures)){
+ const sample=raceStunt(key,4,25,64,16)
+ assert.equal(sample.amount,1)
+ assert(Number.isFinite(sample.phase))
+}
 assert(actors.every(({horse})=>horse.jockey.modern))
 for(const {horse} of actors){
  horse.root.visible=true

@@ -271,6 +271,12 @@ function playbackGaits(recording,key){
   const options=detached.has(p)?pool.filter(k=>!paired.includes(k)):pool
   const index=Math.floor(draw()*options.length)
   p.key=pool.splice(pool.indexOf(options[index]),1)[0]
+  // Preserve every draw in the pacing stream, even when the outfit replaces the action.
+  const outfit=recording.costumes?.[p.id]
+  if(outfit&&!detached.has(p)&&typeof signatures!=='undefined'){
+   const matches=Object.keys(signatures).filter(k=>signatures[k][7]===outfit)
+   if(matches.length)p.key=matches[Math.floor(chaosRng(seed^Math.imul(p.id+1,0x45d9f3b))()*matches.length)]
+  }
  }
  const count=cast.length+Number(!!elastic)
  if(!count)return plans

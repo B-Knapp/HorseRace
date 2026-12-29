@@ -16,13 +16,14 @@ const labStunts=Object.freeze({
 // for a recorded runner's state. The wheel and fan follow actual distance.
 // Compress the leg cadence at racing pace to keep the steps readable.
 function raceStunt(key,t,remaining,distance,speed){
- const [,pace,length]=labStunts[key]
+ const matched=typeof signatures!=='undefined'&&signatures[key]
+ const [,pace,length]=labStunts[key]||matched
  const age=Math.min(t,2.45+Math.min(0,remaining))
  const amount=motionEase(.55,2.45,age)
  const travel=Math.max(0,distance)
  const scale=key==='unicycle'||key==='airboat'?1:pace/13
  const cyclesTravelled=travel*scale/length
- let phase=cyclesTravelled%1
+ let phase=matched?((t-2.45)*pace/length+5)%1:cyclesTravelled%1
  if(['leapfrog','cartwheel','vault','jack'].includes(key)){
   // Enter and leave on planted feet, never midway through a vault or inversion.
   // Fit whole exchanges between entry and the recorded crossing.
@@ -42,14 +43,15 @@ function cascadeBeats(t,remaining){
 }
 const labCatalogue=Object.freeze({...extremeLab,...festivalLab,...varietyLab,...labStunts})
 function labStuntPreview(key,t,stride){
- const [,pace,length]=labCatalogue[key]??signatures[key],tau=2*Math.PI
+ const [,tempo,length]=labCatalogue[key]??signatures[key],tau=2*Math.PI
+ const pace=key==='4.4'?16:tempo
  const age=Math.min(t,12-t),amount=motionEase(.55,2.45,age)
  // Integrate the entry/exit speed ramp analytically so scrubbing has no history.
  const u=Math.min(1,Math.max(0,(age-.3)/2))
  const excess=(16-pace)*(age-2*(u**3-.5*u**4)-Math.max(0,age-2.3))
  const travel=pace*t+(t<=6?excess:2.6*(16-pace)-excess)
  const speed=motionMix(16,pace,u*u*(3-2*u))
- const phase=typeof signatures!=="undefined"&&signatures[key]?((t-2.45)*pace/length+5)%1:key==='jack'?(Math.max(0,Math.min(3,(t-2.45)*3/7.1))+.52)%1:key==='cartwheel'?Math.max(0,Math.min(4,(t-2.45)*4/7.1))%1:(key==='leapfrog'||key==='vault')?Math.max(0,Math.min(3,(t-2.45)*3/7.1))%1:travel/length%1
+ const phase=typeof signatures!=="undefined"&&signatures[key]?((t-2.45)*tempo/length+5)%1:key==='jack'?(Math.max(0,Math.min(3,(t-2.45)*3/7.1))+.52)%1:key==='cartwheel'?Math.max(0,Math.min(4,(t-2.45)*4/7.1))%1:(key==='leapfrog'||key==='vault')?Math.max(0,Math.min(3,(t-2.45)*3/7.1))%1:travel/length%1
  const free=extremePaired.includes(key)||['cart','carpet'].includes(key)||key.startsWith('push')||['threeleg','rowing','leapfrog','tandem','piggyback'].includes(key)
  const stage=age<.55?'Gallop':age>=2.45?'Stride':t<6?free?'Dismount':'Entry':free?'Remount':'Exit'
  const h=motionPreview(2,t,stride)
@@ -243,6 +245,11 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
   if(front&&s<0&&(k==='1.2'||k==='1.4')){
    knee=q.point(-.19,.29,-.57);hock=q.point(-.59,.07,-.43)
    ankle=end.clone().add(V(-.04,-.05,-.14));tilt=1.18
+  }else if(!front&&k==='6.1'){
+   const lift=l.march
+   knee=q.point(.36+.35*lift,-.41+.48*lift,s*(.31+.36*lift))
+   hock=q.point(-.08+.2*lift,-.78+.34*lift,s*(.26+.17*lift))
+   ankle=hock.clone().lerp(end,.78);tilt=-1.35*l.kick
   }else if(front&&k==='6.1'){
    knee=q.point(.35,.82,s*.74);hock=q.point(.35,.82+s*.39+.055*cos(2*q.a),s*.74)
    ankle=hock.clone().lerp(end,.61);tilt=s*1.48
@@ -401,6 +408,13 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
   bend('neck_01',neckWeight*(upright?-.32:.11-.55*(q.bow||0)))
   bend('neck_03',neckWeight*((upright?-.42:.09)+.04*sin(2*a)))
   bend('head',neckWeight*(upright?-.3:.04))
+  if(k==='5.2'){
+   // Aim the head down at the shared window line without moving the feet.
+   const joint=bone('DEF-neck_02'),pivot=local(joint),head=local(bone('DEF-head'))
+   const dx=head.x-pivot.x,dy=head.y-pivot.y
+   const target=Math.asin(Math.max(-1,Math.min(1,(q.eyeLine-.04-pivot.y)/Math.max(.01,Math.hypot(dx,dy)))))
+   turn(joint,Q().setFromAxisAngle(axis,w*Math.max(-1.28,Math.min(.35,target-Math.atan2(dy,dx)))))
+  }
   if(signature){
    const muzzle=local(bone('DEF-muzzle')),tip=local(bone('DEF-head'))
    if(k==='5.1')legs[1].front.copy(muzzle).add(V(.23,-.43,.36))

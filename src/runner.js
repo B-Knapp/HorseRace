@@ -249,11 +249,13 @@ function makeStable(T,scene,part,asset,count=names.length){
    const stunt=isAkhal&&h.stunt
    if(stunt){
     if(!rehearsal)prepareGait(stunt.key)
-    for(const name of ['Gallop','Walk']){
-     m.weights.Idle+=m.weights[name]*stunt.amount
-     m.weights[name]*=1-stunt.amount
+    if(stunt.key!=='4.4'){
+     for(const name of ['Gallop','Walk']){
+      m.weights.Idle+=m.weights[name]*stunt.amount
+      m.weights[name]*=1-stunt.amount
+     }
+     m.bounce*=1-stunt.amount
     }
-    m.bounce*=1-stunt.amount
    }else rehearsal?.hide()
    const age=h.rearAge??h.motion?.rearAge
    const rear=upright||(isAkhal&&Number.isFinite(age)?rearChoreography(age,id):null)
@@ -334,7 +336,7 @@ function makeStable(T,scene,part,asset,count=names.length){
    if(hop)shadow.scale.multiplyScalar(1-.43*hop.height)
    for(const [name,action] of actions){
     const d=action.getClip().duration
-    if(isAkhal){const sample=akhalGaitSample(name,d,m,stunt?motionMix(time,1.5,stunt.amount):rotor?motionMix(time,1.5,rotor.amount):roll?motionMix(time,1.5,roll.amount):upright?motionMix(time,1.5,upright.brace):time,id);action.time=sample.time;action.setEffectiveWeight(sample.weight);continue}
+    if(isAkhal){const sample=akhalGaitSample(name,d,m,stunt&&stunt.key!=='4.4'?motionMix(time,1.5,stunt.amount):rotor?motionMix(time,1.5,rotor.amount):roll?motionMix(time,1.5,roll.amount):upright?motionMix(time,1.5,upright.brace):time,id);action.time=sample.time;action.setEffectiveWeight(sample.weight);continue}
     const fraction=name==='Idle'?time/d+id*.173:m.phase/(2*Math.PI)
     action.time=name==='Death'?d*Math.min(.999999,m.fall):d*((fraction%1+1)%1)
     action.setEffectiveWeight((m.weights[name]||0)+(alternate&&name==='Idle'?(m.weights.Death||0)+(m.weights.Idle_HitReact_Left||0):0))
