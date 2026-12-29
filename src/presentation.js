@@ -74,7 +74,7 @@ function presentationCamera(cam,scene,T,presentation){
  cam.fov=clamp(2*Math.atan(width/(2*Math.max(.5,cam.aspect)*distance))*180/Math.PI,23,78);cam.updateProjectionMatrix()
 }
 // Physical infield paddock and winner's enclosure; no object enters a racing lane.
-function addPresentationVenue(T,s,part){
+function addPresentationVenue(T,s,part,park=false){
  const white=0xf1eee2,green=0x35564b,stone=0x9c9a83
  const rail=(x1,x2,z,open=false)=>{
   for(let x=x1;x<=x2+.01;x+=2.8){if(open&&Math.abs(x-ENCLOSURE_X)<2.5)continue;part(s,white,x,.50,z,.10,1,.10)}
@@ -85,11 +85,12 @@ function addPresentationVenue(T,s,part){
  }
  // Long walking lane all inside the oval, front rail is low to expose the entrants.
  const lo=PARADE_MIN_X,hi=PARADE_MAX_X,z=PARADE_Z
- part(s,0x929e70,(lo+hi)/2,.019,z,hi-lo,.025,3.2)
+ if(park)addPaddockSurfaces(T,s,part)
+ else part(s,0x929e70,(lo+hi)/2,.019,z,hi-lo,.025,3.2)
  rail(lo,hi,z-2.5);for(let x=lo;x<=hi;x+=4)part(s,white,x,.32,z+3.8,.10,.64,.10)
  part(s,white,(lo+hi)/2,.58,z+3.8,hi-lo,.08,.09)
  const wx=ENCLOSURE_X,wz=ENCLOSURE_Z
- part(s,0xb1b384,wx,.03,wz,11.8,.034,7.8)
+ if(!park)part(s,0xb1b384,wx,.03,wz,11.8,.034,7.8)
  rail(wx-6,wx+6,wz-4);rail(wx-6,wx+6,wz+4,true)
  for(const x of [wx-6,wx+6]){
   for(const y of [.48,.95])part(s,white,x,y,wz,.10,.10,8)

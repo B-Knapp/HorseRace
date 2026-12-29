@@ -167,3 +167,66 @@ function parkResultCard(number,rank){
   return {place:finishPosition(rank,h.id),name:h.name,gate:h.gate+1,time:Math.floor(cs/6000)+':'+pad(Math.floor(cs/100)%60)+'.'+pad(cs%100)}
  })}
 }
+
+// The parade and winner's ring sit above the infield. Their own textured
+// receiving planes keep the hooves and projected shadows on the same surface.
+function addPaddockSurfaces(T,s,part){
+ const rng=sceneryRandom(905702)
+ const lo=PARADE_MIN_X,hi=PARADE_MAX_X,z=PARADE_Z
+ const shadow=(x,y,z,w,d)=>{
+  const mesh=addContactShadow(T,s,w,d);mesh.position.set(x,y,z);return mesh
+ }
+ function surface(x,z,w,d,prize){
+  const canvas=document.createElement('canvas')
+  const width=canvas.width=prize?768:3072,height=canvas.height=prize?512:192
+  const ctx=canvas.getContext('2d'),img=ctx.createImageData(width,height),pixels=img.data
+  // Worn grass along the walk, narrower bands of intact turf at the edges.
+  for(let iy=0;iy<height;iy++)for(let ix=0;ix<width;ix++){
+   const a=ix/width,b=iy/height,v=(b-.5)*d
+   const patch=tileNoise(a,b*d/w,prize?6:31,193),chaff=rng()
+   const grain=17*(patch-.5)+39*(chaff-.5)+6*Math.sin(2*Math.PI*a*(prize?4:28))
+   const wear=prize?.13:.76*motionEase(0,1,1-Math.abs(v)+.36*(patch-.5))
+   const p=4*(iy*width+ix)
+   pixels[p]=99+51*wear+grain;pixels[p+1]=134-10*wear+grain;pixels[p+2]=58+27*wear+grain;pixels[p+3]=255
+  }
+  ctx.putImageData(img,0,0)
+  // Broken canopy shade with soft gaps between leaf clusters.
+  const trees=prize?[32.5]:[-53,-43,-16,-5,8]
+  ctx.save()
+  ctx.scale(width/w,height/d)
+  for(const tx of trees)for(let i=0;i<156;i++){
+   const px=tx-x+w/2+(rng()-.5)*10,py=rng()*d
+   const density=Math.max(0,1-Math.abs(px-(tx-x+w/2))*.2)
+   const r=.17+rng()*.89
+   const g=ctx.createRadialGradient(px,py,0,px,py,r)
+   g.addColorStop(0,'rgba(12,34,44,'+density*(.13+.24*rng())+')')
+   g.addColorStop(1,'rgba(18,32,39,0)')
+   ctx.fillStyle=g;ctx.fillRect(px-r,py-r,2*r,2*r)
+  }
+  ctx.restore()
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  const mesh=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map,roughness:1}))
+  mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.021,z);mesh.receiveShadow=true;s.add(mesh)
+ }
+ surface((lo+hi)/2,z,hi-lo,3.34,false)
+ surface(ENCLOSURE_X,ENCLOSURE_Z,11.94,7.95,true)
+ // Set the iron sockets and the trackside brackets flush against the uprights.
+ for(let x=lo;x<=hi+.01;x+=2.8){
+  part(s,0x25483c,x,.112,z-2.5,.163,.224,.163)
+  part(s,0x25483c,x,.958,z-2.502,.138,.154,.129)
+  part(s,0xd2ae5c,x,1.047,z-2.502,.142,.041,.131)
+  shadow(x+.21,.025,z-2.675,1.12,.57).rotation.z=.62
+ }
+ for(const side of [-1,1]){
+  part(s,0x907655,(lo+hi)/2,.018,z+side*1.69,hi-lo,.033,.075)
+  part(s,0x596632,(lo+hi)/2,.012,z+side*1.792,hi-lo,.022,.14)
+ }
+ // The apron gives the long brick stable a foundation and a flagstone walk.
+ part(s,0x999480,-33.6,.015,8.48,50.7,.028,2.74)
+ for(let x=-58.6;x<-8.9;x+=1.05)part(s,0xb9ad93,x,.035,8.49,1.024,.024,2.64)
+ shadow(-32.4,.066,4.2,65,13.8)
+ for(const x of [-90,90])shadow(x+1,.029,R+44,28,16)
+ shadow(-52,.03,-R-47,51,19);shadow(38,.03,-R-49,41,18)
+ // Darker strip under the fascia, with a sunlit lip on the concourse.
+ part(s,0x72796e,0,.097,R+32.8,146,.014,4)
+}

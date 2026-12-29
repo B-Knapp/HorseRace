@@ -75,7 +75,7 @@ async function init3(asset){
  addCourseLandscaping(T,s,part,grass)
  if(modern)s.children[infieldStart].receiveShadow=true
  if(modern)addCoursePaths(T,s,courseAssets)
- addPresentationVenue(T,s,part)
+ addPresentationVenue(T,s,part,modern)
  if(modern)batchParkParts(T,s,cube,oval)
  else for(let shape of [cube,oval])for(let mat of Object.values(mats)){
  let batch=s.children.filter(o=>o.geometry===shape&&o.material===mat)
