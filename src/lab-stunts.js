@@ -240,7 +240,25 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
   const delta=end.clone().sub(start),s=l.side,k=q.key
   const along=(u,x,y,z=0)=>start.clone().addScaledVector(delta,u).add(V(x,y,z*s))
   let knee,hock,ankle,tilt=0
-  if(k==='helium'||k==='lift'&&front||k==='sumo'){
+  if(front&&s<0&&(k==='1.2'||k==='1.4')){
+   knee=q.point(-.19,.29,-.57);hock=q.point(-.59,.07,-.43)
+   ankle=end.clone().add(V(-.04,-.05,-.14));tilt=1.18
+  }else if(front&&k==='6.1'){
+   knee=q.point(.35,.82,s*.74);hock=q.point(.35,.82+s*.39+.055*cos(2*q.a),s*.74)
+   ankle=hock.clone().lerp(end,.61);tilt=s*1.48
+  }else if(front&&k==='7.1'&&i){
+   knee=q.point(.61,.59,.49);hock=q.point(.64,1.14,.62+.12*sin(2*q.a))
+   ankle=end.clone().add(V(.04,-.14,0));tilt=2.85
+  }else if(front&&k==='3.1'){
+   knee=along(.34,.06,-.16,.15);hock=along(.7,.03,-.06,.09)
+   ankle=along(.89,0,0);tilt=.4+2.45*motionEase(2,2.7,end.y)
+  }else if(k==='9.1'||k==='9.2'||k==='10.1'){
+   const fold=k==='10.1'?Math.min(1,q.lift/.58):1
+   knee=along(.34,front?-.16:.21,-.09,.05).lerp(q.point(front?.85:.48,-.24,s*.26),fold)
+   hock=along(.7,front?.1:-.16,.06).lerp(q.point(front?1.32:-.08,-.59,s*.24),fold)
+   ankle=along(.92,0,.02).lerp(q.point(front?.94:.23,-.56,s*.22),fold)
+   tilt=fold*(front?-1.29:1.29)
+  }else if(k==='helium'||k==='lift'&&front||k==='sumo'){
    knee=along(.36,.043,.03,.049);hock=along(.72,-.025,.02);ankle=along(.92,0,0)
   }else if(k==='centaur'&&front){
    knee=along(.37,-.23,-.17,.155);hock=along(.68,.07,-.057,.1);ankle=along(.92,0,.014)
@@ -288,7 +306,7 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
    const walking=k==='pushhorse',reach=k==='unicycle'
    knee=along(.33,walking?-.17:-.21,walking?0:-.18,.09)
    hock=along(.72,walking?.08:reach?.04:.15,walking?.01:.16,.07)
-   ankle=along(.92,-.034,.06);tilt=walking?0:-.38
+   ankle=along(.92,-.034,.06);tilt=walking||q.signature?0:-.38
   }else{
    const flex=Math.max(0,1.26-delta.length())
    knee=along(.34,.21+.44*flex,-.04,.03)
@@ -304,8 +322,8 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
     b.position.copy(b.parent.worldToLocal(root.localToWorld(src[j].clone().lerp(dst[j],w))))
     b.updateWorldMatrix(false,true)
    }
-   const rotation=j===4&&q.orientation?
-    Q().setFromAxisAngle(axis,(q.spin||0)+(front&&k==='cartwheel'?PI:0)).multiply(q.orientation.clone().invert()):j===4?Q().setFromAxisAngle(axis,tilt-q.pitch):
+   const rotation=j===4&&(k==='9.1'||k==='9.2')?Q().setFromAxisAngle(axis,tilt-q.pitch):j===4&&q.orientation?
+    Q().setFromAxisAngle(axis,(q.spin||0)+(q.signature?tilt:0)+(front&&k==='cartwheel'?PI:0)).multiply(q.orientation.clone().invert()):j===4?Q().setFromAxisAngle(axis,tilt-q.pitch):
     Q().setFromUnitVectors(src[j+1].clone().sub(src[j]).normalize(),dst[j+1].clone().sub(dst[j]).normalize())
    const inherited=b.getWorldQuaternion(Q())
    const desired=root.getWorldQuaternion(Q()).multiply(Q().slerp(rotation,w)).multiply(root.getWorldQuaternion(Q()).invert()).multiply(l.initial[+front][j])
@@ -359,6 +377,11 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
    }
   }
   current={q,legs,sport}
+  if(k==='4.4'){
+   for(const kit of kits.values())kit.g.visible=false
+   props.visible=kits.get(k).g.visible=true
+   return
+  }
   const hip=()=>local(chains[0][0][0]).lerp(local(chains[1][0][0]),.5)
   const goal=hip().lerp(V(x,y,z),w)
   if(q.orientation){
@@ -380,12 +403,12 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
   bend('head',neckWeight*(upright?-.3:.04))
   if(signature){
    const muzzle=local(bone('DEF-muzzle')),tip=local(bone('DEF-head'))
+   if(k==='5.1')legs[1].front.copy(muzzle).add(V(.23,-.43,.36))
    if(k==='1.3')legs[1].front.lerp(tip.add(V(.08,.29,.19)),q.bow)
    if(k==='1.4'||k==='14.2')legs[1].front.lerp(muzzle.add(V(.09,-.23,.125)),motionEase(.26,.91,cos(a)))
    if(k==='13.2')legs.forEach(l=>l.front.copy(muzzle).add(V(.35+l.side*.13,-.08,.09*l.side)))
-   if(k==='5.4')legs.forEach(l=>{const step=(q.travel+.52*l.side)%2.08;l.front.x=.69-step+2.08*motionEase(.82,2.08,step);l.front.y=.14+.29*sin(PI*motionEase(.82,2.08,step))})
   }
-  if(k==='10.4'){bend('jaw',w*.39*Math.max(0,cos(a)));turn(bone('DEF-neck_02'),Q().setFromAxisAngle(up,w*.17*sin(5*a)))}
+  if(k==='10.2')bend('jaw',w*.42*q.strike)
   if(k==='piggyback')turn(bone('DEF-neck_02'),Q().setFromAxisAngle(up,w*.24*sin(2.4*t)))
   if(k==='helium'){
    const tailBase=bone('DEF-tail_01')

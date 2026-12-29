@@ -37,7 +37,8 @@ const context=vm.createContext({URLSearchParams,T,scene:new T.Scene(),asset,part
 const src=[...read('costume-lab.html').matchAll(/<script src="(src\/[^?]+)/g)].map(m=>m[1])
 vm.runInContext(src.slice(0,-1).concat('src/signatures.js').map(read).join('\n')+String.raw`
 const actors=makeStable(T,scene,part,asset,2)
-assert.equal(Object.keys(signatures).length,38)
+assert.equal(Object.keys(signatures).length,36)
+assert(!signatures["5.4"]&&!signatures["10.4"])
 assert(actors.every(({horse})=>horse.jockey.modern))
 for(const {horse} of actors){
  horse.root.visible=true
