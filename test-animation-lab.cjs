@@ -88,18 +88,25 @@ for(const key of Object.keys(specialGaits)){
 }
 // Replays are order independent, even with simultaneous gaits.
 let activeRaces=0,multiple=0,maxCount=0
-const counts=Object.fromEntries(Object.keys(specialGaits).map(k=>[k,0])),ids=new Set()
+const counts=Object.fromEntries(Object.keys({...specialGaits,...labStunts}).map(k=>[k,0])),ids=new Set()
 for(let seed=1;seed<=10000;seed++){
  const row=x=>Array.from({length:8},(_,i)=>({x,y:i,species:i===7?'cow':i===5?'costume':'horse',riderState:'Mounted',speed:16}))
  const frames=[row(0),...Array(45).fill(row(40+seed/1000)),row(DISTANCE-100)]
  const recording={frames,rank:frames[0].map((_,id)=>({id,time:70+id}))}
- const plans=recordedGaitPlan(recording,null)
+ const plans=playbackGaits(recording,null)
+ const original=recordedGaitPlan(recording,null)
+ assert.deepEqual([...plans.keys()],[...original.keys()])
+ for(const [id,p] of plans){
+  const prev=original.get(id)
+  assert.equal(p.start,prev.start)
+  assert.equal(p.key==='elastic',prev.key==='elastic')
+ }
  if(!plans.size)continue
  assert.equal(new Set([...plans.values()].map(p=>p.key)).size,plans.size)
  activeRaces++
  if(plans.size>1)multiple++
  maxCount=Math.max(maxCount,plans.size)
- assert.deepEqual(recordedGaitPlan(recording),plans)
+ assert.deepEqual(playbackGaits(recording),plans)
  const run=recordedGaitSampler(null)
  for(const [id,plan] of plans){
   counts[plan.key]++;ids.add(id)
@@ -178,7 +185,23 @@ console.log(counts)
 let phase,location,document,Option
 assert.equal(Object.keys(labStunts).length,6)
 for(const key of Object.keys(labStunts)){
- assert(!Object.hasOwn(specialGaits,key))
+ const base=Object.freeze({species:'horse',speed:16.07,v:16.4,x:680,y:-2,cycle:30,energy:61,state:'Cruising'})
+ const recording={frames:[[{...base,x:0}],[base]],rank:[{id:0,time:85}]}
+ const run=recordedGaitSampler(key)
+ for(const t of [85,4,47,59,84.99,85]){
+  const {stunt,[key]:pose,...unchanged}=run(recording,0,t,base,7)
+  assert.deepEqual(unchanged,base)
+  assert.equal(stunt,pose)
+  assert.equal(stunt.amount,1)
+  assert.equal(stunt.speed,base.speed)
+  assert.equal(stunt.key,key)
+  assert.deepEqual(run(recording,0,t,base,7).stunt,stunt)
+ }
+ assert.equal(run(recording,0,87,base,7),base)
+ for(const stop of [{fallPose:1},{riderBlend:1},{sinkDepth:1},{state:'Retired'}]){
+  const h={...base,...stop}
+  assert.equal(run(recording,0,40,h,7),h)
+ }
  const at=t=>labStuntPreview(key,t,7).stunt
  for(const t of [0,12])assert.equal(at(t).amount,0)
  for(const phase of [.001,.25,.5,.999]){
@@ -226,5 +249,5 @@ for(const link of [...Object.keys(labStunts).map(k=>'?lab='+k),'','?lab=rear','?
  assert.equal(late.update(),true)
  assert.equal(late.pantomime,link==='?lab=desync')
 }
-console.log('Animation lab controls, frame stepping, playback, links, automatic exit and six isolated stunt previews passed')
+console.log('Animation lab controls, frame stepping, playback, links, automatic exit and six speed-neutral race gaits passed')
 `)

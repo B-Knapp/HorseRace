@@ -229,11 +229,33 @@ function recordedGaitPlan(recording,key){
  }
  return plan
 }
+// Expand only the visual slots after scoring. In particular, keep the exact
+// seeded elastic draw and the pantomime-only desync assignment.
+function playbackGaits(recording,key){
+ if(typeof labStunts==='undefined')return recordedGaitPlan(recording,key)
+ const forced=Object.hasOwn(labStunts,key)
+ const plans=recordedGaitPlan(recording,forced?'shuffle':key)
+ if(forced){
+  for(const p of plans.values())p.key=key
+  return plans
+ }
+ if(key||!plans.size)return plans
+ const pool=Object.keys(specialGaits).filter(k=>k!=='elastic'&&k!=='desync').concat(Object.keys(labStunts))
+ let seed=0x26c19df3
+ for(const h of recording.frames[Math.min(3*Hz,recording.frames.length-1)])
+  seed=Math.imul(seed^Math.round(h.x*1000),16777619)
+ const draw=chaosRng(seed)
+ for(const p of plans.values()){
+  if(p.key==='elastic'||p.key==='desync')continue
+  p.key=pool.splice(Math.floor(draw()*pool.length),1)[0]
+ }
+ return plans
+}
 function recordedGaitSampler(key,direct){
  const plans=new WeakMap()
  function planFor(recording){
   if(!plans.has(recording)){
-   const gaits=recordedGaitPlan(recording,key)
+   const gaits=playbackGaits(recording,key)
    const shots=direct?.(recording,gaits)
    plans.set(recording,{gaits,shots})
   }
@@ -246,6 +268,11 @@ function recordedGaitSampler(key,direct){
   const {start,finish}=plan
   const sample=specialGaits[plan.key]
   if(time<start||time>=finish+gaitLanding||h.state==='Retired'||h.sinkDepth>0||h.fallPose>0||h.riderBlend>0)return h
+  if(!sample){
+   const origin=recording.frames[Math.round(start*Hz)][id].x
+   const stunt=raceStunt(plan.key,time-start,finish-time,h.x-origin,h.speed)
+   return {...h,stunt,[plan.key]:stunt}
+  }
   const pose=sample(time-start,stride,finish-start)
   const gait=pose[plan.key]
   // Keep recorded progress, rider state, energy and stride phase intact.

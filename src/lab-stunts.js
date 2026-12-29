@@ -1,4 +1,4 @@
-// Private rehearsal catalogue. Speeds are metres/sec on the lab grid.
+// Shared poses. Cruise speeds apply only to the lab grid.
 // [title, cruise speed, stride, camera centre X/Y, vertical frame size]
 const labStunts=Object.freeze({
  stilts:['Circus Stilts • Classic hand-held',2.05,2.32,.05,2.25,5.45],
@@ -8,6 +8,17 @@ const labStunts=Object.freeze({
  unicycle:['Unicycle',6.25,2*Math.PI*.72,.1,2.05,4.95],
  skipping:['Skipping Rope',2.55,1.68,.06,2.06,5.1]
 })
+// Only produce pose parameters. Never substitute lab speed, cycle or travel
+// for a recorded runner's state. The wheel and fan follow actual distance.
+// Compress the leg cadence at racing pace to keep the steps readable.
+function raceStunt(key,t,remaining,distance,speed){
+ const [,pace,length]=labStunts[key]
+ const age=Math.min(t,2.45+Math.min(0,remaining))
+ const amount=motionEase(.55,2.45,age)
+ const travel=Math.max(0,distance)
+ const scale=key==='unicycle'||key==='airboat'?1:pace/13
+ return {key,t,age,amount,travel,speed,length,phase:travel*scale/length%1}
+}
 function labStuntPreview(key,t,stride){
  const [,pace,length]=labStunts[key],tau=2*Math.PI
  const age=Math.min(t,12-t),amount=motionEase(.55,2.45,age)
@@ -305,7 +316,7 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
   }
   const behind=k==='pushhorse',r=motionEase(.56,2.12,q.age),arc=sin(PI*r)
   const goal=behind?V(-2.09,.655+.042*cos(2*a),q.sway):V(1.21,.484+.032*cos(2*a),q.sway)
-  rider.position.lerp(root.localToWorld(goal),r).add(V(0,.58*arc,.70*arc))
+  rider.position.lerp(root.localToWorld(goal),r).add(V(0,.58*arc,.70*arc).applyQuaternion(root.getWorldQuaternion(Q())))
   const target=root.getWorldQuaternion(Q()).multiply(Q().setFromAxisAngle(axis,behind?0:-1.31+.06*sin(2*a)))
   rider.quaternion.slerp(target,r)
   rider.updateMatrixWorld(true)

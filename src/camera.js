@@ -95,7 +95,7 @@ function directGaits(race,gaits){
   // In busy stretches allow a shorter lead and one full second in gait.
   for(const [before,after,limit] of [[.75,1.6,5],[.5,1.1,10],[.5,1.1,16]]){
    if(cue)break
-   const lead=before*rate,hold=(key==='kangaroo'?1.42:key==='desync'?2.6:1.9)+after*rate
+   const lead=before*rate,hold=(key==='kangaroo'?1.42:key==='desync'?2.6:typeof labStunts!=='undefined'&&Object.hasOwn(labStunts,key)?2.45:1.9)+after*rate
    for(let delta=0;delta<=limit*Hz&&!cue;delta++){
     for(const k of [origin-delta,origin+delta]){
      // The scored nose position must never depend on camera availability.
@@ -171,9 +171,9 @@ function gaitCameraOffset(frames,shot){
 function gaitCameraSpec(h,shot,aspect){
  const m=h.x-1.85,{lane,ahead}=shot.offset
  const [cx,cz]=cameraRail(m+ahead,lane),[tx,tz]=cameraRail(m-.28,h.y)
- const cy=shot.key==='helicopter'?6.3:4.3,ty=['tumbleweed','elastic','desync'].includes(shot.key)?1.45:2.02,d=Math.hypot(cx-tx,cy-ty,cz-tz)
+ const cy=shot.key==='helicopter'?6.3:4.3,ty=shot.key==='stilts'?2.34:['tumbleweed','elastic','desync'].includes(shot.key)?1.45:2.02,d=Math.hypot(cx-tx,cy-ty,cz-tz)
  // Constant headroom includes the airborne jockey. Do not chase vertical motion.
- const height=Math.max(5.35,7.8/Math.max(.55,aspect))
+ const height=Math.max(shot.key==='stilts'||shot.key==='skipping'?6:5.35,7.8/Math.max(.55,aspect))
  return {cx,cy,cz,tx,ty,tz,fov:2*Math.atan(height/(2*d))*180/Math.PI}
 }
 function broadcastShot(plan,t,lead){

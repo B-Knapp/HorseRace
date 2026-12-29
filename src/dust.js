@@ -14,6 +14,8 @@ function hoofDustEvents(frames,time,emit,gaits){
    const a=before[id],b=after[id]
    if(b.state==='Retired'||b.state==='Down'||b.rearPose>.22||b.fallPose>.2||(b.air||0)>.12||b.speed<3.5||b.cycle<=a.cycle)continue
    const plan=gaits?.get(id),elapsed=k/Hz-(plan?.start??Infinity)
+   // The skirt has its own wake. Suppress phantom gallop strikes.
+   if(['airboat','unicycle','stilts','skipping'].includes(plan?.key)&&elapsed>1.4&&k/Hz<plan.finish+.9&&!b.riderBlend)continue
    if(plan?.key==='helicopter'&&elapsed>.48&&k/Hz<plan.finish+1.55&&!b.riderBlend&&!b.fallPose){
     const age=time-k/Hz
     if(age>=0&&age<DUST_AGE&&k%2===0){
