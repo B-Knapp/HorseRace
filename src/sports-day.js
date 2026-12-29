@@ -1,11 +1,11 @@
 // Rehearsal only. Never include these keys in the race sampler's labStunts.
 const sportsDay=Object.freeze({
  threeleg:['Three-Legged Race',2.65,1.64,0,1.66,4.15,1.17],
- hopper:['Space Hopper',2.6,1.96,.05,2,4.85,.8],
+ hopper:['Space Hopper',2.6,1.96,.05,2,4.85,1.09],
  cossack:['Cossack Dance',1.8,1.58,.36,1.36,3.67,.44],
  sack:['Sack Race',2.5,1.79,.08,1.91,4.66,.61],
  leapfrog:['Leapfrog',5.2*3/7.1,5.2,0,1.66,4.62,.48],
- rowing:['Rowing Boat',4.6,6.3,0,1.47,3.95,-.37],
+ rowing:['Rowing Boat',4.6,6.3,0,1.47,3.95,-.49],
  disco:['Roller Disco',4.7,6.4,.12,1.84,4.48,.77]
 })
 function sportsRig(key,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains}){
@@ -15,11 +15,6 @@ function sportsRig(key,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains}){
   const o=mesh(p,new T.SphereGeometry(1,24,16),c,x,y,z);o.scale.set(w,h,d);return o
  }
  const up=V(0,1,0)
- function link(o,a,b){
-  const d=b.clone().sub(a)
-  o.position.lerpVectors(a,b,.5);o.scale.y=d.length()
-  o.quaternion.setFromUnitVectors(up,d.normalize())
- }
  const hind=i=>local(chains[i][0][4]),fore=i=>local(chains[i][1][4])
  const sides=[-1,1]
  // Build props once per horse on first selection. All following poses
@@ -30,7 +25,12 @@ function sportsRig(key,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains}){
   for(const y of [-.046,0,.046])block(band,red,0,y,0,.157,.05,.32)
   for(const s of sides)bar(band,red,.081,V(0,-.071,.16*s),V(0,.071,.16*s))
   for(const y of [-.053,.053])block(band,cream,0,y,0,.16,.009,.322)
-  for(const s of sides)block(band,red,.09,-.046,s*.046,.045,.18,.055).rotation.x=-s*.4
+  for(const s of sides){
+   const loop=ring(band,red,.072,.017,.101,.036,s*.078)
+   loop.scale.set(1,.54,1);loop.rotation.set(-s*.46,PI/2,0)
+   block(band,red,.09,-.046,s*.046,.045,.18,.055).rotation.x=-s*.4
+  }
+  sphere(band,0xac111d,.098,0,0,.044,.048,.047)
   after=(q,jockey)=>{
    const a=hind(1),b=local(jockey.bones.Foot_R)
    band.position.lerpVectors(a,b,.5);band.position.y+=.054
@@ -40,51 +40,115 @@ function sportsRig(key,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains}){
   }
  }
  if(key==='hopper'){
-  const ball=group(g),skin=sphere(ball,0xff6509,0,0,0,1,1,1)
-  skin.material=skin.material.clone();skin.material.roughness=.42
-  ring(ball,0xff8b23,1,.012).rotation.x=PI/2
+  const ball=group(g),skin=mesh(ball,new T.SphereGeometry(1,56,36),0xff710d)
+  skin.material=skin.material.clone();skin.material.roughness=.31
+  // Wrap the ink around the vinyl so the whole expression squashes with it.
+  const face=group(ball)
+  face.rotation.y=-.18
+  const ink=0x2b1830
+  const surface=(z,y)=>V(Math.sqrt(1-y*y-z*z),y,z)
+  const spot=(c,z,y,w,h,lift=0)=>{
+   const normal=surface(z,y),p=normal.clone().multiplyScalar(1.008+lift)
+   const o=sphere(face,c,p.x,p.y,p.z,.021,h,w)
+   o.quaternion.setFromUnitVectors(V(1,0,0),normal)
+  }
+  const stroke=(color,r,points)=>mesh(face,new T.TubeGeometry(new T.CatmullRomCurve3(points),32,r,8),color)
   for(const s of sides){
    const grip=group(ball);grip.position.set(.39,.84,s*.29);grip.rotation.z=-.34
-   bar(grip,0xff7211,.074,V(),V(0,.37))
-   sphere(grip,0xff8c1a,0,.37,0,.091,.087,.091)
-   sphere(ball,black,.968,.12,s*.196,.028,.088,.049)
+   bar(grip,0xff7410,.078,V(),V(0,.37))
+   sphere(grip,0xff871c,0,.37,0,.105,.114,.105)
+   sphere(grip,0xfc6407,0,.03,0,.149,.074,.135)
+   for(let j=1;j<=4;j++)ring(grip,0xff9128,.079,.007,0,.09+j*.04).rotation.x=PI/2
+   spot(ink,s*.233,.137,.077,.153)
+   spot(0xfff4ce,s*.233+.018,.193,.026,.04,.021)
+   spot(0xf64920,s*.445,-.095,.095,.055)
+   stroke(ink,.029,[surface(s*.452,-.099),surface(s*.41,-.06),surface(s*.344,-.045)])
   }
-  const grin=mesh(ball,new T.TorusGeometry(.26,.021,8,24,PI),black,.975,-.035,0)
-  grin.rotation.set(0,PI/2,PI)
+  stroke(ink,.043,Array.from({length:21},(_,i)=>{
+   const u=i/10-1
+   return surface(.405*u,-.384+.313*u*u)
+  }))
   draw=q=>{
    ball.position.copy(q.ball)
    ball.scale.set(q.rad,q.ry,q.rad).multiplyScalar(ease(.85,2.12,q.age))
   }
  }
  if(key==='sack'){
-  // Corrugated cloth rings share vertices. A woven canvas texture follows
-  // the changing silhouette and the rolled lip stays at both hoof targets.
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=128
+  // The weave, seams and grain merchant's stamp share the moving cloth UVs.
+  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512
   const ctx=canvas.getContext('2d')
-  ctx.fillStyle='#c89e65';ctx.fillRect(0,0,128,128)
-  for(let i=0;i<128;i+=4)for(let j=0;j<128;j+=4){
-   ctx.fillStyle=(i+j)%8?'#ad824f':'#dbb986'
-   ctx.fillRect(i,j,3,3)
+  let seed=428
+  const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  ctx.fillStyle='#c19864';ctx.fillRect(0,0,1024,512)
+  for(let i=0;i<1024;i+=4){
+   ctx.fillStyle='rgba(255,226,173,'+(.1+.23*noise())+')'
+   ctx.fillRect(i,0,2,512)
+   ctx.fillStyle='rgba(70,36,14,'+(.07+.12*noise())+')'
+   ctx.fillRect(i+2,0,1,512)
   }
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
-  map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(6,3)
-  const n=40,m=22,geo=new T.PlaneGeometry(1,1,n,m),cloth=mesh(g,geo,0xffffff)
-  cloth.material=new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:1})
-  cloth.frustumCulled=false
-  const rim=ring(g,0xb28750,1,.065);rim.rotation.x=PI/2
-  draw=q=>{
-   const f=ease(.75,2.24,q.age),attr=geo.attributes.position
-   const a=fore(0),b=fore(1),mid=a.clone().lerp(b,.5)
-   const floor=q.floor,top=mix(floor,mid.y-.045,f)
-   const width=.56*f
-   rim.scale.set(.52*f,width,f);rim.position.set(mid.x-.27*f,top,mid.z)
-   for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
-    const u=j/m,v=tau*i/n,h=sin(PI*u)
-    const ripple=.029*sin(11*v+6*u)+(.035+.021*q.squash)*sin(24*u+2*sin(v)+q.a)
-    const r=(.54+h*(.085+.075*q.lift+ripple))*ease(0,.105,u)*f
-    attr.setXYZ(j*(n+1)+i,rim.position.x-.06*(1-u)+r*cos(v),mix(floor,top,u)+.036*h*sin(4*v+q.a),mid.z+r*sin(v))
+  for(let j=0;j<512;j+=5){
+   ctx.fillStyle='rgba(83,49,17,'+(.1+.15*noise())+')';ctx.fillRect(0,j,1024,1)
+   for(let i=(j%2)*4;i<1024;i+=8){
+    ctx.fillStyle=noise()>.35?'#f2d69e80':'#61391145';ctx.fillRect(i,j+1,4,2)
    }
-   attr.needsUpdate=true;geo.computeVertexNormals()
+  }
+  for(const x of [0,512,1024]){
+   ctx.fillStyle='#5c301c99';ctx.fillRect(x-5,0,10,512)
+   for(let j=0;j<512;j+=11){
+    ctx.fillStyle='#fae4ab';ctx.fillRect(x-7,j,14,3)
+   }
+  }
+  for(const y of [72,417]){
+   ctx.fillStyle='#91251db3';ctx.fillRect(0,y,1024,12);ctx.fillRect(0,y+17,1024,4)
+  }
+  for(const x of [256,768]){
+   ctx.save();ctx.translate(x,247);ctx.scale(.71,1)
+   ctx.lineWidth=7;ctx.strokeStyle=ctx.fillStyle='#57321aba'
+   ctx.beginPath();ctx.arc(0,0,99,0,tau);ctx.stroke()
+   ctx.fillRect(-4,-59,8,135)
+   for(const s of sides)for(let i=0;i<4;i++){
+    ctx.beginPath();ctx.ellipse(23*s,39-i*29,26,10,-s*.63,0,tau);ctx.fill()
+   }
+   ctx.restore()
+  }
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.flipY=false
+  const n=64,m=42,geo=new T.PlaneGeometry(1,1,n,m),cloth=mesh(g,geo,0xffffff)
+  cloth.material=new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:1,bumpMap:map,bumpScale:.002})
+  cloth.frustumCulled=false
+  const rim=mesh(g,new T.PlaneGeometry(1,1,n,10),0xb78a54)
+  rim.material.side=T.DoubleSide;rim.frustumCulled=false
+  // Precompute the angular folds. Pull the lip up at each hand and let
+  // the unsupported portions sag. The bottom lags the upper rim in flight.
+  const angles=Array.from({length:n+1},(_,i)=>{
+   const v=tau*i/n,c=cos(v),s=sin(v)
+   return {v,c,s,pinch:Math.exp(-14*(c-.45)**2),fold:.028*sin(9*v)+.021*cos(13*v)}
+  })
+  draw=q=>{
+   const f=ease(.75,2.24,q.age),attr=geo.attributes.position,edge=rim.geometry.attributes.position
+   const a=fore(0),b=fore(1),mid=a.clone().lerp(b,.5)
+   const floor=q.floor,cx=mid.x-.249*f
+   for(const [i,{v,c,s,pinch,fold}] of angles.entries()){
+    const top=mix(floor,mid.y-.115+.102*pinch+.021*sin(5*v),f)
+    const cuff=.53+fold-.012*pinch
+    for(let j=0;j<=m;j++){
+     const u=j/m,h=sin(PI*u),low=1-u
+     const creases=(.05+.042*q.squash)*sin(15*u+2.3*s+1.6*cos(3*v)+.58*sin(q.a))+
+      .025*sin(28*u-3*c+q.a)+.023*sin(7*v+4*u)
+     const r=(cuff+.089*low+.057*q.lift*h+h*creases+.029*low*cos(4*v))*f
+     const base=Math.min(1,u/.174),round=Math.sqrt(base*(2-base))
+     const x=cx-low*(.093+.072*sin(q.a))*f+r*round*c
+     const z=mid.z+r*round*s*(1+.043*h*cos(4*v))
+     attr.setXYZ(j*(n+1)+i,x,mix(floor,top,u)+.028*h*sin(4*v+q.a),z)
+    }
+    for(let j=0;j<=10;j++){
+     const w=tau*j/10,r=(cuff+.038*cos(w))*f
+     edge.setXYZ(j*(n+1)+i,cx+r*c,top+.048*sin(w)*f,mid.z+r*s)
+    }
+   }
+   for(const o of [cloth,rim]){
+    o.geometry.attributes.position.needsUpdate=true
+    o.geometry.computeVertexNormals()
+   }
   }
  }
  if(key==='disco'){
@@ -95,6 +159,17 @@ function sportsRig(key,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains}){
    bar(p,0x7334bb,.131,V(-.05,-.055),V(-.05,.127))
    for(const y of [.07,.12])bar(p,brass,.139,V(-.05,y),V(-.05,y+.025))
    for(let i=0;i<4;i++)bar(p,cream,.011,V(.01+i*.036,.073-i*.009,-.092),V(.018+i*.036,.073-i*.009,.092))
+   for(const x of [-.16,.16])bar(p,0xbbc6cc,.031,V(x,-.201,-.139),V(x,-.201,.139))
+   const star=new T.Shape()
+   for(let j=0;j<10;j++){
+    const r=j%2?.036:.078,a=j*PI/5
+    star[j?'lineTo':'moveTo'](r*sin(a),r*cos(a))
+   }
+   star.closePath()
+   for(const z of [-.134,.134]){
+    const patch=mesh(p,new T.ShapeGeometry(star),brass,-.045,-.012,z)
+    if(z<0)patch.rotation.y=PI
+   }
    for(const x of [-.16,.16])for(const z of [-.13,.13]){
     const w=group(p);w.position.set(x,-.201,z)
     bar(w,0xff3689,.088,V(0,0,-.044),V(0,0,.044))
@@ -112,38 +187,115 @@ function sportsRig(key,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains}){
  }
  if(key==='rowing'){
   const hull=group(g)
-  // Bow and stern taper through bevelled strakes.
-  const section=(u,j)=>V(2.18*u,.108+.123*j+.19*u**4,(.44+.066*j)*(1-.86*u**4))
-  for(const s of sides)for(let j=0;j<5;j++)for(let i=0;i<16;i++){
-   const a=section(i/8-1,j),b=section((i+1)/8-1,j)
-   a.z*=s;b.z*=s
-   const o=block(hull,j===4?oak:j%2?0x81401e:wood,0,0,0,a.distanceTo(b)+.022,j===4?.075:.142,.077)
-   o.position.lerpVectors(a,b,.5);o.quaternion.setFromUnitVectors(V(1,0,0),b.sub(a).normalize())
-   if(i%2===0&&j===3)sphere(hull,brass,o.position.x,o.position.y,o.position.z+.045*s,.019,.019,.019)
+  const mahogany=0x703415,honey=0xd6924e,paint=0x15494b
+  // One continuous planked skin from the broad transom to the raked stem.
+  // Beam varies with height to form the rounded bilges and flared gunwale.
+  const section=(u,h,s)=>{
+   const beam=(1-.43*u*u-.29*u**4-.252*u**5)*(.15+.61*Math.sqrt(h))
+   const rise=(.152+.069*u)*u**4
+   return V(u*(1.95+.275*h),.048+.57*h+rise,s*beam)
   }
-  for(let i=-10;i<=10;i++)block(hull,wood,i*.2,.133+.17*(i/10)**4,0,.21,.093,.91*(1-.87*(i/10)**4))
-  for(const x of [-1.49,.54])block(hull,oak,x,.49,0,.35,.095,1.19)
-  for(const s of sides)block(hull,wood,2.17*s,.51,0,.075,.58,.234)
+  const curve=(points,r,c)=>mesh(hull,new T.TubeGeometry(new T.CatmullRomCurve3(points),Math.max(10,points.length),r,8),c)
+  const grain=document.createElement('canvas');grain.width=1024;grain.height=256
+  const ctx=grain.getContext('2d')
+  ctx.fillStyle='#ffebd9';ctx.fillRect(0,0,1024,256)
+  for(let i=0;i<236;i++){
+   ctx.strokeStyle=i%3?'#692e0c29':'#fffce976'
+   ctx.lineWidth=.45+.65*(1+sin(i*38));ctx.beginPath()
+   for(let j=0;j<=64;j++)ctx.lineTo(16*j,i*1.12+2.7*sin(j*.19+i*.06)+.86*cos(i*3+j*.38))
+   ctx.stroke()
+  }
+  const map=new T.CanvasTexture(grain);map.colorSpace=T.SRGBColorSpace
+  const varnish=new Map()
+  function timber(o){
+   const key=o.material.color.getHex()
+   if(!varnish.has(key))varnish.set(key,new T.MeshStandardMaterial({color:key,map,roughness:.43,side:T.DoubleSide}))
+   o.material=varnish.get(key)
+   return o
+  }
+  function surface(cols,rows,point,color){
+   const geo=new T.PlaneGeometry(1,1,cols,rows),attr=geo.attributes.position
+   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    const p=point(i/cols,j/rows)
+    attr.setXYZ(j*(cols+1)+i,p.x,p.y,p.z)
+   }
+   geo.computeVertexNormals()
+   return timber(mesh(hull,geo,color))
+  }
+  const heights=[0,.23,.42,.60,.775,.95,1],tones=[paint,0x874120,0xa25125,0xc17538,0x974419,cream]
+  for(const s of sides){
+   const rail=(h,r,c)=>curve(Array.from({length:45},(_,i)=>section(i/22-1,h,s)),r,c)
+   for(let j=0;j<tones.length;j++){
+    const h=heights[j]
+    surface(44,4,(u,v)=>section(2*u-1,mix(h,heights[j+1],v),s),tones[j])
+    if(j)rail(h,j===1?.016:.009,j===1?cream:mahogany)
+   }
+   rail(1,.043,honey)
+   for(let i=-4;i<=4;i++){
+    const u=i/5
+    const p=section(u,.855,s)
+    sphere(hull,brass,p.x,p.y,p.z,.021,.021,.021)
+    curve(Array.from({length:9},(_,j)=>section(u,.16+.82*j/8,s*.951)),.023,mahogany)
+   }
+  }
+  for(const u of [-1,1]){
+   surface(8,14,(a,h)=>section(u,h,2*a-1),mahogany)
+   bar(hull,honey,.039,section(u,1,-1),section(u,1,1))
+  }
+  curve(Array.from({length:15},(_,i)=>section(1,i/14,0)),.042,wood)
+  surface(44,1,(u,v)=>section(u*2-1,0,2*v-1),paint)
+  for(let j=0;j<7;j++)surface(32,1,(u,v)=>{
+   const p=section((u*2-1)*.965,.166,(j+.035+.93*v)*2/7-1)
+   p.y+=.023;return p
+  },j%2?oak:honey)
+  for(const x of [-1.49,.54]){
+   const w=2*section(x/2.18,.8,1).z
+   timber(block(hull,honey,x,.49,0,.36,.095,w))
+   for(const s of sides)block(hull,mahogany,x,.306,s*w*.33,.16,.32,.052)
+  }
+  surface(12,1,(u,v)=>section(.707+.29*u,.975,v*2-1),honey)
+  const cleat=section(.817,1,0)
+  bar(hull,brass,.035,cleat,cleat.clone().add(V(0,.094)))
+  bar(hull,brass,.024,cleat.clone().add(V(-.106,.09)),cleat.clone().add(V(.106,.09)))
+  for(let i=0;i<3;i++)ring(hull,cream,.117+i*.017,.014,cleat.x-.13,cleat.y-.01+i*.024,0).rotation.x=PI/2
   const oars=sides.map(s=>{
-   const shaft=bar(hull,oak,.034,V(),up),blade=block(hull,wood,0,0,0,.177,1,.056)
-   ring(hull,brass,.068,.016,-.18,.703,s*.72)
+   const oar=group(hull)
+   timber(bar(oar,honey,.033,V(0,-.65),V(0,1.045)))
+   bar(oar,mahogany,.046,V(0,-.68),V(0,-.45))
+   bar(oar,black,.041,V(0,-.117),V(0,.107))
+   for(const y of [-.123,.11])bar(oar,brass,.047,V(0,y-.014),V(0,y+.014))
+   // Blade outline tapers into the loom and has a painted tip.
+   const outline=new T.Shape()
+   outline.moveTo(-.024,.76);outline.quadraticCurveTo(-.133,.93,-.13,1.205)
+   outline.quadraticCurveTo(-.13,1.29,0,1.29)
+   outline.quadraticCurveTo(.13,1.29,.13,1.205)
+   outline.quadraticCurveTo(.133,.93,.024,.76);outline.closePath()
+   mesh(oar,new T.ExtrudeGeometry(outline,{depth:.022,bevelThickness:.007,bevelSize:.007,bevelSegments:2}),oak,0,0,-.011)
+   for(const y of [1.129,1.185])block(oar,y>1.15?paint:cream,0,y,0,.266,y>1.15?.069:.024,.039)
+   oar.position.set(-.18,.703,s*.72)
+   bar(hull,brass,.027,V(-.18,.59,s*.72),oar.position)
+   ring(hull,brass,.067,.016,-.18,.703,s*.72)
    const dust=Array.from({length:7},()=>{
     const d=sphere(hull,0xc1a071,0,0,0,.1,.08,.1)
     d.material=d.material.clone();d.material.transparent=true;d.material.depthWrite=false;return d
    })
-   return {shaft,blade,dust}
+   return {oar,dust}
   })
   const horn=group(g)
   bar(horn,black,.023,V(),V(0,.135))
-  const cone=mesh(horn,new T.CylinderGeometry(.14,.04,.34,24),cream,.099,.14,0)
+  const cone=mesh(horn,new T.CylinderGeometry(.14,.04,.34,24,1,true),cream,.099,.14,0)
   cone.rotation.z=-PI/2
+  cone.material=cone.material.clone();cone.material.side=T.DoubleSide
+  bar(horn,red,.046,V(-.112,.14),V(-.061,.14))
   ring(horn,red,.14,.022,.27,.14,0).rotation.y=PI/2
   draw=q=>{
    hull.scale.setScalar(ease(.63,1.98,q.age))
-   for(const [i,{shaft,blade,dust}] of oars.entries()){
+   for(const [i,{oar,dust}] of oars.entries()){
     const s=sides[i],pin=V(-.18,.703,s*.72),hand=q.hands[i]
     const tip=pin.clone().addScaledVector(pin.clone().sub(hand).normalize(),1.29)
-    link(shaft,hand,tip);link(blade,pin.clone().lerp(tip,.68),tip)
+    const axis=tip.clone().sub(pin).normalize()
+    oar.quaternion.setFromUnitVectors(up,axis)
+    oar.rotateY(s*.93*ease(.12,.42,tip.y))
     dust.forEach((d,j)=>{
      const u=(j/7+q.phase*4)%1
      d.position.copy(tip).add(V(-u*.79,.06+.1*u,s*.12*sin(j*6)))
