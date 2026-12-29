@@ -26,7 +26,7 @@ const wardrobeExamples=[
  ['Zorro & Zorro',{...flatKit,headwear:'cordobes',face:'mask',neck:'none',torso:'base',legs:'charcoal',waist:'sash',back:'mantle',
   primary:'#16141b',accent:'#be182e',horseHead:'cordobes',horseEyes:'mask',horseBody:'monogram',coat:'1'}],
  ['Mounted Police',{...flatKit,headwear:'peaked',face:'none',neck:'none',torso:'uniform',hands:'white',legs:'charcoal',waist:'belt',
-  primary:'#142540',accent:'#f3c464',horseHead:'checks',horseNeck:'checks',horseSaddle:'lights',coat:'1'}],
+  primary:'#142540',accent:'#f3c464',horseHead:'peaked',horseNeck:'checks',horseSaddle:'lights',coat:'1'}],
  ['Parade uniform',wardrobeBase],
  ['Base layers',{...wardrobeBase,headwear:'none',face:'none',neck:'none',torso:'base',back:'none',
   waist:'none',accessory:'none',hands:'black',feet:'black',primary:'#e4e6dc',accent:'#394454',

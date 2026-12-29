@@ -1,6 +1,6 @@
 // Costume Lab. Slot IDs are serialized in presets, labels are display-only.
 const horseWardrobeSlots={
- horseHead:{top:'Top hat',cordobes:'Córdoba hat',checks:'Checked browband',none:'None',bonnet:'Ear bonnet'},
+ horseHead:{peaked:'Police cap',top:'Top hat',cordobes:'Córdoba hat',checks:'Checked browband',none:'None',bonnet:'Ear bonnet'},
  horseEyes:{mask:'Domino mask',none:'None',blinkers:'Racing blinkers'},
  horseNeck:{bib:'Tuxedo',checks:'Police checks',none:'None',collar:'Breast collar'},
  horseBody:{monogram:'Gold Z',none:'None',quarter:'Quarter sheet'},
@@ -266,6 +266,34 @@ function createHorseWardrobe(T,{root,saddle}){
   add(crown,new T.CylinderGeometry(tall?.109:.081,.089,height,48),fabric,0,height/2)
   add(crown,new T.CylinderGeometry(tall?.095:.09,.092,.025,48),braid,0,.022)
  }
+ // Low service cap between the ears, with a curved patent peak.
+ const patrol=hats.peaked=group(extras,'Mounted police cap')
+ patrol.position.set(.765,.851,-.064)
+ patrol.rotation.z=-.075
+ const capBody=group(patrol,'Oval crown')
+ capBody.scale.z=.75
+ add(capBody,new T.CylinderGeometry(.103,.102,.047,48),black,0,.021)
+ add(capBody,new T.CylinderGeometry(.139,.102,.052,48),fabric,0,.068)
+ add(capBody,new T.CylinderGeometry(.134,.14,.012,48),fabric,0,.099)
+ const bandCloth=mat(0xffffff)
+ bandCloth.vertexColors=true
+ const strip=new T.CylinderGeometry(.104,.104,.032,40,2,true)
+ const checks=strip.toNonIndexed()
+ strip.dispose()
+ const colors=[]
+ for(let i=0;i<80;i++){
+  const dye=(i+Math.floor(i/40))%2?white.color:black.color
+  for(let v=0;v<6;v++)colors.push(dye.r,dye.g,dye.b)
+ }
+ checks.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ add(capBody,checks,bandCloth,0,.023)
+ panel(patrol,horseWardrobeGrid(32,5,(u,v)=>{
+  const a=(u-.5)*PI
+  return [V((.093+.085*v)*cos(a),.008-.032*v*cos(a)-.018*sin(a)**2,(.072+.013*v)*sin(a))]
+ }),black)
+ const badge=add(patrol,new T.OctahedronGeometry(.028),brass,.129,.075)
+ badge.scale.set(.36,1.08,.87);badge.rotation.z=-.50
+ for(const side of [-1,1])add(patrol,new T.SphereGeometry(.008,10,8),brass,.032,.006,.075*side)
  const band=group(extras,'Checks'),domino=group(extras,'Mask')
  for(let i=0;i<16;i++)for(let j=0;j<2;j++){
   const a=(i-7.5)*.178
