@@ -253,10 +253,18 @@ function createHorseWardrobe(T,{root,saddle}){
  const white=mat(0xfffaf0),black=mat(0x17151b,.42)
  for(const id of ['top','cordobes']){
   const tall=id==='top',g=hats[id]=group(extras,id)
-  g.position.set(.769,.911,-.06);g.rotation.z=-.14
-  add(g,new T.CylinderGeometry(tall?.165:.21,tall?.166:.212,.012,48),fabric)
-  add(g,new T.CylinderGeometry(tall?.134:.09,.104,tall?.251:.09,48),fabric,0,tall?.127:.046)
-  add(g,new T.CylinderGeometry(.111,.108,.03,48),braid,0,.024)
+  // Seat the brim across the poll. Set the crown back and taper its
+  // width between the two animated ears, leaving their tips exposed.
+  g.position.set(.753,.858,-.061)
+  g.rotation.z=.052
+  const brim=add(g,new T.CylinderGeometry(tall?.139:.188,tall?.141:.19,.01,56),fabric)
+  brim.scale.z=.93
+  const crown=group(g,'Fitted crown')
+  crown.position.set(-.036,0,0)
+  crown.scale.z=.71
+  const height=tall?.217:.083
+  add(crown,new T.CylinderGeometry(tall?.109:.081,.089,height,48),fabric,0,height/2)
+  add(crown,new T.CylinderGeometry(tall?.095:.09,.092,.025,48),braid,0,.022)
  }
  const band=group(extras,'Checks'),domino=group(extras,'Mask')
  for(let i=0;i<16;i++)for(let j=0;j<2;j++){
