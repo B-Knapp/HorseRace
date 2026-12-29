@@ -47,17 +47,107 @@ function makeFoliageTexture(T,detailed=false){
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
  return tex
 }
+// The inner ellipse clears the oval and the camera sites even around the
+// bends. Use the same surface sampler for every distant copse and field.
+function downlandPoint(u,v){
+ const a=2*Math.PI*((u%1+1)%1),r=220*v
+ const first=Math.sin(Math.PI*Math.min(1,v*2.05))
+ const crest=parkRidge(0,u)*.48+9+3*Math.sin(a*5)
+ const high=parkRidge(2,u)*.73+12
+ const y=first*crest+Math.max(0,Math.sin(Math.PI*(v-.19)/.93))*high
+ return [(255+r*.82)*Math.cos(a),y,(140+r)*Math.sin(a)]
+}
+function meadowAtlas(T){
+ const c=document.createElement('canvas'),w=c.width=2048,h=c.height=384
+ const ctx=c.getContext('2d'),rand=sceneryRandom(65050)
+ const fields=['#889755','#7a944e','#819944','#acaa59','#aec17a','#a6a257','#778d49','#96ae65','#b6a962','#8ea861']
+ ctx.fillStyle='#788e48';ctx.fillRect(0,0,w,h)
+ // Build a shared jittered grid. Thin headlands, clipped furrows and
+ // old hedgerows follow the actual boundaries instead of terrain triangles.
+ const cols=32,rows=7,knots=[]
+ for(let j=0;j<=rows;j++){
+  const strip=[]
+  for(let i=0;i<cols;i++){
+   const x=(i+.65*(rand()-.5)+.31*Math.sin(j*2+i*.48))*w/cols
+   const y=(j+(j===0||j===rows?0:.55*(rand()-.5)))*h/rows
+   strip.push([x,y])
+  }
+  strip.push([strip[0][0]+w,strip[0][1]]);knots.push(strip)
+ }
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  const [x,y]=knots[j][i],path=[knots[j][i],knots[j][i+1],knots[j+1][i+1],knots[j+1][i]]
+  const base=fields[Math.floor(rand()*fields.length)],tilt=(rand()-.5)*.5
+  const track=rand()<.11,trees=rand()<.33,across=rand()<.5
+  for(const dx of (i===0?[0,w]:i===cols-1?[0,-w]:[0])){
+   ctx.save();ctx.translate(dx,0)
+   ctx.beginPath();ctx.moveTo(x,y)
+   for(let k=1;k<4;k++)ctx.lineTo(...path[k])
+   ctx.closePath();ctx.fillStyle=base;ctx.fill()
+   ctx.save();ctx.clip();ctx.translate(x,y);ctx.rotate(tilt)
+   ctx.fillStyle='rgba(48,67,33,.105)'
+   for(let n=-100;n<185;n+=6){
+    if(across)ctx.fillRect(-100,n,285,2)
+    else ctx.fillRect(n,-100,2,285)
+   }
+   ctx.restore()
+   ctx.strokeStyle='rgba(45,60,30,.18)';ctx.lineWidth=4;ctx.stroke()
+   ctx.strokeStyle=track?'#c6b98a':'#475f32';ctx.lineWidth=track?1.6:1;ctx.stroke()
+   if(trees){
+    ctx.fillStyle='#354e31'
+    for(let n=0;n<18;n++){
+     const t=n/18
+     ctx.beginPath();ctx.arc(x+(path[1][0]-x)*t,y+(path[1][1]-y)*t,1+.85*Math.sin(4*n+i),0,2*Math.PI);ctx.fill()
+    }
+   }
+   ctx.restore()
+  }
+ }
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+ map.wrapS=T.RepeatWrapping;map.anisotropy=4
+ return map
+}
+function addDownland(T,scene){
+ const vertices=[],uv=[],tint=[],idx=[],nx=384,ny=20
+ for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+  const u=i/nx,v=j/ny,k=vertices.length/3
+  const [x,y,z]=downlandPoint(u,v)
+  vertices.push(x,y-(j===0?.23:0),z);uv.push(u,1-v)
+  const light=.86+.11*Math.sin(36*Math.PI*u+6*v)
+  tint.push(light*(1-.41*v),light*(1-.29*v),light*(1+.042*v))
+  if(i<nx&&j<ny)idx.push(k,k+1,k+nx+1,k+1,k+nx+2,k+nx+1)
+ }
+ const geo=new T.BufferGeometry()
+ geo.setIndex(idx);geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals()
+ const mat=new T.MeshLambertMaterial({vertexColors:true,map:meadowAtlas(T),side:T.DoubleSide})
+ scene.add(new T.Mesh(geo,mat))
+}
 function woodlandLayout(modern=false){
  const rand=sceneryRandom(41917),trees=[]
  // Nearer trees are irregular copses, not a uniform ring. Keep all
  // scenery beyond the camera mounts, race rails and grandstand.
  for(let i=0;i<134;i++){
-  const m=(i*LAP/134+(rand()-.5)*8+LAP)%LAP,lane=46+rand()*25
+  const spacing=i*LAP/134
+  // Group trees into groves, with windows onto the arable slopes.
+  const drift=modern?8.4*Math.sin(spacing*2*Math.PI*11/LAP):0
+  const m=(spacing+drift+(rand()-.5)*8+LAP)%LAP,lane=46+rand()*25
   const [x,z]=track(m,lane)
   if(z>R+26&&Math.abs(x)<85&&z<R+53)continue
   if(modern&&((z>R+30&&z<R+64&&Math.abs(x)<111)||(z<-R-35&&z>-R-62&&(Math.abs(x+52)<25||Math.abs(x-38)<22))))continue
   const scale=.68+rand()*.7
   trees.push({x,z,scale,kind:rand()>.64?'tall':'broad',seed:Math.floor(rand()*1e9),far:false})
+ }
+ if(modern){
+  for(let i=0;i<28;i++){
+   const u=(i+rand())/28,v=.09+.54*rand()
+   const n=3+Math.floor(7*rand()),tall=rand()<.31
+   for(let j=0;j<n;j++){
+    const [x,y,z]=downlandPoint(u+(j-n/2)*.004,v+.047*(rand()-.5))
+    trees.push({x,y:y-.6,z,scale:.61+rand()*.69,kind:tall?'tall':'broad',seed:Math.floor(rand()*1e9),far:true})
+   }
+  }
+  return trees
  }
  for(let i=0;i<92;i++){
   const m=i*LAP/92+(rand()-.5)*12,[x,z]=track(m,88+rand()*48)
@@ -66,10 +156,35 @@ function woodlandLayout(modern=false){
  return trees
 }
 function addWoodland(T,scene,modern=false){
- const trees=woodlandLayout(modern),leaves=[],branches=[],shadows=[]
- const stem=new T.CylinderGeometry(.32,.5,1,modern?11:8),leaf=new T.PlaneGeometry(1,1)
- const leafTex=makeFoliageTexture(T,modern)
+ const tex=makeFoliageTexture(T,modern)
+ plantWoodland(T,scene,woodlandLayout(modern),modern,tex)
+ if(!modern)return
+ // Keep the paddock trees out of the race director's low infield views.
+ const shade=scene.userData.paradeTrees=new T.Group()
+ shade.visible=false;scene.add(shade)
+ const layout=[[-55,17],[-44,18],[-15,16],[-5,18],[7,16],[35,17],[45,15]]
+ plantWoodland(T,shade,layout.map(([x,z],i)=>({
+  x,z,scale:.85+venueHash(i,0,311)*.32,kind:'broad',seed:4169+396*i,ring:true
+ })),true,tex)
+}
+function plantWoodland(T,scene,trees,modern,leafTex){
+ const leaves=[],branches=[],shadows=[]
+ const stem=new T.CylinderGeometry(.32,.5,1,modern?9:8,1,modern),leaf=new T.PlaneGeometry(1,1)
  const branchMat=new T.MeshStandardMaterial({color:0x76634b,roughness:1})
+ if(trees[0]?.ring){
+  // Branch UVs run lengthwise. Taper the fissures to avoid bands on roots.
+  const bark=document.createElement('canvas');bark.width=bark.height=256
+  const c=bark.getContext('2d'),rand=sceneryRandom(4697)
+  c.fillStyle='#877462';c.fillRect(0,0,256,256)
+  for(let i=0;i<1350;i++){
+   const x=rand()*256,y=rand()*300-44,h=7+rand()*38
+   c.strokeStyle=i%3?'rgba(54,41,36,.33)':'rgba(225,207,171,.46)'
+   c.lineWidth=.4+rand()*2.3
+   c.beginPath();c.moveTo(x,y);c.lineTo(x+rand()*5-2.5,y+h*.6);c.lineTo(x+rand()*6-3,y+h);c.stroke()
+  }
+  branchMat.map=new T.CanvasTexture(bark);branchMat.map.colorSpace=T.SRGBColorSpace
+  branchMat.color.setHex(0xffffff)
+ }
  const leafMat=new T.MeshLambertMaterial({map:leafTex,side:T.DoubleSide,alphaTest:.42,color:0xffffff})
  const v=new T.Vector3(),up=new T.Vector3(0,1,0),dummy=new T.Object3D(),color=new T.Color()
  function branch(x1,y1,z1,x2,y2,z2,r){
@@ -78,44 +193,55 @@ function addWoodland(T,scene,modern=false){
   branches.push(dummy.matrix.clone())
  }
  for(const tree of trees){
-  const {x,z,scale,kind,seed,far}=tree,rand=sceneryRandom(seed),tall=kind==='tall'
-  const h=(tall?12.5:9.5)*scale,r=(tall?2.9:4.25)*scale,base=h*.26
+  const {x,y=0,z,scale,kind,seed,far,ring}=tree,rand=sceneryRandom(seed),tall=kind==='tall'
+  const poplar=modern&&tall
+  const h=(poplar?15.8:tall?12.5:9.5)*scale,r=(poplar?1.7:tall?2.9:4.25)*scale,base=h*(ring?.36:.26)
+  const tone=modern?venueHash(seed,0,12):0
   const dx=(rand()-.5)*scale,dz=(rand()-.5)*scale
-  branch(x,0,z,x+dx,h*.57,z+dz,.33*scale)
-  branch(x+dx,h*.57,z+dz,x+dx*1.4,h*.85,z+dz*1.4,.18*scale)
+  branch(x,y,z,x+dx,y+h*.57,z+dz,.33*scale)
+  if(ring){
+   // Broad roots and bark seams anchor the close trees to the paddock.
+   for(let j=0;j<9;j++){
+    const a=j*2.39996,d=.48+venueHash(seed,j,47)*.28
+    branch(x+d*Math.cos(a),-.08,z+d*Math.sin(a),x+dx*.16,y+.89,z+dz*.16,.14*scale)
+   }
+  }
+  branch(x+dx,y+h*.57,z+dz,x+dx*1.4,y+h*.85,z+dz*1.4,.18*scale)
   // Branches grow into distinct foliage masses with varied height & width.
-  const clusters=far?6:modern?13:10
+  const clusters=far?(modern?5:6):ring?16:modern?12:10
   for(let j=0;j<clusters;j++){
    const a=j*2.399963+rand()*.75,level=j/(clusters-1)
    const radius=r*(.25+.65*Math.sin(level*Math.PI))*(.65+rand()*.45)
    const cx=x+Math.cos(a)*radius+dx,cz=z+Math.sin(a)*radius+dz
-   const cy=base+(h-base)*(.16+level*.78)+(rand()-.5)*scale
-   branch(x+dx,h*(.30+.29*level),z+dz,cx,cy,cz,.075*scale*(1-level*.3))
+   const cy=y+base+(h-base)*(.16+level*.78)+(rand()-.5)*scale
+   if(!far||!modern)branch(x+dx,y+h*(.30+.29*level),z+dz,cx,cy,cz,(ring?.117:.075)*scale*(1-level*.3))
    const size=scale*(tall?4.05:4.95)*(1-level*.3)*(0.8+rand()*.4)
    // Crossed cards point in multiple directions, including overhead.
-   const cards=far?3:modern?6:5,spin=rand()*Math.PI
+   const cards=far?3:ring?7:5,spin=rand()*Math.PI
    for(let k=0;k<cards;k++){
     const angle=spin+k*Math.PI/cards
     dummy.position.set(cx+(rand()-.5)*size*.31,cy+(rand()-.5)*size*.25,cz+(rand()-.5)*size*.31)
     dummy.rotation.set(k===cards-1?Math.PI*.42:(rand()-.5)*.9,angle,(rand()-.5)*.5)
-    dummy.scale.set(size*(.88+rand()*.27),size*(.82+rand()*.35),1);dummy.updateMatrix()
+    dummy.scale.set(size*(.88+rand()*.27)*(poplar?.72:1),size*(.82+rand()*.35)*(poplar?1.46:1),1);dummy.updateMatrix()
     color.setRGB(.72+rand()*.17,.84+rand()*.15,.70+rand()*.19)
     if(modern){
-     const lit=.72+.46*level+.17*Math.cos(a-2.5)
+     const lit=(.58+.64*level+.18*Math.cos(a-2.5))*(far?.80:1)
      color.multiplyScalar(lit)
-     color.b*=1.18
-     color.r*=.9+venueHash(seed,0,12)*.4
+     color.b*=poplar?1.48:1.37-.43*tone
+     color.r*=poplar?1.07:.77+.95*tone
+     color.g*=.82+.21*tone
     }
     leaves.push([dummy.matrix.clone(),color.clone()])
    }
   }
-  if(!far)shadows.push([x+1.7*scale,z-1.2*scale,r*2.5,r*1.65])
+  if(!far)shadows.push([x+1.7*scale,z-1.2*scale,r*(modern?3.1:2.5),r*(modern?2.23:1.65)])
  }
  // Dense lower planting breaks up the bare line of trunks. Reuse the
  // canopy texture and batch so the strip camera pays no extra draw calls.
- if(modern)for(const {x,z,scale,seed} of trees){
+ if(modern)for(const {x,z,scale,seed,far,ring} of trees){
+  if(far||ring)continue
   const rand=sceneryRandom(seed+949)
-  for(let j=0;j<8;j++){
+  for(let j=0;j<6;j++){
    const size=(3.1+rand()*3.8)*scale
    dummy.position.set(x+(rand()-.5)*9,rand()*.33*size,z+(rand()-.5)*8)
    dummy.rotation.set(rand()*.62,rand()*Math.PI,rand()*.67)
@@ -170,5 +296,8 @@ function addDistantHills(T,scene){
  scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
 }
 function addScenery(T,scene,modern=false){
- scene.background=makeSky(T);addDistantHills(T,scene);addWoodland(T,scene,modern)
+ scene.background=modern&&typeof makeParkSky==='function'?makeParkSky(T):makeSky(T)
+ if(modern)addDownland(T,scene)
+ else addDistantHills(T,scene)
+ addWoodland(T,scene,modern)
 }

@@ -139,6 +139,7 @@ async function init3(asset){
 
  const preview=lab.update(),presentation=preview?null:broadcastPresentation
  // The lab can inspect any set of silks without changing a betting selection.
+ if(s.userData.paradeTrees)s.userData.paradeTrees.visible=!preview&&['parade','enclosure'].includes(presentation?.kind)
  const portrait=preview&&lab.lane!=null
  gate.pose(t,phase===0,presentation?.kind==='gate'?presentation:null)
  attendants.draw(presentation?.kind==='gate'?presentation:null)
