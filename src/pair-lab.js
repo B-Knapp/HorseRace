@@ -21,7 +21,7 @@ for(const [n,title,base,trim,cloth,hat] of pairSheets){
  horseWardrobeSlots.horseBody[key]=title
  const preset={...flatKit,primary:'#'+base,accent:'#'+trim,headwear:key,horseHead:key,torso:key,horseBody:key,
   neck:n===11?'bow':[9,10].includes(n)?'scarf':'none',face:'none',legs:[1,11,15].includes(n)?'charcoal':'white',
-  back:[2,4,15].includes(n)?'mantle':'none',fabric:n===4?'velvet':[2,7,10,15].includes(n)?'twill':'satin',
+  back:[2,4,8,15].includes(n)?'mantle':'none',fabric:n===4?'velvet':[2,7,10,15].includes(n)?'twill':'satin',
   hands:[4,5,8,9].includes(n)?'white':'black',coat:[3,5,7,11,15].includes(n)?'1':'0'}
  labPairs.set(key,{n,cloth:'#'+cloth,name,preset})
  wardrobeExamples.push([name,preset])
@@ -67,7 +67,10 @@ function fitPairHat(T,parent,horse,scale,keep){
    sheet(m,f,64)
    line(edge,Array.from({length:65},(_,i)=>f(i/64,1)),.005)
   }
-  function crown(m,h){oval(m,cx,.009,0,r,h,r*zr)}
+  function crown(m,h){
+   const dome=mesh(new T.SphereGeometry(1,32,14,0,PI*2,0,PI/2),m,cx,0,0)
+   dome.scale.set(r,h,r*zr)
+  }
   function gems(y){
    for(let j=0;j<10;j++){
     const a=PI*j/5
@@ -160,14 +163,27 @@ function fitPairHat(T,parent,horse,scale,keep){
   }
   if(n===8&&horse){
    for(let j=0;j<72;j++){
-    const a=j*2.4,v=j/71,b=.128+.048*sin(v*PI)
-    const tuft=oval(mat([0x905027,0xb66b2d,0xd19044,0x9c5724][j%4]),-.065-.16*v+.072*cos(a),.036-.345*v,b*sin(a),.076,.126,.058)
+    const a=j*2.4,v=j/71,b=.129+.047*sin(v*PI)
+    const tuft=oval(mat([0x905027,0xb66b2d,0xd19044,0x9c5724][j%4]),-.085-.155*v+.079*cos(a),.021-.338*v,b*sin(a),.065,.096,.051)
     tuft.rotation.z=-.57+.17*sin(a);tuft.rotation.x=.38*cos(a)
    }
+   // Tapered locks follow the ruff, with shorter fibres around the ears.
    for(const s of sides){
-    oval(mat(0xcc853b),-.013,.073,s*.113,.04,.058,.053)
-    oval(leather,.018,.078,s*.117,.021,.036,.035)
+    for(let i=0;i<56;i++){
+     const v=i/56,q=sin(i*16.1),x=-.046-.159*v+.067*q,y=.041-.323*v
+     const tuft=mesh(new T.ConeGeometry(.033,.142+.049*sin(i*11),8),mat([0x945225,0xb56b30,0xe7a94c,0x9c5425][i%4]),
+      x,y,s*(.145+.045*sin(v*PI)+.014*cos(i*3)))
+     tuft.rotation.z=2.67+.23*q;tuft.rotation.x=-s*.24
+    }
+    oval(mat(0xcc853b),.018,.106,s*.135,.04,.058,.053)
+    oval(leather,.048,.112,s*.139,.021,.036,.035)
    }
+  }
+  if(horse&&[9,10].includes(n)){
+   sheet(red,(u,v)=>{
+    const a=(u-.5)*3.6
+    return [-.13+.19*cos(a)-v*.068,-.192+.078*cos(a)-v*(.057+.105*(1-Math.abs(2*u-1))),.169*sin(a)*(1+.19*v)]
+   })
   }
   if(n===9){
    drum(cream,.058,.123,r*1.15,r);drum(red,.008,.011,r+.002)
@@ -266,8 +282,12 @@ function pairFabric(c,w,h,kind,{n,cloth},trim){
    c.fillStyle=n===4?'#372023':'#efc968';c.beginPath();c.arc(x,i,3,0,7);c.fill()
   }
  }
- if(kind==='collar')return
- for(const y of [80,h-80]){
+ if(kind==='apron'&&[9,10,11].includes(n)){
+  c.fillStyle='#b41626'
+  c.beginPath();c.moveTo(0,0);c.lineTo(w,0);c.lineTo(w/2,n===10?h*.85:h*.35);c.fill()
+ }
+ if(kind==='collar'||kind==='apron'&&[3,4,9,10,11].includes(n))return
+ for(const y of kind==='apron'?[h*.48]:[80,h-80]){
   c.save();c.translate(w/2,y);if(y<h/2)c.rotate(Math.PI)
   c.fillStyle=c.strokeStyle='#ffdd89';c.lineWidth=6
   if(n===1){

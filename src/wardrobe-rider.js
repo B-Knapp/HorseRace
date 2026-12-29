@@ -336,9 +336,10 @@ function createRiderWardrobe(T,riderRig){
   for(let j=0,i=0;j<=ny;j++)for(let k=0;k<=nx;k++,i++){
    const u=k/nx*2-1,v=j/ny,a=time*8-v*10
    const fold=.011*sin(14*u+v*.8)+v*.017*sin(a+3*u)
-   const span=(options.back==="mantle"?1.34:1)*((female?.142:.163)+v*.118)
-   cpPos.setXYZ(i,u*span+.03*v*v*sin(a),-.026-.026*u*u-v*(.34-.135*wind)+v*v*(.016+.029*wind)*cos(a+u),
-    -.081+.039*u*u-.075*Math.min(1,v*4)-v*(options.back==='mantle'?.42+.29*wind:.10+.19*wind)+fold)
+   const tails=options.torso==='pair8'
+   const span=(tails?.74:options.back==="mantle"?1.34:1)*((female?.142:.163)+v*.118)
+   cpPos.setXYZ(i,u*span+.03*v*v*sin(a),-.026-.026*u*u-v*(tails?.48-.14*wind:.34-.135*wind)+(tails?.15*v**5*(1-Math.abs(u)):0)+v*v*(.016+.029*wind)*cos(a+u),
+    -.081+.039*u*u-.075*Math.min(1,v*4)-v*(tails?.20+.14*wind:options.back==='mantle'?.42+.29*wind:.10+.19*wind)+fold)
   }
   cpPos.needsUpdate=true;capeGeo.computeVertexNormals()
  }

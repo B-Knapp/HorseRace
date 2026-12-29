@@ -75,6 +75,12 @@ function horseWardrobePanels(T,source){
    return sample(chest,V(.414+.66*z,.30+.75*z,-.02),V(.75*Math.cos(t),-.66*Math.cos(t),Math.sin(t)),.013)
   })
  }
+ if(typeof pairFringe==='function'){
+  cut.mantle=horseWardrobeGrid(44,16,(u,v)=>{
+   const t=(2*u-1)*(1.55+.33*v),z=.268*v-.142
+   return sample(chest,V(.414+.66*z,.30+.75*z,-.02),V(.75*Math.cos(t),-.66*Math.cos(t),Math.sin(t)),.023)
+  })
+ }
  horseWardrobeCuts.set(source,cut)
  return cut
 }
@@ -329,7 +335,7 @@ function createHorseWardrobe(T,{root,saddle}){
  })
  const tassels=millinery?panel(slots.horseBody,pairFringe(panels.quarter),mat(0xffffff)):null
  const redBow=mat(0xc62028)
- const apron=millinery?panel(bib,panels.front,print('apron')):null
+ const apron=millinery?panel(bib,panels.mantle,print('apron')):null
  let palette=''
  function apply(options={}){
   const theme=millinery&&labPairs.get(options.horseBody)
@@ -347,6 +353,7 @@ function createHorseWardrobe(T,{root,saddle}){
    if(tassels.visible)tassels.material.color.set(theme.n===10?'#d49c56':options.accent)
    apron.visible=!!theme;shirt.visible=!theme
    knot.visible=!theme||[9,10,11].includes(theme.n)
+   knot.scale.setScalar(theme?.n===11?1.32:theme?.n===9||theme?.n===10?.68:1)
    for(const child of knot.children)child.material=theme?redBow:black
   }
   const next=[options.primary,options.accent,options.horseNeck,options.horseBody].join('/')
