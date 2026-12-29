@@ -43,11 +43,15 @@ async function init3(asset){
  const modern=courseModern(),[courseAssets,spectatorModels,houndPack,cowboyBoot,incidentModels]=await Promise.all([modern?loadCourseTextures(T,r):{},loadSpectatorPack(T),loadHoundPack(),loadCowboyBoot(),loadIncidentModels(T,asset)])
  const groundStart=s.children.length,grass=modern?addScannedCourseGround(T,s,r,courseAssets):addVenueGround(T,s,r)
  if(incidentModels.sinkhole)incidentModels.sinkCutout=bindIncidentSinkholeGround(T,s.children.slice(groundStart))
+ if(modern)for(const o of s.children.slice(groundStart))o.receiveShadow=true
  // The slit camera sees actual turf, lights and animated racers, not obstructing rails.
  const photoScene=new T.Scene();photoScene.background=s.background.clone()
  for(const obj of [hemi,sun,...s.children.slice(groundStart)]){obj.layers.enable(1);photoScene.add(obj.clone())}
  addScenery(T,s,modern)
- if(modern)addRacecourseRails(T,s,part)
+ if(modern){
+  addRacecourseRails(T,s,part)
+  addCourseVerges(T,s,courseAssets);addTurfMarks(T,s)
+ }
  else for(let side of [-7,7]){
  for(let m=0;m<LAP;m+=4){
  // Leave a service opening on the inside rail so the towable gate can clear the oval.
@@ -69,7 +73,8 @@ async function init3(asset){
  addCourseLandscaping(T,s,part,grass)
  if(modern)addCoursePaths(T,s,courseAssets)
  addPresentationVenue(T,s,part)
- for(let shape of [cube,oval])for(let mat of Object.values(mats)){
+ if(modern)batchParkParts(T,s,cube,oval)
+ else for(let shape of [cube,oval])for(let mat of Object.values(mats)){
  let batch=s.children.filter(o=>o.geometry===shape&&o.material===mat)
  if(batch.length<2)continue
  let inst=new T.InstancedMesh(shape,mat,batch.length)
@@ -80,6 +85,7 @@ async function init3(asset){
  const gate=makeStartingGate(T,s,part),attendants=makeGateAttendants(T,s,part,spectatorModels)
  const horses=makeStable(T,s,part,asset)
  const dust=makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s,houndPack,cowboyBoot,incidentModels)
+ const updateLight=modern?parkLight(T,s,r,sun,hemi,horses):null
  // Precompile only the two UFO groups against the race lighting before playback.
  chaosVisuals.warmUfo(r,cam).catch(error=>console.warn('UFO shader warm-up skipped',error))
  chaosVisuals.warmBoot(r,cam).catch(error=>console.warn('Boot shader warm-up skipped',error))
@@ -171,6 +177,7 @@ async function init3(asset){
  crowd.draw(performance.now()/1000,excitement)
  const gaits=race?.frames?gaitAt.assignments(race):null
  dust.draw(race?.frames,t,cam,panes.main.h*r.getPixelRatio(),(phase===1||phase===3)&&!remaining&&!preview,gaits)
+ updateLight?.(cam)
  // Scissored passes use the same already-posed scene. Restore full viewport
  // before anything else renders (including incremental slit-scan photography).
  if(panes.upper){

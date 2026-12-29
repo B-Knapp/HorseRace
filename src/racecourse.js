@@ -50,16 +50,18 @@ function courseTurfTint(m,u){
  const a=2*Math.PI*(m%LAP)/LAP
  const edge=Math.max(0,(Math.abs(u)-6.9)/1.1)
  const wear=Math.exp(-((u+3.15+.38*Math.sin(7*a))**2)/5)
- const stripe=.92+.095*Math.tanh(5*Math.sin(32*a+.18*u))
- const shade=stripe*(1+.045*Math.cos(11*a+u*.46)+.035*Math.sin(4*a-u*.8)-.24*edge)
- return [shade*(.84+.19*wear),shade*(1.12-.16*wear),shade*(1.04-.11*wear)]
+ const stripe=.91+.108*Math.tanh(8*Math.sin(39*a+.07*u))
+ const patch=.055*Math.sin(17*a+.23*u)*Math.cos(39*a+.92*u)+.046*Math.sin(63*a-.3*u)
+ const scuff=wear*(.68+.31*Math.sin(42*a+u)+.19*Math.cos(71*a-.5*u))
+ const shade=stripe*(1+patch+.035*Math.sin(4*a-u*.8)-.23*edge)
+ return [shade*(.785+.26*scuff),shade*(1.09-.19*scuff),shade*(.95-.18*scuff)]
 }
 function addScannedCourseGround(T,s,renderer,assets){
  if(!assets.grass)return addVenueGround(T,s,renderer)
  const grass=courseRepeat(assets.grass,300,300)
  const ground=new T.Mesh(new T.PlaneGeometry(900,900),new T.MeshStandardMaterial({
   map:grass,normalMap:courseRepeat(assets.normal,300,300),normalScale:new T.Vector2(.27,.27),
-  roughnessMap:courseRepeat(assets.roughness,300,300),roughness:.98,color:0xc6e2d6
+  roughnessMap:courseRepeat(assets.roughness,300,300),roughness:.98,color:0xb7dacc
  }))
  ground.rotation.x=-Math.PI/2;ground.position.y=-.006;s.add(ground)
  const turfMat={map:assets.grass,normalMap:assets.normal,normalScale:new T.Vector2(.54,.54),roughnessMap:assets.roughness,roughness:1}
@@ -67,7 +69,7 @@ function addScannedCourseGround(T,s,renderer,assets){
  const lanes=[-8,-7.4,-6,-4.5,-3,-1.5,0,1.5,3,4.5,6,7.4,8]
  const tone=courseTurfTint
  const turf={positions:[],uv:[],colors:[]}
- for(let i=1;i<lanes.length;i++){const data=courseStripData(lanes[i-1],lanes[i],.012,2.8,2,tone);for(const key of Object.keys(turf))turf[key].push(...data[key])}
+ for(let i=1;i<lanes.length;i++){const data=courseStripData(lanes[i-1],lanes[i],.012,3.28,1.25,tone);for(const key of Object.keys(turf))turf[key].push(...data[key])}
  courseStrip(T,s,turf,turfMat)
  return grass
 }
@@ -86,12 +88,18 @@ function addRacecourseRails(T,s,part){
   const A=[x+a,.017,z+b],B=[x-a,.017,z-b],C=[X-a,.017,Z-b],D=[X+a,.017,Z+b]
   shade.push(...A,...B,...C,...A,...C,...D)
  }
- const bars=[]
+ const bars=[],sleeves=[]
  for(const side of [-7,7])for(let m=0;m<LAP;m+=4){
   if(side===-7&&(m<8||m>=LAP-8))continue
   const [x,z]=track(m,side),[X,Z]=track(Math.min(LAP,m+4),side)
-  part(s,0xf1efe0,x,.52,z,.14,1.04,.14)
-  part(s,0xb6b5a5,x,.07,z,.255,.14,.255)
+  const tone=venueHash(m,side,85)
+  const yaw=Math.atan2(z-Z,X-x)
+  const post=(colour,y,w,h,d)=>{part(s,colour,x,y,z,w,h,d).rotation.y=yaw}
+  post(tone<.3?0xe4e2d4:0xf4f2e6,.514,.134,1.005,.124)
+  post(0x888c7b,.064,.25,.106,.22)
+  post(0x304f43,.149,.158,.068,.152)
+  post(0xb0afa1,.955,.15,.06,.14)
+  post(0xf5f4e9,1.045,.162,.068,.158)
   cast(x,z,x+8/13,z-6/13,.15)
   for(const y of [.52,1]){
    const dx=8*y/13,dz=-6*y/13
@@ -100,6 +108,8 @@ function addRacecourseRails(T,s,part){
    dummy.position.set((x+X)/2,y,(z+Z)/2)
    dummy.quaternion.setFromUnitVectors(up,dir.clone().normalize())
    dummy.scale.set(y===1?.135:.08,dir.length()+.025,y===1?.135:.08);dummy.updateMatrix();bars.push(dummy.matrix.clone())
+   dummy.position.set(x,y,z);dummy.scale.setScalar(y===1?.16:.107)
+   dummy.scale.y=.29;dummy.updateMatrix();sleeves.push(dummy.matrix.clone())
   }
  }
  const g=new T.BufferGeometry()
@@ -107,6 +117,8 @@ function addRacecourseRails(T,s,part){
  s.add(new T.Mesh(g,new T.MeshBasicMaterial({color:0x17293a,transparent:true,opacity:.29,side:T.DoubleSide,depthWrite:false,forceSinglePass:true})))
  const mesh=new T.InstancedMesh(new T.CylinderGeometry(.5,.5,1,8),mat,bars.length)
  bars.forEach((m,i)=>mesh.setMatrixAt(i,m));s.add(mesh)
+ const couplings=new T.InstancedMesh(new T.CylinderGeometry(.5,.5,1,10),new T.MeshStandardMaterial({color:0xe6e2ce,roughness:.65}),sleeves.length)
+ sleeves.forEach((m,i)=>couplings.setMatrixAt(i,m));s.add(couplings)
 }
 const courseStandSections=Object.freeze([-60,-36,-12,12,36,60])
 function courseSeatLayout(){
