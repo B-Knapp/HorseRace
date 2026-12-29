@@ -67,8 +67,6 @@ function woodlandLayout(modern=false){
 }
 function addWoodland(T,scene,modern=false){
  const trees=woodlandLayout(modern),leaves=[],branches=[],shadows=[]
- // A low infield crown brushes the bottom of the distant backstretch pan.
- trees.push({x:-10,z:5,scale:.48,kind:"broad",seed:7189,far:false})
  const stem=new T.CylinderGeometry(.32,.5,1,modern?11:8),leaf=new T.PlaneGeometry(1,1)
  const leafTex=makeFoliageTexture(T,modern)
  const branchMat=new T.MeshStandardMaterial({color:0x76634b,roughness:1})

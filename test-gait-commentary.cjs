@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),cp=require('node:child_process')
 const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
-eval(['race','broadcast','commentary-assets','gait-commentary-assets','event-commentary','commentary'].map(read).join('\n')+`
+eval(['race','commentary-assets','gait-commentary-assets','event-commentary','commentary'].map(read).join('\n')+`
 ;(async()=>{
  const keys=Object.keys(gaitReactionDelay)
  assert.equal(keys.length,7)
@@ -28,12 +28,12 @@ eval(['race','broadcast','commentary-assets','gait-commentary-assets','event-com
  global.fetch=async url=>({ok:true,arrayBuffer:async()=>url.split('/').pop().split('.')[0]})
  let current=null,calls=[]
  const ac={currentTime:0,decodeAudioData:async bank=>({duration:999,bank}),createBufferSource(){return {connect(){},start(now,offset,duration){
-  assert(!current);calls.push({bank:this.buffer.bank,t:now*(LIVE_RATE*1000)});current={node:this,end:now+duration}
+  assert(!current);calls.push({bank:this.buffer.bank,t:now*1.5});current={node:this,end:now+duration}
  },stop(){current=null}}}}
  const voice=createCommentary(ac,{},()=>{})
  voice.preload();await new Promise(r=>setImmediate(r))
  function tick(t,phase=1){
-  ac.currentTime=t/(LIVE_RATE*1000)
+  ac.currentTime=t/1.5
   if(current&&current.end<=ac.currentTime){current.node.onended?.();current=null}
   voice.tick({phase,t,race,gaits,remaining:0})
  }

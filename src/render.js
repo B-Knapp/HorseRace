@@ -161,7 +161,7 @@ async function init3(asset){
  else if(racing&&!overview&&currentShot.kind==='Gait'&&cameraMode!=='stationary')
   applyCameraSpec(cam,s,T,gaitCameraSpec(frame[currentShot.id],currentShot,cam.aspect))
  else if(racing&&!overview&&cameraMode!=='stationary'&&(currentShot.course||movingShot(currentShot))&&cameraPath.length)
-  applyCameraSpec(cam,s,T,courseCameraSpec(currentShot,carSample(cameraPath,t),cam.aspect,t,frame))
+  applyCameraSpec(cam,s,T,courseCameraSpec(currentShot,carSample(cameraPath,t),cam.aspect))
  else editorialCamera(cam,s,T,frame,lead,overview&&phase!==3,false,currentShot)
  chaosVisuals.draw((phase===1||phase===3)&&!remaining&&!preview?race:null,t,frame,horses.map((variants,i)=>variants[field[i].species]||variants.horse))
  const excitement=phase===2?.95:phase===1&&!remaining&&DISTANCE-lead<100?.88:phase===1?.32:.12
