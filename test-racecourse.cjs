@@ -1,7 +1,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const read=n=>fs.readFileSync('src/'+n+'.js','utf8')
 for(const n of ['racecourse','render','scenery'])new Function(read(n))
-eval(['field','race','venue','scenery','racecourse'].map(read).join('\n')+`
+eval(['field','race','venue','scenery','racecourse'].map(read).join('\n')+String.raw`
 assert(courseModern('?v=0.14.0'));assert(!courseModern('?venue=classic'))
 assert.equal(LAP,750);assert.equal(DISTANCE,1500)
 assert.deepEqual(track(0),[55,R,0])

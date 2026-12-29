@@ -70,7 +70,10 @@ async function init3(asset){
  }
  if(modern)addRacecourseStructures(T,s,part,courseAssets,!!spectatorModels)
  else addVenueDetails(T,s,part)
+ const buildings=modern?addParkBuildings(T,s,part,courseAssets):null
+ const infieldStart=s.children.length
  addCourseLandscaping(T,s,part,grass)
+ if(modern)s.children[infieldStart].receiveShadow=true
  if(modern)addCoursePaths(T,s,courseAssets)
  addPresentationVenue(T,s,part)
  if(modern)batchParkParts(T,s,cube,oval)
@@ -175,7 +178,9 @@ async function init3(asset){
  else editorialCamera(cam,s,T,frame,lead,overview&&phase!==3,false,currentShot)
  chaosVisuals.draw((phase===1||phase===3)&&!remaining&&!preview?race:null,t,frame,horses.map((variants,i)=>variants[field[i].species]||variants.horse))
  const excitement=phase===2?.95:phase===1&&!remaining&&DISTANCE-lead<100?.88:phase===1?.32:.12
- crowd.draw(performance.now()/1000,excitement)
+ const parkSeconds=performance.now()/1000
+ buildings?.(parkSeconds,session?.parkResult??null,currentShot.kind==='Infield'&&racing,!!preview)
+ crowd.draw(parkSeconds,excitement)
  const gaits=race?.frames?gaitAt.assignments(race):null
  dust.draw(race?.frames,t,cam,panes.main.h*r.getPixelRatio(),(phase===1||phase===3)&&!remaining&&!preview,gaits)
  updateLight?.(cam)

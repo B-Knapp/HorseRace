@@ -205,7 +205,10 @@ function endReplay(){
 }
 function finish(now){
  if(phase!==1)return
- phase=2;resultStart=now;outcomes=settleSession(session,tickets,race.rank,field);saveSession(storage,session);renderHistory()
+ phase=2;resultStart=now;outcomes=settleSession(session,tickets,race.rank,field)
+ // Publish only after settlement. The simulator already knows the order on the start line.
+ session.parkResult=parkResultCard(session.raceNumber,race.rank)
+ saveSession(storage,session);renderHistory()
  resultControls()
  $('result').textContent=race.rank.length?'Official result: '+race.rank.filter(h=>pays(race.rank,h.id,2)).map(h=>finishPosition(race.rank,h.id)+'. '+h.name).join(' · '):'Official result: no finishers'
  renderPlayers()

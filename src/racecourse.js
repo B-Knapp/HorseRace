@@ -200,7 +200,8 @@ function addRacecourseStructures(T,s,part,assets,detailedCrowd=false){
  flags.setAttribute('position',new T.Float32BufferAttribute(cloth,3))
  flags.setAttribute('color',new T.Float32BufferAttribute(dyes,3))
  flags.computeVertexNormals()
- s.add(new T.Mesh(flags,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})))
+ const clothMesh=new T.Mesh(flags,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+ clothMesh.name='BellweatherFlagCloth';s.add(clothMesh)
  // Steel roof, ribbed sheeting, deep fascia and two-storey glazed hospitality building.
  p(cream,0,13.10,roofZ,147.5,.32,20.5).rotation.x=-.035
  p(0x34574f,0,12.87,R+35.75,147.5,.55,.24)
@@ -214,11 +215,9 @@ function addRacecourseStructures(T,s,part,assets,detailedCrowd=false){
   p(cream,x,11.35,back-.85,.12,1.91,.12)
  }
  for(const y of [7.56,9.72,10.38,12.29])p(white,0,y,back-.86,144,.12,.23)
- makeSign(T,s,'BELLWEATHER PARK',0,12.89,R+35.61,49,.45,Math.PI,'#385951','#f4eedb')
  // Low sponsor boards outside the track and below every camera's optical axis.
  for(const [i,x] of courseStandSections.entries()){
   p(green,x,.65,R+18.9,20.2,1.15,.16)
-  makeSign(T,s,['BELLWEATHER PARK','TURF CLUB','RACING ASSOCIATION','ITRF','PARKSIDE STABLES','BELLWEATHER PARK'][i],x,.65,R+18.81,19.9,1.02,Math.PI)
  }
  // Two original clubhouse wings and a stable block behind the far straight.
  // Building fronts are more than 39m beyond the course centreline.

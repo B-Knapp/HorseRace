@@ -159,3 +159,11 @@ function addCourseVerges(T,s,assets){
  blades.setAttribute('position',new T.Float32BufferAttribute(tufts,3));blades.setAttribute('color',new T.Float32BufferAttribute(dyes,3))
  s.add(new T.Mesh(blades,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
 }
+
+// A compact copy for the board survives a new field, replays and a page reload.
+function parkResultCard(number,rank){
+ return {number,rows:rank.map(h=>{
+  const cs=Math.round(100*h.time),pad=n=>String(n).padStart(2,'0')
+  return {place:finishPosition(rank,h.id),name:h.name,gate:h.gate+1,time:Math.floor(cs/6000)+':'+pad(Math.floor(cs/100)%60)+'.'+pad(cs%100)}
+ })}
+}

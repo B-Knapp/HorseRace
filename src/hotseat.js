@@ -14,6 +14,9 @@ function readSession(storage){
   if(!s.players.every(p=>Number.isSafeInteger(p.balance)&&p.balance>=0))return null
   base.players.forEach((p,i)=>p.balance=s.players[i].balance);base.raceNumber=s.raceNumber
   if(Array.isArray(s.history))base.history=s.history.filter(row=>typeof row==='string').slice(0,20)
+  const previous=s.parkResult
+  if(previous&&previous.number===base.raceNumber&&Array.isArray(previous.rows)&&previous.rows.length<=8&&previous.rows.every(row=>
+    row&&Number.isInteger(row.place)&&Number.isInteger(row.gate)&&typeof row.name==='string'&&typeof row.time==='string'))base.parkResult=previous
   if(!hadProfiles||!validCountries(s.countries))saveSession(storage,base) // Migrate old games without resetting credits or names.
   return base
  }catch{return null}
