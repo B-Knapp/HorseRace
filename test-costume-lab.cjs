@@ -1,5 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 const html=fs.readFileSync('costume-lab.html','utf8')
+for(const [,path] of html.matchAll(/(?:href|src)="((?:assets|src)\/[^"?]+)/g))assert(fs.existsSync(path),path)
 const scripts=Array.from(html.matchAll(/<script src="(src\/[\w-]+\.js)/g),m=>m[1])
 assert.equal(scripts.at(-1),'src/costume-lab.js')
 assert(!scripts.includes('src/game.js'))
