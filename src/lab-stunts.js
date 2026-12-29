@@ -19,16 +19,18 @@ function raceStunt(key,t,remaining,distance,speed){
  const scale=key==='unicycle'||key==='airboat'?1:pace/13
  return {key,t,age,amount,travel,speed,length,phase:travel*scale/length%1}
 }
+const labCatalogue=Object.freeze({...sportsDay,...labStunts})
 function labStuntPreview(key,t,stride){
- const [,pace,length]=labStunts[key],tau=2*Math.PI
+ const [,pace,length]=labCatalogue[key],tau=2*Math.PI
  const age=Math.min(t,12-t),amount=motionEase(.55,2.45,age)
  // Integrate the entry/exit speed ramp analytically so scrubbing has no history.
  const u=Math.min(1,Math.max(0,(age-.3)/2))
  const excess=(16-pace)*(age-2*(u**3-.5*u**4)-Math.max(0,age-2.3))
  const travel=pace*t+(t<=6?excess:2.6*(16-pace)-excess)
  const speed=motionMix(16,pace,u*u*(3-2*u))
- const phase=travel/length%1
- const stage=age<.55?'Gallop':age>=2.45?'Stride':t<6?key.startsWith('push')?'Dismount':'Entry':key.startsWith('push')?'Remount':'Exit'
+ const phase=key==='leapfrog'?Math.max(0,Math.min(3,(t-2.45)*3/7.1))%1:travel/length%1
+ const free=key.startsWith('push')||['threeleg','rowing','leapfrog'].includes(key)
+ const stage=age<.55?'Gallop':age>=2.45?'Stride':t<6?free?'Dismount':'Entry':free?'Remount':'Exit'
  const h=motionPreview(2,t,stride)
  // Match gallop on the loop seam. Apply the phase offset only while
  // the underlying gallop clip has zero weight.
@@ -39,7 +41,8 @@ function labStuntPreview(key,t,stride){
 }
 // Pick one full stride in the steady-speed portion for the lab scrubber.
 function labStrideTime(key,phase){
- const [,speed,length]=labStunts[key]
+ if(key==='leapfrog')return 2.45+(1+phase)*7.1/3
+ const [,speed,length]=labCatalogue[key]
  const offset=1.3*(16-speed)
  return ((Math.floor((6*speed+offset)/length)+phase)*length-offset)/speed
 }
@@ -212,7 +215,26 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
   const delta=end.clone().sub(start),s=l.side,k=q.key
   const along=(u,x,y,z=0)=>start.clone().addScaledVector(delta,u).add(V(x,y,z*s))
   let knee,hock,ankle,tilt=0
-  if(k==='airboat'){
+  if(k==='cossack'&&!front){
+   const bend=1-l.kick
+   knee=along(.34,.44*bend,.026,.045);hock=along(.71,-.22*bend,.061)
+   ankle=along(.92,-.05*bend,.019);tilt=l.kick*1.12
+  }else if(k==='rowing'){
+   knee=along(.32,front?.21:-.32,front?-.21:.051,.14)
+   hock=along(.69,front?-.13:-.18,front?.11:-.14,.09)
+   ankle=along(.92,.038,.01);tilt=front?.35:.08
+  }else if(k==='sack'&&!front){
+   knee=along(.34,.216,-.038,.024);hock=along(.69,-.108,.03);ankle=along(.92,-.047,.013)
+  }else if(k==='cossack'&&front){
+   knee=along(.34,.139,-.175,.238);hock=along(.76,.155,-.056,.132);ankle=along(.94,.031,.01)
+  }else if(k==='hopper'&&!front){
+   knee=along(.31,.34,.13,.22);hock=along(.72,-.1,.09,.17);ankle=along(.93,-.052,.015,.04)
+  }else if(k==='leapfrog'){
+   knee=along(.33,front?-.23:.21,-.03,.05)
+   hock=along(.69,front?.15:-.19,.02,.09);ankle=along(.91,-.022,.02)
+  }else if(k==='disco'&&front){
+   knee=along(.33,-.02,-.25*(1-l.point),.19);hock=along(.69,.107,.05,.04);ankle=along(.9,.04,.006)
+  }else if(k==='airboat'){
    knee=along(.42,front?.16:.32,-.19,.065)
    hock=along(.79,front?.36:-.30,-.095,.08)
    ankle=along(.93,front?.12:-.12,0);tilt=front?-1.1:1.1
@@ -267,17 +289,31 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
   }
   const q={...sample,a,save,balance,pitch,roll,sway:z}
   const legs=[-1,1].map((side,i)=>({side,foot:labFoot(phase+i*.5,length,k==='stilts'?.29:.22,k==='pushhorse'?.34:.5)}))
-  current={q,legs}
+  const sport=Object.hasOwn(sportsDay,k)
+  if(sport){
+   Object.assign(q,sportsPose(T,sample,legs))
+   x=q.x;y=q.y;z=q.z;roll=q.roll;pitch=q.pitch
+   if(!kits.has(k)){
+    const g=group(props)
+    kits.set(k,{g,...sportsRig(k,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains})})
+   }
+  }
+  current={q,legs,sport}
   const hip=()=>local(chains[0][0][0]).lerp(local(chains[1][0][0]),.5)
   const goal=hip().lerp(V(x,y,z),w)
-  rig.quaternion.slerp(Q().setFromEuler(new T.Euler(roll,0,pitch)),w)
+  if(k==='rowing'){
+   // Pick one direction through the half turn even when gallop roll changes sign.
+   rig.quaternion.setFromEuler(new T.Euler(rig.rotation.x*(1-w),PI*w,motionMix(rig.rotation.z,pitch,w),'YXZ'))
+  }else rig.quaternion.slerp(Q().setFromEuler(new T.Euler(roll,0,pitch)),w)
   rig.updateWorldMatrix(true,true)
   rig.position.add(goal.sub(hip()));rig.updateWorldMatrix(true,true)
   const upright=pitch>.8
-  bend('neck_01',w*(upright?-.32:.11))
-  bend('neck_03',w*((upright?-.42:.09)+.04*sin(2*a)))
-  bend('head',w*(upright?-.3:.04))
-  bend('tail_01',w*(upright?-1.25:k==='pushhorse'?-1.02:k==='airboat'?.52:.1))
+  const neckWeight=w*(k==='rowing'?Math.cos(Math.PI*w):1)
+  bend('neck_01',neckWeight*(upright?-.32:.11-.55*(q.bow||0)))
+  bend('neck_03',neckWeight*((upright?-.42:.09)+.04*sin(2*a)))
+  bend('head',neckWeight*(upright?-.3:.04))
+  const tail={rowing:2.36,cossack:-2.52,hopper:-2.18,sack:-2.04,leapfrog:-.87*(q.under||0)}
+  bend('tail_01',w*(tail[k]??(upright?-1.25:k==='pushhorse'?-1.02:k==='airboat'?.52:.1)))
   bend('tail_03',w*(k==='skipping'?-.32:.18*sin(a)))
   for(const kit of kits.values())kit.g.visible=false
   if(factories[k]){
@@ -296,13 +332,22 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
    if(k==='skipping')l.hind=V(.12*sin(a)+.14*l.side,.14+jump,l.side*.18)
    if(k==='pushhorse')l.front=V(1.02+l.foot.x,.14+l.foot.y,.19*l.side)
    if(k==='pushjockey')l.hind=V(-.78+l.foot.x,.14+l.foot.y,.19*l.side)
-   if(l.front)limb(q,l,i,true)
+   if(l.front&&!(k==='leapfrog'&&q.over>0))limb(q,l,i,true)
    if(l.hind)limb(q,l,i,false)
   })
+  if(sport){
+   const kit=kits.get(k)
+   props.visible=kit.g.visible=true
+   kit.draw(q,legs)
+  }
  }
  function riderPose(m,rider){
   if(!current)return
   const {q}=current,{amount:w,key:k,a,phase,length}=q
+  if(['threeleg','leapfrog','rowing'].includes(k)){
+   if(k==='leapfrog')q.seat=local(bone('DEF-spine_03'))
+   return sportsRider(T,q,m,rider,root)
+  }
   if(!k.startsWith('push')){
    if(k!=='airboat'){
     m.lean=motionMix(m.lean,1.64+.055*sin(2*a),w)
@@ -332,7 +377,20 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
   }}
  }
  function connect(jockey,rider){
-  if(!current||!current.q.key.startsWith('push'))return
+  if(!current)return
+  if(current.sport){
+   const {q,legs}=current
+   if(q.key==='leapfrog'&&q.over>0){
+    const back=local(jockey.bones.Spine)
+    for(const [i,l] of legs.entries()){
+     l.front.lerp(back.clone().add(V(-.045,.138,l.side*.117)),motionEase(.74,1,q.plant))
+     limb(q,l,i,true)
+    }
+   }
+   kits.get(q.key).after(q,jockey,rider)
+   return
+  }
+  if(!current.q.key.startsWith('push'))return
   const {q,legs}=current,front=q.key==='pushjockey'
   for(const [i,l] of legs.entries()){
    const contact=jockey.contacts.find(c=>c.side===l.side)

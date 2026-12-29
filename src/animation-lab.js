@@ -49,7 +49,7 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
  </div>`
  const select=$('labMotion'),seek=$('labSeek'),zoom=$('labZoom')
  if(akhal){
-  for(const [id,[title]] of Object.entries(labStunts))select.add(new Option(title,id))
+  for(const [id,[title]] of Object.entries(labCatalogue))select.add(new Option(title,id))
   select.add(new Option('Helicopter','helicopter'))
   select.add(new Option('Tumbleweed','tumbleweed'))
   select.add(new Option('Pantomime • Out of Sync','desync'))
@@ -58,18 +58,18 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
   select.add(new Option('Upright Sprint','sprint'))
   select.add(new Option('Sideways Shuffle','shuffle'))
  }
- const stunt=()=>akhal&&Object.hasOwn(labStunts,select.value)
+ const stunt=()=>akhal&&Object.hasOwn(labCatalogue,select.value)
  const upright=()=>Object.hasOwn(specialGaits,select.value)
  motionPreviews.forEach(([label],i)=>{if(i!==7&&i!==8)select.add(new Option(label,i))})
  const link=new URLSearchParams(location.search).get('lab')
- select.value=link==='rear'||!akhal?'12':Object.hasOwn(labStunts,link)||Object.hasOwn(specialGaits,link)?link:'sprint'
+ select.value=link==='rear'||!akhal?'12':Object.hasOwn(labCatalogue,link)||Object.hasOwn(specialGaits,link)?link:'sprint'
  const grid=new T.GridHelper(16,32,0xdaf4ee,0xdaf4ee)
  grid.position.y=.042;grid.material.transparent=true;grid.material.opacity=.48;grid.material.depthWrite=false
  scene.add(grid)
  let extension=0,wasStunt=false
  let active=false,helper=null,yaw=0,elev=.085,drag=null
  function reset(){
-  if(stunt())yaw=({airboat:-.62,skipping:.58,stilts:.31,unicycle:.19})[select.value]||.13
+  if(stunt())yaw=labCatalogue[select.value][6]||({airboat:-.62,skipping:.58,stilts:.31,unicycle:.19})[select.value]||.13
   else if(wasStunt)yaw=0
   wasStunt=stunt()
   $('labStrideControl').hidden=!wasStunt
@@ -143,7 +143,7 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
  }
  function camera(cam,tall){
   const shuffle=select.value==='shuffle',rear=(upright()&&!['tumbleweed','desync','elastic'].includes(select.value))||select.value==='12',incident=+select.value>=16
-  const fit=stunt()&&labStunts[select.value]
+  const fit=stunt()&&labCatalogue[select.value]
   const x=fit?fit[3]:shuffle?-.38:incident?-.48:extension/2,y=fit?fit[4]:select.value==='kangaroo'?2.05:rear?1.84:incident?1.13:tall?1.85:1.48,z=incident?.45:0
   const d=fit?Math.max(fit[5],6.5/cam.aspect)/(.56*zoom.value):Math.max(select.value==='kangaroo'?8.35:rear?7.65:tall?7.35:6.35,(select.value==='elastic'?11+2*extension:select.value==='desync'?11:incident?10:9)/cam.aspect)/+zoom.value
   cam.fov=32;cam.updateProjectionMatrix()

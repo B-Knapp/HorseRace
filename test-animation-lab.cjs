@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs')
-const source=['field','race','chaos','jockey','runner-motion','shuffle-curves','shuffle','dust','lab-stunts','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
+const source=['field','race','chaos','jockey','runner-motion','shuffle-curves','shuffle','dust','sports-day','lab-stunts','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
 eval(source+`
 const clock=labPlayhead()
 clock.reset(10,8)
@@ -187,6 +187,17 @@ console.log({activeRaces,multiple,maxCount})
 console.log(counts)
 let phase,location,document,Option
 assert.equal(Object.keys(labStunts).length,6)
+assert.equal(Object.keys(sportsDay).length,7)
+for(const key of Object.keys(sportsDay)){
+ assert(!Object.hasOwn(labStunts,key)&&!Object.hasOwn(specialGaits,key))
+ for(const t of [0,12])assert.equal(labStuntPreview(key,t,7).stunt.amount,0)
+ for(const p of [.001,.18,.25,.5,.75,.999]){
+  const t=labStrideTime(key,p),sample=labStuntPreview(key,t,7)
+  assert.equal(sample.stunt.amount,1)
+  assert(Math.abs(sample.stunt.phase-p)<1e-6)
+  assert.deepEqual(sample,labStuntPreview(key,t,7))
+ }
+}
 for(const key of Object.keys(labStunts)){
  const base=Object.freeze({species:'horse',speed:16.07,v:16.4,x:680,y:-2,cycle:30,energy:61,state:'Cruising'})
  const recording={frames:[[{...base,x:0}],[base]],rank:[{id:0,time:85}]}
@@ -224,7 +235,7 @@ for(const key of Object.keys(labStunts)){
   }
  }
 }
-for(const link of [...Object.keys(labStunts).map(k=>'?lab='+k),'','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','?lab=tumbleweed','?lab=desync','?lab=elastic','?lab=helicopter']){
+for(const link of [...Object.keys(labCatalogue).map(k=>'?lab='+k),'','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','?lab=tumbleweed','?lab=desync','?lab=elastic','?lab=helicopter']){
  phase=0;location={search:link};const nodes={}
  const element=()=>({classList:{toggle(k,v){this[k]=v}},after(child){this.next=child},add(){},setAttribute(k,v){this[k]=v}})
  document={createElement:element,getElementById:id=>nodes[id]??=element()}
@@ -246,7 +257,7 @@ for(const link of [...Object.keys(labStunts).map(k=>'?lab='+k),'','?lab=rear','?
  assert.equal(button.hidden,true)
  phase=0
  const late=createAnimationLab(T,{add(){}},{addEventListener(){}},true,false)
- const explicit=Object.hasOwn(labStunts,link.slice(5))
+ const explicit=Object.hasOwn(labCatalogue,link.slice(5))
  assert.equal(late.update(),explicit)
  if(!explicit)$('angle').next.onclick()
  assert.equal(late.update(),true)
