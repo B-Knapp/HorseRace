@@ -379,11 +379,11 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
   if(k==='helium'){
    const tailBase=bone('DEF-tail_01')
    translations.set(tailBase,tailBase.position.clone())
-   const target=local(tailBase).add(V(-.625*q.inflate,.28*q.inflate,0))
+   const target=local(tailBase).add(V(-.736*q.inflate,.28*q.inflate,0))
    tailBase.position.copy(tailBase.parent.worldToLocal(root.localToWorld(target)))
    tailBase.updateWorldMatrix(false,true)
   }
-  const tail={zorb:1.12,juggle:-1.98,sumo:-2.23,lift:-2.12,helium:.79,egg:-1.83,hula:-1.91,carpet:-2.31,cartwheel:-2.2,tandem:-2.88,piggyback:-1.82,rowing:2.36,cossack:-2.52,hopper:-2.18,sack:-2.04,leapfrog:-.87*(q.under||0)}
+  const tail={zorb:1.12,juggle:-1.98,sumo:-2.23,lift:-2.12,helium:-.16,egg:-1.83,hula:-1.91,carpet:-2.31,cartwheel:-2.2,tandem:-2.88,piggyback:-1.82,rowing:2.36,cossack:-2.52,hopper:-2.18,sack:-2.04,leapfrog:-.87*(q.under||0)}
   bend('tail_01',w*(tail[k]??(upright?-1.25:k==='pushhorse'?-1.02:k==='airboat'?.52:.1)))
   bend('tail_03',w*(k==='skipping'?-.32:.18*sin(a)))
   for(const kit of kits.values())kit.g.visible=false

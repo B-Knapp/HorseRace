@@ -6,7 +6,7 @@ const extremeLab=Object.freeze({
  vault:['Pole Vaulter',4.26,10.74,.43,2.62,6.26,.13],
  centaur:['Centaur Reversal',3.86,2.05,0,1.41,3.46,.47],
  zorb:['Zorb',5.74,3.46,0,2.12,5.05,.31],
- lift:['Olympic Weightlifter',2.08,2.21,.18,2.12,5.18,.61],
+ lift:['Olympic Weightlifter',2.08,2.21,.18,2.12,5.18,.98],
  puppet:['Puppeteer',2.7,2.15,0,2.15,5.12,.39],
  sumo:['Sumo Wrestler',1.52,1.65,0,1.84,4.49,.95],
  jack:['Jack-in-the-Box',5.18,11.76,0,2.73,6.65,.38]
@@ -48,15 +48,42 @@ function extremePose(T,sample,legs){
  }else if(k==='vault'){
   const u=ease(.251,.765,p),fly=sin(PI*u)
   q.flight=fly;q.y+=1.97*fly;q.pitch-=.88*fly;q.x=-.91+.31*fly
-  q.grip=V(.28+.45*fly,1.82+1.22*fly,.14)
-  const plant=window(p,.075,.26,.606,.88)
-  q.tip=V(3.77+plant*(.26-p)*length,.05+1.42*(1-plant),.26)
-  // Spring off the tip, let the pole rebound clear and catch it on landing.
-  q.release=window(p,.587,.716,.716,.873)
-  q.grip.x+=.379*q.release
-  q.grip.y+=.299*q.release
-  q.tip.y+=.54*q.release
-  q.bow=1.06*window(p,.21,.403,.43,.63)
+  // Solve a constant-length circular arc from grip to planted tip. The
+  // tangent continues through the grip so there is no hinge at the hooves.
+  const L=3.48,plant=.24,release=.526,carry=-.094
+  q.grip=V(.28+.45*fly,1.82+1.32*fly+.34*window(p,.425,release,.66,.85),.16)
+  const approach=Math.asin(1.77/L),toe=.28+L*cos(approach)-(p-plant)*length
+  const reach=Math.hypot(toe-q.grip.x,q.grip.y-.05)
+  q.release=window(p,release,.648,.65,.839)
+  let angle=motionMix(carry,-approach,ease(.07,plant,p)),half=0
+  const curvature=chord=>{
+   // sin(half)/half is the ratio of chord to arc length.
+   let lo=0,hi=PI/2
+   for(let j=0;j<17;j++){
+    const m=(lo+hi)/2
+    if(sin(m)*L>chord*m)lo=m
+    else hi=m
+   }
+   return lo
+  }
+  if(p>=plant&&p<=release){
+   angle=Math.atan2(.05-q.grip.y,toe-q.grip.x)
+   half=curvature(reach)
+  }else if(p>release){
+   const reset=ease(release,.808,p)
+   const atTop=sin(PI*ease(.251,.765,release))
+   const dx=L*cos(approach)-(release-plant)*length-.45*atTop
+   const dy=1.77+1.32*atTop+.34
+   angle=motionMix(Math.atan2(-dy,dx),carry,reset)
+   half=curvature(Math.hypot(dx,dy))*(1-ease(release,.637,p))
+   q.grip.x+=.38*q.release
+   q.grip.y+=.714*q.release+.14*window(p,release,.56,.596,.687)
+  }
+  q.poleAngle=t=>angle+half*(1-2*t)
+  q.pole=t=>{
+   const d=half*t,r=L*t*(Math.abs(d)<1e-6?1:sin(d)/d)
+   return q.grip.clone().add(V(r*cos(angle+half-d),r*sin(angle+half-d)))
+  }
  }else if(k==='centaur'){
   q.x=-.09;q.y=.805+.049*cos(2*a);q.pitch=1.28+.045*sin(a)
  }else if(k==='zorb'){
@@ -68,7 +95,7 @@ function extremePose(T,sample,legs){
  }else if(k==='lift'){
   q.y=1.029+.18*cos(2*a);q.pitch=1.27
   q.barY=3.57+.077*cos(2*a)
-  q.barAt=x=>V(x,q.barY+.056*x*sin(a)-.052*x*x*(1+.31*cos(4*a)),.38)
+  q.barAt=z=>V(1.092+.052*cos(2*a),q.barY+.056*z*sin(a)-.052*z*z*(1+.31*cos(4*a)),z+q.z)
  }else if(k==='puppet'){
   q.x=-.63;q.y=1.29+.041*cos(2*a);q.pitch=.017*cos(a)
   q.deck=V(-.49,q.y+1.022,q.z)
@@ -97,7 +124,7 @@ function extremePose(T,sample,legs){
   if(k==='vault'){
    const step=labFoot(b*3,length/3,.32,.32)
    l.hind=V(q.x+step.x,.14+step.y,.21*s).lerp(V(q.x-.66+.23*s,q.y-.84,.26*s),q.flight)
-   l.front=q.grip.clone().add(V(.22*s-.412*q.release,-.509*q.release,.051*s))
+   l.front=q.pole(.064*s).add(V(-.412*q.release,-.509*q.release,.029*s))
   }
   if(k==='centaur'){
    l.hind=V(q.x,q.y,.02*s)
@@ -112,7 +139,7 @@ function extremePose(T,sample,legs){
    l.front=step(true);l.hind=step(false)
   }
   if(k==='lift'){
-   l.hind.x+=.261*s*sin(a);l.front=q.barAt(s<0?-1.04:1.25)
+   l.hind.x+=.261*s*sin(a);l.front=q.barAt(s*1.104)
   }
   if(k==='puppet'){
    const step=front=>{
@@ -135,7 +162,7 @@ function extremePose(T,sample,legs){
 
 function extremeRider(T,q,m,rider,root){
  const V=(...v)=>new T.Vector3(...v),{sin,cos,PI}=Math,{key:k,a}=q
- const r=motionEase(.55,2.35,q.age),arc=sin(PI*r),swing=.34*sin(1.8*q.t)
+ const r=motionEase(.55,2.35,q.age),arc=sin(PI*r),swing=.205*sin(1.8*q.t)-.081
  let goal,lean=.17,headPitch=-.08,spin=0,yaw=0,roll=0
  const person=k==='juggle'&&q.object(0)
  if(k==='helium'){
@@ -147,8 +174,8 @@ function extremeRider(T,q,m,rider,root){
  }else if(k==='puppet'){
   goal=q.deck.clone().add(V(0,.696,0));lean=.432;headPitch=-.31
  }else if(k==='lift'){
-  goal=q.barAt(.61).add(V(.905*sin(swing),-.905*cos(swing),.06))
-  spin=swing;headPitch=.36
+  goal=q.liftCenter.clone().add(V(.905*sin(swing),-.905*cos(swing),0))
+  spin=swing;roll=-.056*sin(a);headPitch=.36
  }else if(k==='juggle'){
   goal=person.point.clone().add(V(.11,.103,0));spin=person.spin;lean=.413+.354*person.tuck
  }else return
@@ -167,7 +194,7 @@ function extremeRider(T,q,m,rider,root){
   }
   if(k==='lift'){
    ankle=[.154+.177*s*sin(a),-.592,.144*s]
-   wrist=rel(q.barAt(.61+.214*s));elbowPole=[-.24,.61,.364*s]
+   wrist=rel(q.liftCenter.clone().add(V(0,.012*sin(a)*s,.214*s)));elbowPole=[-.24,.61,.364*s]
   }
   if(k==='juggle'){
    ankle=[.212,-.286+.29*person.tuck,.146*s];wrist=[.293,.071,.162*s]

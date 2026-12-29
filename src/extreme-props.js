@@ -1,3 +1,28 @@
+// Shared seeded vinyl grain, mottled dye and welded vertical panel seams.
+// The map is neutral so it can follow each runner's coat through roster changes.
+let paradeVinyl
+function balloonTexture(T){
+ if(paradeVinyl)return paradeVinyl
+ const width=512,height=256,data=new Uint8Array(width*height*4)
+ let seed=378371
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const noise=Array.from({length:64*32},random)
+ const at=(x,y)=>noise[(x&63)+64*(y&31)]
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=(x+y*width)*4,u=x/8,v=y/8,a=Math.floor(u),b=Math.floor(v)
+  const dye=motionMix(motionMix(at(a,b),at(a+1,b),u-a),motionMix(at(a,b+1),at(a+1,b+1),u-a),v-b)
+  const phase=(x+16)%32
+  const seam=phase===0?-54:phase===1?17:0
+  const shade=186+38*dye+28*random()+seam+10*Math.sin(phase*Math.PI/32)
+  data[i]=data[i+1]=data[i+2]=Math.min(255,shade)
+  data[i+3]=255
+ }
+ paradeVinyl=new T.DataTexture(data,width,height)
+ paradeVinyl.wrapS=T.RepeatWrapping;paradeVinyl.generateMipmaps=true
+ paradeVinyl.minFilter=T.LinearMipmapLinearFilter;paradeVinyl.magFilter=T.LinearFilter
+ paradeVinyl.needsUpdate=true
+ return paradeVinyl
+}
 // Original procedural props. Construct once per assigned runner, then pose in place.
 function extremeRig(k,g,{T,V,mesh,group,bar,ring,block,chains,local,root,bone,tex,coat}){
  const {sin,cos,PI}=Math,tau=2*PI,up=V(0,1,0),ease=motionEase
@@ -32,18 +57,43 @@ function extremeRig(k,g,{T,V,mesh,group,bar,ring,block,chains,local,root,bone,te
  const hand=(j,r,s)=>root.worldToLocal(r.localToWorld(j.contacts.find(c=>c.side===s).grip.clone()))
  let draw=()=>{},after=()=>{}
  if(k==='helium'){
-  const balloon=group(g),skin=oval(balloon,coat,0,0,0,1.28,1.144,1.145)
-  skin.material=skin.material.clone();skin.material.roughness=.174
-  for(const x of [-.333,.333]){
-   const strap=ring(balloon,0x54241e,1.113,.034,x)
-   strap.rotation.y=PI/2
+  const balloon=group(g),skin=mesh(balloon,new T.SphereGeometry(1,96,48),ivory)
+  const vinyl=balloonTexture(T)
+  skin.material=new T.MeshStandardMaterial({map:vinyl,bumpMap:vinyl,bumpScale:.013,roughness:.295,metalness:.035})
+  skin.material.color=coat
+  // The seams sit just below the inflated panels.
+  const vertices=skin.geometry.attributes.position
+  for(let i=0;i<vertices.count;i++){
+   const u=skin.geometry.attributes.uv.getX(i)
+   const f=1-.009*Math.cos(16*PI*u)**10
+   vertices.setXYZ(i,vertices.getX(i)*f,vertices.getY(i),vertices.getZ(i)*f)
   }
-  const bib=tags(balloon,.72)
+  skin.geometry.computeVertexNormals()
+  skin.scale.set(1.28,1.144,1.145)
+  for(const x of [-.369,.369]){
+   const strap=ring(balloon,0x482318,1.105,.031,x)
+   strap.rotation.y=PI/2
+   for(const s of sides)block(balloon,gold,x,-.385,1.034*s,.092,.106,.039).rotation.x=.35*s
+  }
+  // Wrap the silk and its cream piping over the curved balloon.
+  const patch=(s,w,h,depth,number)=>{
+   const geo=new T.PlaneGeometry(w,h,20,14),pos=geo.attributes.position
+   for(let j=0;j<pos.count;j++){
+    const x=s*pos.getX(j),y=.245+pos.getY(j)
+    pos.setXYZ(j,x,y,s*(1.145*Math.sqrt(1-(x/1.28)**2-(y/1.144)**2)+depth))
+   }
+   geo.computeVertexNormals()
+   const o=mesh(balloon,geo,ivory)
+   if(number)o.material=new T.MeshBasicMaterial({map:tex})
+
+  }
+  for(const s of sides){patch(s,.819,.662,.043,false);patch(s,.781,.624,.052,true)}
   const lines=sides.map(s=>line(g,0x382020,.017))
   draw=q=>{
-   balloon.position.copy(q.ball);balloon.scale.setScalar(q.inflate)
+   balloon.position.copy(local(bone('DEF-spine_02'))).lerp(q.ball,q.inflate)
+   balloon.scale.setScalar(q.inflate)
    balloon.rotation.x=q.roll
-   sides.forEach((s,i)=>bib[i].position.set(-.045,.143,s*1.176))
+
   }
   after=(q,j,r)=>sides.forEach((s,i)=>lines[i](hand(j,r,s),local(bone('DEF-muzzle')).add(V(0,.035,.097*s)),q.inflate))
  }
@@ -112,16 +162,37 @@ function extremeRig(k,g,{T,V,mesh,group,bar,ring,block,chains,local,root,bone,te
   })
  }
  if(k==='vault'){
-  const shaft=path(g,32,i=>i<4?black:i%8<2?red:ivory,.032)
-  const tip=oval(g,black,0,0,0,.053,.067,.053)
+  // A single indexed tube, deformed in place. Reuse its original cross
+  // sections and normals on every seek instead of bending the last frame.
+  const geo=new T.CylinderGeometry(1,1,1,12,96,true)
+  const pos=geo.attributes.position,normal=geo.attributes.normal
+  const rest=pos.array.slice(),colors=new T.BufferAttribute(new Float32Array(pos.count*3),3)
+  const rows=Array.from({length:97},(_,i)=>{
+   const t=1-1.11*i/96
+   const color=new T.Color(t<.087?black:(i%20<4?red:ivory))
+   for(let j=0;j<13;j++)colors.setXYZ(i*13+j,color.r,color.g,color.b)
+   return t
+  })
+  geo.setAttribute('color',colors)
+  const shaft=mesh(g,geo,ivory)
+  shaft.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.36})
+  shaft.frustumCulled=false
+  const tip=oval(g,black,0,0,0,.061,.061,.061)
+  const cap=oval(g,black,0,0,0,.042,.042,.042)
   draw=q=>{
    const w=grow(q)
-   shaft(u=>{
-    if(u<.125)return q.grip.clone().add(V((u*8-.5)*.56,0,0))
-    const t=(u-.125)/.875
-    return q.grip.clone().add(V(.28,0,0)).lerp(q.tip,t).add(V(.792*q.bow*sin(PI*t),q.bow*sin(PI*t),0))
-   },w)
-   tip.position.copy(q.tip);tip.scale.setScalar(.061*w)
+   rows.forEach((t,i)=>{
+    const centre=q.pole(t),a=q.poleAngle(t),r=w*(t<.087?.042:.032)
+    for(let j=0;j<13;j++){
+     const n=i*13+j,x=rest[3*n],z=rest[3*n+2]
+     const nx=x*sin(a),ny=-x*cos(a)
+     pos.setXYZ(n,centre.x+r*nx,centre.y+r*ny,centre.z+r*z)
+     normal.setXYZ(n,nx,ny,z)
+    }
+   })
+   pos.needsUpdate=normal.needsUpdate=true
+   tip.position.copy(q.pole(1));tip.scale.setScalar(.061*w)
+   cap.position.copy(q.pole(-.11));cap.scale.setScalar(.042*w)
   }
  }
  if(k==='centaur'){
@@ -158,7 +229,7 @@ function extremeRig(k,g,{T,V,mesh,group,bar,ring,block,chains,local,root,bone,te
   // Centre the two actual fists on the flexing bar after the IK solve.
   after=(q,j,r)=>{
    const grip=hand(j,r,1).lerp(hand(j,r,-1),.5)
-   const delta=q.barAt(.61).sub(grip).multiplyScalar(ease(1.86,2.35,q.age))
+   const delta=q.liftCenter.clone().sub(grip).multiplyScalar(ease(1.25,1.81,q.age))
    r.position.add(delta.applyQuaternion(root.getWorldQuaternion(new T.Quaternion())))
    r.updateMatrixWorld(true)
   }
@@ -174,11 +245,17 @@ function extremeRig(k,g,{T,V,mesh,group,bar,ring,block,chains,local,root,bone,te
    return p
   })
   draw=q=>{
-   shaft(u=>q.barAt(4.28*u-2.14),grow(q))
+   const w=ease(1.42,2.29,q.age)
+   const [left,right]=chains.map(pair=>local(pair[1][4]))
+   const at=z=>left.clone().lerp(right,.5+z/2.208).lerp(q.barAt(z),w)
+   q.liftCenter=at(0)
+   shaft(u=>at(4.28*u-2.14),w)
    sides.forEach((s,i)=>{
-    const p=weights[i];p.position.copy(q.barAt(1.714*s))
-    p.rotation.z=.056*sin(q.a)-.176*s+.062*sin(q.a*4+s)
-    p.scale.setScalar(grow(q))
+    const z=1.714*s,p=weights[i];p.position.copy(at(z))
+    const tangent=at(z+.03).sub(at(z-.03)).normalize()
+    p.quaternion.setFromUnitVectors(V(1,0,0),tangent)
+    p.rotateZ(.021*sin(q.a*4+s))
+    p.scale.setScalar(w)
    })
   }
  }
@@ -210,33 +287,50 @@ function extremeRig(k,g,{T,V,mesh,group,bar,ring,block,chains,local,root,bone,te
  }
  if(k==='sumo'){
   const body=group(g),buff=0xe9ba79
-  oval(body,buff,0,0,0,.876,.807,1.014)
-  oval(body,buff,0,.369,0,.824,.499,1.04)
-  oval(body,black,0,-.369,0,.837,.232,.96)
+  oval(body,buff,0,0,0,.914,.817,1.014)
+  oval(body,buff,.055,.383,0,.882,.54,1.04)
+  oval(body,black,0,-.369,0,.863,.242,.98)
   oval(body,black,.525,-.596,0,.281,.311,.242)
-  const bib=tags(body,.426)
-  const frontNumber=tags(body,.402)[0]
-  frontNumber.rotation.y=PI/2;frontNumber.position.set(.888,-.105,0)
-  const limbs=sides.map((s,i)=>{
-   bib[i].position.set(.111,-.269,s*1.083)
-   return [false,true].map(front=>{
-    const p=group(g)
-    oval(p,buff,0,.45,0,1,.62,1)
-    for(const y of [.67,.77,.863])ring(p,buff,Math.sqrt(1-((y-.45)/.62)**2),.042,0,y).rotation.x=PI/2
-    return {p,front,s}
-   })
-  }).flat()
-  draw=(q,legs)=>{
-   const w=grow(q)
-   body.position.copy(q.suit);body.rotation.x=q.roll
-   body.scale.set(w,w*(1+.061*cos(2*q.a)),w*(1-.04*cos(2*q.a)))
-   for(const {p,front,s} of limbs){
-    const l=legs[s<0?0:1],end=front?l.front:l.hind
-    p.position.copy(q.suit).add(V(0,front?.424:-.274,s*.638))
-    const d=end.clone().sub(p.position),width=w*(front?.235:.351)
-    p.scale.set(width,.831*d.length(),width)
-    p.quaternion.setFromUnitVectors(up,d.normalize())
+  const bib=tags(body,.404)
+  sides.forEach((s,i)=>bib[i].position.set(.058,-.17,s*1.011))
+  // Follow the solved joint chain, including the blend out of gallop. Each
+  // cross section narrows into a gathered cuff just above the exposed hoof.
+  const rows=18,cols=16
+  const sleeves=chains.flatMap(pair=>pair.map((chain,front)=>{
+   const geo=new T.PlaneGeometry(1,1,cols,rows)
+   const sleeve=mesh(g,geo,buff)
+   sleeve.frustumCulled=false
+   const pos=geo.attributes.position
+   const points=chain.map(()=>V()),centre=V(),tangent=V(),u=V(),v=V()
+   const curve=new T.CatmullRomCurve3(points)
+   return w=>{
+    for(let j=0;j<points.length;j++)points[j].copy(local(chain[j]))
+    const length=points[0].distanceTo(points[4])
+    const end=1-Math.min(.28,.202/Math.max(.1,length))
+    for(let i=0;i<=rows;i++){
+     const t=i/rows
+     curve.getPoint(end*t,centre)
+     curve.getTangent(end*t,tangent)
+     if(!i)u.set(1,0,0)
+     if(Math.abs(u.dot(tangent))>.98)u.set(0,0,1)
+     v.crossVectors(tangent,u).normalize()
+     u.crossVectors(v,tangent).normalize()
+     const gathers=t>.68?.017*cos(PI*i):0
+     const radius=w*(i===rows?.065:(front?.297:.401)*(1-.62*t*t)+gathers)
+     for(let j=0;j<=cols;j++){
+      const a=j*tau/cols,c=radius*cos(a),d=-radius*sin(a)
+      pos.setXYZ(i*(cols+1)+j,centre.x+c*u.x+d*v.x,centre.y+c*u.y+d*v.y,centre.z+c*u.z+d*v.z)
+     }
+    }
+    pos.needsUpdate=true;geo.computeVertexNormals()
    }
+  }))
+  draw=q=>{
+   const w=ease(.58,1.92,q.age)
+   body.position.copy(local(bone('DEF-spine_02'))).lerp(q.suit,w)
+   body.rotation.x=q.roll
+   body.scale.set(w,w*(1+.061*cos(2*q.a)),w*(1-.04*cos(2*q.a)))
+   for(const update of sleeves)update(w)
   }
  }
  if(k==='jack'){

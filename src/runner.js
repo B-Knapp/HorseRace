@@ -128,7 +128,12 @@ function makeStable(T,scene,part,asset){
    if(m.name==='Hair')m.color.setHex([0x32201c,0x19171b,0x884327,0xf2eddf,0x24181a,0x181821,0x493427,0x291c1c][id])
    if(m.name==='Hooves'&&id%3===1)m.color.setHex(0x635844)
   })
-  const setMarkings=isAkhal&&typeof configureHorseMarkings==="function"?configureHorseMarkings(T,model):null
+  const applyMarkings=isAkhal&&typeof configureHorseMarkings==="function"?configureHorseMarkings(T,model):null
+  const balloonCoat=new T.Color(coats[id])
+  const setMarkings=applyMarkings&&(m=>{
+   applyMarkings(m)
+   if(m)balloonCoat.setHex(horseCoats[m.coat][1])
+  })
   if(setMarkings)setMarkings({coat:id,face:0,legs:[0,0,0,0],mane:0,tail:0,seed:id})
   const mixer=new T.AnimationMixer(model)
   const actions=(isCostume?[]:runnerAsset.animations).map(clip=>[isAkhal?AKHAL_GAIT[clip.name]:clip.name.split('|').pop(),mixer.clipAction(clip).play()])
@@ -194,7 +199,7 @@ function makeStable(T,scene,part,asset){
   let rehearsal=null
   const prepareGait=key=>{
    if(!isAkhal)return
-   rehearsal??=createLabStuntRig(T,root,horseRig,boneByName,local,unposed,translations,tex,coats[id])
+   rehearsal??=createLabStuntRig(T,root,horseRig,boneByName,local,unposed,translations,tex,balloonCoat)
    return rehearsal.prepare(key)
   }
   const restoreScales=new Map()
