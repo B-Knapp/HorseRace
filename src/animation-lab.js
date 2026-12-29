@@ -35,6 +35,7 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
   <button id="labNext" aria-label="Next frame">+1f</button>
   <select id="labRate" aria-label="Playback speed">${[.1,.25,.5,.75,1,1.5,2].map(r=>'<option value="'+r+'" '+(r===1?'selected':'')+'>'+r+'×</option>').join('')}</select>
   <label><input type="checkbox" id="labLoop" checked> Loop</label>
+  <span id="labStrideControl" hidden><label>Stride <input id="labStride" type="range" min="0" max=".999" step=".001" aria-label="Stride phase"></label></span>
   <span id="labPhase"></span>
  </div>
  <div class="labRow"><input id="labSeek" type="range" min="0" step="0.001" aria-label="Animation time"><span id="labTime"></span></div>
@@ -48,7 +49,7 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
  </div>`
  const select=$('labMotion'),seek=$('labSeek'),zoom=$('labZoom')
  if(akhal){
-  select.add(new Option('Helicopter','helicopter'))
+  for(const [id,[title]] of Object.entries(labStunts))select.add(new Option(title,id))
   select.add(new Option('Helicopter','helicopter'))
   select.add(new Option('Tumbleweed','tumbleweed'))
   select.add(new Option('Pantomime • Out of Sync','desync'))
@@ -57,18 +58,23 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
   select.add(new Option('Upright Sprint','sprint'))
   select.add(new Option('Sideways Shuffle','shuffle'))
  }
+ const stunt=()=>akhal&&Object.hasOwn(labStunts,select.value)
  const upright=()=>Object.hasOwn(specialGaits,select.value)
  motionPreviews.forEach(([label],i)=>{if(i!==7&&i!==8)select.add(new Option(label,i))})
  const link=new URLSearchParams(location.search).get('lab')
- select.value=link==='rear'||!akhal?'12':Object.hasOwn(specialGaits,link)?link:'sprint'
+ select.value=link==='rear'||!akhal?'12':Object.hasOwn(labStunts,link)||Object.hasOwn(specialGaits,link)?link:'sprint'
  const grid=new T.GridHelper(16,32,0xdaf4ee,0xdaf4ee)
  grid.position.y=.042;grid.material.transparent=true;grid.material.opacity=.48;grid.material.depthWrite=false
  scene.add(grid)
- let extension=0
+ let extension=0,wasStunt=false
  let active=false,helper=null,yaw=0,elev=.085,drag=null
  function reset(){
+  if(stunt())yaw=({airboat:-.62,skipping:.58,stilts:.31,unicycle:.19})[select.value]||.13
+  else if(wasStunt)yaw=0
+  wasStunt=stunt()
+  $('labStrideControl').hidden=!wasStunt
   elev=select.value==='helicopter'?.36:.085
-  const duration=upright()?gaitLabFinish[select.value]+gaitLanding:({12:4,13:7,15:4,16:.7+JOCKEY_FALL_TIME+1.1+JOCKEY_RISE_TIME+1.4,18:JOCKEY_MOUNT_TIME+2})[select.value]||6
+  const duration=stunt()?12:upright()?gaitLabFinish[select.value]+gaitLanding:({12:4,13:7,15:4,16:.7+JOCKEY_FALL_TIME+1.1+JOCKEY_RISE_TIME+1.4,18:JOCKEY_MOUNT_TIME+2})[select.value]||6
   seek.max=duration;clock.reset(now(),duration)
  }
  function setOpen(open){
@@ -89,6 +95,7 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
  $('labPrev').onclick=()=>clock.step(-1)
  $('labNext').onclick=()=>clock.step(1)
  $('labRate').onchange=e=>clock.speed(now(),+e.target.value)
+ $('labStride').oninput=e=>{if(stunt())clock.seek(labStrideTime(select.value,+e.target.value))}
  seek.oninput=()=>clock.seek(+seek.value)
  for(const [id,angle] of [['labFront',Math.PI/2],['labSide',0],['labBack',-Math.PI/2]]){
   $(id).onclick=()=>{yaw=angle;elev=.085;zoom.value=1}
@@ -109,8 +116,8 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
  },{passive:false})
  function draw(runner,stride){
   const time=clock.tick(now())
-  const h=upright()?specialGaits[select.value](time,stride):motionPreview(+select.value,Math.min(time,clock.duration-1e-6),stride)
-  const q=h[select.value],angle=q?.yaw||0
+  const h=stunt()?labStuntPreview(select.value,time,stride):upright()?specialGaits[select.value](time,stride):motionPreview(+select.value,Math.min(time,clock.duration-1e-6),stride)
+  const q=h.stunt||h[select.value],angle=q?.yaw||0
   extension=h.elastic?.stretch||0
   runner.root.rotation.set(0,angle,0)
   runner.root.position.set(.74*(Math.cos(angle)-1),0,-.74*Math.sin(angle))
@@ -127,27 +134,29 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
    helper.renderOrder=999;helper.frustumCulled=false;scene.add(helper)
   }
   if(helper)helper.visible=$('labBones').checked
+  if(h.stunt)$('labStride').value=q.phase
   seek.value=time
   $('labTime').textContent=time.toFixed(2)+' / '+clock.duration.toFixed(2)+' s'
-  $('labPhase').textContent=q?q.stage+(h.elastic?' · '+q.length.toFixed(2)+'×':'')+' · '+(h.speed*3.6).toFixed(1)+' km/h · '+(q.travel>=200?'Finished':(200-q.travel).toFixed(1)+' m to go'):''
+  $('labPhase').textContent=h.stunt?q.stage+' · '+Math.floor(q.phase*100)+'% · '+q.speed.toFixed(1)+' m/s':q?q.stage+(h.elastic?' · '+q.length.toFixed(2)+'×':'')+' · '+(h.speed*3.6).toFixed(1)+' km/h · '+(q.travel>=200?'Finished':(200-q.travel).toFixed(1)+' m to go'):''
   const label=clock.playing?'Pause':'Play'
   if($('labPlay').textContent!==label)$('labPlay').textContent=label
  }
  function camera(cam,tall){
   const shuffle=select.value==='shuffle',rear=(upright()&&!['tumbleweed','desync','elastic'].includes(select.value))||select.value==='12',incident=+select.value>=16
-  const x=shuffle?-.38:incident?-.48:extension/2,y=select.value==='kangaroo'?2.05:rear?1.84:incident?1.13:tall?1.85:1.48,z=incident?.45:0
-  const d=Math.max(select.value==='kangaroo'?8.35:rear?7.65:tall?7.35:6.35,(select.value==='elastic'?11+2*extension:select.value==='desync'?11:incident?10:9)/cam.aspect)/+zoom.value
+  const fit=stunt()&&labStunts[select.value]
+  const x=fit?fit[3]:shuffle?-.38:incident?-.48:extension/2,y=fit?fit[4]:select.value==='kangaroo'?2.05:rear?1.84:incident?1.13:tall?1.85:1.48,z=incident?.45:0
+  const d=fit?Math.max(fit[5],6.5/cam.aspect)/(.56*zoom.value):Math.max(select.value==='kangaroo'?8.35:rear?7.65:tall?7.35:6.35,(select.value==='elastic'?11+2*extension:select.value==='desync'?11:incident?10:9)/cam.aspect)/+zoom.value
   cam.fov=32;cam.updateProjectionMatrix()
   cam.position.set(x+d*Math.sin(yaw)*Math.cos(elev),y+d*Math.sin(elev),z+d*Math.cos(yaw)*Math.cos(elev))
   cam.lookAt(x,y,z)
  }
- setOpen(autoOpen&&(link==='rear'||Object.hasOwn(specialGaits,link)))
+ setOpen(stunt()||autoOpen&&(link==='rear'||Object.hasOwn(specialGaits,link)))
  function close(){
   if(!active)return false
   setOpen(false)
   return true
  }
- return {draw,camera,close,get horseOnly(){return upright()},get pantomime(){return select.value==='desync'},update(){
+ return {draw,camera,close,get horseOnly(){return stunt()||upright()},get pantomime(){return select.value==='desync'},update(){
   if(active&&phase!==0)setOpen(false)
   button.hidden=phase!==0
   if(active)$('cameraMode').disabled=true

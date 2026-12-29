@@ -1,0 +1,337 @@
+// Private rehearsal catalogue. Speeds are metres/sec on the lab grid.
+// [title, cruise speed, stride, camera centre X/Y, vertical frame size]
+const labStunts=Object.freeze({
+ stilts:['Circus Stilts • Classic hand-held',2.05,2.32,.05,2.25,5.45],
+ pushhorse:['Wheelbarrow • Jockey pushes',3.55,1.88,-.15,1.21,3.5],
+ pushjockey:['Wheelbarrow • Horse pushes',1.65,1.14,.26,1.66,4.04],
+ airboat:['Airboat Hovercraft',17,8,.05,1.32,3.52],
+ unicycle:['Unicycle',6.25,2*Math.PI*.72,.1,2.05,4.95],
+ skipping:['Skipping Rope',2.55,1.68,.06,2.06,5.1]
+})
+function labStuntPreview(key,t,stride){
+ const [,pace,length]=labStunts[key],tau=2*Math.PI
+ const age=Math.min(t,12-t),amount=motionEase(.55,2.45,age)
+ // Integrate the entry/exit speed ramp analytically so scrubbing has no history.
+ const u=Math.min(1,Math.max(0,(age-.3)/2))
+ const excess=(16-pace)*(age-2*(u**3-.5*u**4)-Math.max(0,age-2.3))
+ const travel=pace*t+(t<=6?excess:2.6*(16-pace)-excess)
+ const speed=motionMix(16,pace,u*u*(3-2*u))
+ const phase=travel/length%1
+ const stage=age<.55?'Gallop':age>=2.45?'Stride':t<6?key.startsWith('push')?'Dismount':'Entry':key.startsWith('push')?'Remount':'Exit'
+ const h=motionPreview(2,t,stride)
+ // Match gallop on the loop seam. Apply the phase offset only while
+ // the underlying gallop clip has zero weight.
+ const total=12*pace+2.6*(16-pace)
+ h.speed=speed;h.cycle=tau*(travel/stride-motionEase(3,9,t)*(total/stride%1))
+ h.stunt={key,t,age,amount,travel,phase,speed,length,stage}
+ return h
+}
+// Pick one full stride in the steady-speed portion for the lab scrubber.
+function labStrideTime(key,phase){
+ const [,speed,length]=labStunts[key]
+ const offset=1.3*(16-speed)
+ return ((Math.floor((6*speed+offset)/length)+phase)*length-offset)/speed
+}
+// Linear ground stroke, eased return with continuous velocity at both contacts.
+function labFoot(phase,length,lift,duty=.5){
+ const p=phase%1,u=Math.max(0,(p-duty)/(1-duty))
+ return {x:length*(duty/2-p+u*u*(3-2*u)),y:lift*Math.sin(Math.PI*u)**2}
+}
+function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
+ const V=(...p)=>new T.Vector3(...p),Q=()=>new T.Quaternion(),tau=2*Math.PI
+ const {sin,cos,PI}=Math,up=V(0,1,0),axis=V(0,0,1)
+ const props=new T.Group(),kits=new Map()
+ root.add(props)
+ const group=parent=>{const g=new T.Group();parent.add(g);return g}
+ const wood=0xc9823f,brass=0xf1b54a,leather=0x512b1e,black=0x20222b,steel=0xa5b4b7,red=0xd33523
+ const materials=new Map()
+ function mesh(parent,geo,color,x=0,y=0,z=0){
+  if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.52,metalness:color===steel||color===brass?.62:.08}))
+  const o=new T.Mesh(geo,materials.get(color));parent.add(o);o.position.set(x,y,z);return o
+ }
+ const bar=(p,c,r,a,b)=>{
+  const o=mesh(p,new T.CylinderGeometry(r,r,1,12),c)
+  o.position.lerpVectors(a,b,.5);const d=b.clone().sub(a)
+  o.scale.y=d.length();o.quaternion.setFromUnitVectors(up,d.normalize());return o
+ }
+ const ring=(p,c,r,w,x=0,y=0,z=0)=>mesh(p,new T.TorusGeometry(r,w,10,56),c,x,y,z)
+ const block=(p,c,x,y,z,w,h,d)=>mesh(p,new T.BoxGeometry(w,h,d),c,x,y,z)
+ function stiltKit(g){
+  const poles=[-1,1].map(s=>{
+   const p=group(g)
+   bar(p,wood,.037,V(),V(0,2.84))
+   for(const y of [.055,1.075,2.48,2.78])bar(p,y<.1?black:brass,.046,V(0,y-.045),V(0,y+.045))
+   bar(p,leather,.042,V(0,2.5),V(0,2.76))
+   block(p,wood,-.085,1.1,-s*.055,.25,.065,.18)
+   bar(p,steel,.021,V(0,.84),V(-.16,1.08,-s*.09))
+   const loop=ring(p,leather,.115,.021,-.055,2.62,-s*.075);loop.rotation.y=PI/2
+   return p
+  })
+  return (q,legs)=>poles.forEach((p,i)=>{
+   const {foot,side:s}=legs[i]
+   const tip=V(foot.x+.20,foot.y+.035,s*.43)
+   p.position.copy(tip)
+   p.rotation.z=-.082+.055*foot.x+.028*q.save
+   // The poles telescope up from the feet. First catch the peg, then
+   // close each grip as the horse finishes rising.
+   const reach=motionEase(1.14,2.4,q.age)
+   p.scale.set(Math.min(1,reach*5),reach,Math.min(1,reach*5))
+   const at=(x,y,z)=>V(x,y*reach,z).applyQuaternion(p.quaternion).add(tip)
+   legs[i].hind=at(-.11,1.225,-s*.09)
+   legs[i].front=at(-.064,2.66,-s*.081)
+   legs[i].peg=motionEase(.78,1.46,q.age)
+   legs[i].grip=motionEase(1.6,2.3,q.age)
+  })
+ }
+ function cycleKit(g){
+  const wheel=group(g)
+  ring(wheel,black,.666,.054);ring(wheel,steel,.614,.023);ring(wheel,brass,.644,.008)
+  for(let i=0;i<24;i++){
+   const a=tau*i/24
+   bar(wheel,steel,.006,V(0,0,i%2?.048:-.048),V(.61*cos(a),.61*sin(a)))
+  }
+  bar(wheel,brass,.076,V(0,0,-.24),V(0,0,.24))
+  const fork=group(g)
+  for(const s of [-1,1]){
+   bar(fork,red,.031,V(0,0,s*.112),V(0,.84,s*.09))
+   bar(wheel,steel,.023,V(0,0,s*.20),V(.19*s,0,s*.20))
+   bar(wheel,brass,.019,V(.19*s,0,s*.20),V(.19*s,0,s*.36))
+  }
+  bar(fork,steel,.04,V(0,.82),V(0,1.16))
+  block(fork,leather,0,1.15,0,.38,.08,.26)
+  const pedals=[-1,1].map(()=>block(g,black,0,0,0,.22,.045,.16))
+  return (q,legs)=>{
+   wheel.position.set(0,.755,0);fork.position.copy(wheel.position)
+   wheel.rotation.z=-q.travel/.72;fork.rotation.z=-q.balance
+   legs.forEach((l,i)=>{
+    const s=l.side
+    pedals[i].position.copy(V(.19*s,0,s*.284).applyQuaternion(wheel.quaternion)).add(wheel.position)
+    l.hind=pedals[i].position.clone().multiplyScalar(q.amount).add(V(-.025,.115,0))
+    l.peg=motionEase(.64,1.48,q.age)
+    l.front=V(1.37+.19*s*q.save,2.96+s*(.13*sin(q.t*4)+.32*q.save),s*(.44+.4*Math.abs(q.save)))
+   })
+  }
+ }
+ function boatKit(g){
+  const hull=group(g)
+  const skirt=ring(hull,black,.52,.145);skirt.rotation.x=PI/2;skirt.scale.x=1.92
+  const trim=ring(hull,red,.648,.015);trim.rotation.x=PI/2;trim.scale.x=1.74
+  const deck=mesh(hull,new T.SphereGeometry(1,32,12),leather);deck.scale.set(1.08,.11,.54)
+  const cage=group(hull);cage.position.set(-1.08,1.07,0);cage.rotation.y=PI/2
+  for(const z of [-.15,.15]){
+   for(const r of [.27,.51,.74])ring(cage,steel,r,r===.74?.021:.009,0,0,z)
+   for(let i=0;i<12;i++){
+    const a=i*tau/12,x=.74*cos(a),y=.74*sin(a)
+    bar(cage,black,.011,V(0,0,z),V(x,y,z))
+    if(z>0)bar(cage,black,.014,V(x,y,z),V(x,y,-z))
+   }
+  }
+  const fan=group(cage)
+  bar(fan,red,.13,V(0,0,-.19),V(0,0,.19))
+  for(let i=0;i<5;i++){
+   const blade=group(fan);blade.rotation.z=tau*i/5
+   const b=mesh(blade,new T.SphereGeometry(1,12,8),black,.39,0,0)
+   b.scale.set(.3,.094,.035);b.rotation.x=.48
+   block(blade,brass,.61,0,0,.06,.115,.04)
+  }
+  for(const s of [-1,1])bar(hull,steel,.034,V(-.78,0,s*.23),V(-1.08,1.07,s*.39))
+  const dust=Array.from({length:24},()=>{
+   const d=mesh(g,new T.SphereGeometry(1,7,5),0xd8bc8d)
+   d.material=d.material.clone();d.material.transparent=true;d.material.depthWrite=false;return d
+  })
+  return (q,legs)=>{
+   hull.position.set(0,.31+.045*sin(q.t*4),q.sway);hull.rotation.set(q.roll,0,q.pitch)
+   fan.rotation.z=-q.travel*2.3
+   dust.forEach((d,i)=>{
+    const u=(i/24+q.travel/6)%1
+    d.position.set(-.86-u*2,.09+.23*u,q.sway+sin(i*17)*(.3+u*.52))
+    d.scale.set(.12+.31*u,.055+.11*u,.12+.22*u);d.material.opacity=.26*(1-u)
+   })
+   for(const l of legs){
+    const at=x=>V(x,.21,l.side*.24).applyQuaternion(hull.quaternion).add(hull.position)
+    l.hind=at(-.16);l.front=at(.12)
+   }
+  }
+ }
+ // A tapered dark tail braid from the dock to one grip and around both hands.
+ function ropeKit(g){
+  const strands=Array.from({length:62},(_,i)=>bar(g,i===9||i===61?brass:0x271c18,i<10?.061-.002*i:.036,V(),up))
+  return (q,legs)=>{
+   const a=q.a,base=1.98+.07*sin(a),radius=base-.22+.21*(1-cos(a))
+   const path=[],dock=local(bone('DEF-tail_01'))
+   for(const l of legs)l.front=V(.39+.135*sin(a),base-.135*cos(a),.87*l.side)
+   // Curl the original tail along the lead-in to the braid.
+   const tail=['01','02','03','04','05','06','07','hair_01','hair_02','hair_03','hair_04'].map(n=>bone('DEF-tail_'+n))
+   const rest=tail.map(local)
+   for(let i=0;i<=10;i++){
+    const u=i/10,p=dock.clone().lerp(legs[0].front,u)
+    p.x-=.39*sin(PI*u);p.y-=.27*sin(PI*u);p.z-=.32*sin(PI*u)
+    if(i<10)path.push(p)
+    if(i){
+     const b=tail[i]
+     translations.set(b,b.position.clone())
+     b.position.copy(b.parent.worldToLocal(root.localToWorld(rest[i].lerp(p,q.amount))))
+     b.updateWorldMatrix(false,true)
+    }
+   }
+   for(let i=0;i<=52;i++){
+    const f=PI*i/52,r=radius*sin(f)
+    path.push(V(legs[0].front.x+r*sin(a),legs[0].front.y-r*cos(a),-cos(f)*(.86+.65*sin(f))))
+   }
+   strands.forEach((o,i)=>{
+    const d=path[i+1].clone().sub(path[i])
+    o.position.lerpVectors(path[i],path[i+1],.5);o.scale.y=d.length()+.014
+    o.quaternion.setFromUnitVectors(up,d.normalize())
+   })
+  }
+ }
+ const factories={stilts:stiltKit,airboat:boatKit,unicycle:cycleKit,skipping:ropeKit}
+ function turn(b,q){
+  rotations.set(b,b.quaternion.clone())
+  const frame=root.getWorldQuaternion(Q()).invert().multiply(b.parent.getWorldQuaternion(Q()))
+  b.quaternion.premultiply(frame.clone().invert().multiply(q).multiply(frame))
+  b.updateWorldMatrix(false,true)
+ }
+ function bend(name,a){turn(bone('DEF-'+name),Q().setFromAxisAngle(axis,a))}
+ const chains=[-1,1].map(s=>['femur tibia metatarsus hind_pastern hind_hoof','humerus radius metacarpus fore_pastern fore_hoof'].map(names=>names.split(' ').map(n=>bone('DEF-'+n+(s<0?'.L':'.R')))))
+ // Direct the knee, hock and fetlock independently. Cache the mixer pose
+ // before moving a parent so the next seek always starts from clean bones.
+ function limb(q,l,i,front){
+  const chain=chains[i][+front],src=chain.map(local),start=src[0],end=front?l.front:l.hind
+  const delta=end.clone().sub(start),s=l.side,k=q.key
+  const along=(u,x,y,z=0)=>start.clone().addScaledVector(delta,u).add(V(x,y,z*s))
+  let knee,hock,ankle,tilt=0
+  if(k==='airboat'){
+   knee=along(.42,front?.16:.32,-.19,.065)
+   hock=along(.79,front?.36:-.30,-.095,.08)
+   ankle=along(.93,front?.12:-.12,0);tilt=front?-1.1:1.1
+  }else if(!front&&k==='pushhorse'){
+   knee=along(.3,.09,-.21);hock=along(.68,-.045,.1);ankle=along(.91,0,.025);tilt=-1.1
+  }else if(front){
+   const walking=k==='pushhorse',reach=k==='unicycle'
+   knee=along(.33,walking?-.17:-.21,walking?0:-.18,.09)
+   hock=along(.72,walking?.08:reach?.04:.15,walking?.01:.16,.07)
+   ankle=along(.92,-.034,.06);tilt=walking?0:-.38
+  }else{
+   const flex=Math.max(0,1.26-delta.length())
+   knee=along(.34,.21+.44*flex,-.04,.03)
+   hock=along(.68,-.13-.32*flex,.04)
+   ankle=along(.92,-.058,.024)
+  }
+  const dst=[start,knee,hock,ankle,end]
+  const w=(front?l.grip:l.peg)??q.amount
+  for(let j=0;j<5;j++){
+   const b=chain[j]
+   if(j){
+    translations.set(b,b.position.clone())
+    b.position.copy(b.parent.worldToLocal(root.localToWorld(src[j].clone().lerp(dst[j],w))))
+    b.updateWorldMatrix(false,true)
+   }
+   const rotation=j===4?Q().setFromAxisAngle(axis,tilt-q.pitch):
+    Q().setFromUnitVectors(src[j+1].clone().sub(src[j]).normalize(),dst[j+1].clone().sub(dst[j]).normalize())
+   const inherited=b.getWorldQuaternion(Q())
+   const desired=root.getWorldQuaternion(Q()).multiply(Q().slerp(rotation,w)).multiply(root.getWorldQuaternion(Q()).invert()).multiply(l.initial[+front][j])
+   rotations.set(b,b.quaternion.clone())
+   b.quaternion.multiply(inherited.invert().multiply(desired));b.updateWorldMatrix(false,true)
+  }
+ }
+ let current
+ function hide(){props.visible=false;current=null}
+ function pose(sample){
+  hide()
+  const {key:k,amount:w,t,phase,length}=sample
+  if(!w)return
+  const a=tau*phase,save=sin(6*t)*Math.max(0,cos(t*1.85))**8
+  const balance=.048*sin(t*3.3)+.18*save
+  const jump=.45*motionEase(.22,1,cos(a*.5)**2)
+  const bob=.045*cos(2*a),sway=.084*sin(a)+.055*save
+  let x=-.27,y=1.3+bob,pitch=1.19,roll=.055*sin(a)+.12*save,z=sway
+  switch(k){
+   case 'stilts':y=2.41+.05*sin(2*a);pitch+=.26*balance;break
+   case 'unicycle':x=-.13-balance;y=1.97+.045*cos(2*a);pitch+=balance;break
+   case 'skipping':y=1.31+jump-.078*Math.exp(-((cos(a)+.53)**2)/.04);roll*=.45;break
+   case 'airboat':x=-.53;y=1.02+.045*sin(t*4);z=.19*sin(t*1.85);pitch=.034+.035*sin(3*t);roll=.073*cos(t*1.85);break
+   case 'pushhorse':x=-.43;y=1.54+.036*cos(2*a);pitch=-.15+.023*sin(a);roll*=.48;z*=.48;break
+   case 'pushjockey':x=-.96;pitch=1.02+.03*sin(2*a);roll*=.45;z*=.4;break
+  }
+  const q={...sample,a,save,balance,pitch,roll,sway:z}
+  const legs=[-1,1].map((side,i)=>({side,foot:labFoot(phase+i*.5,length,k==='stilts'?.29:.22,k==='pushhorse'?.34:.5)}))
+  current={q,legs}
+  const hip=()=>local(chains[0][0][0]).lerp(local(chains[1][0][0]),.5)
+  const goal=hip().lerp(V(x,y,z),w)
+  rig.quaternion.slerp(Q().setFromEuler(new T.Euler(roll,0,pitch)),w)
+  rig.updateWorldMatrix(true,true)
+  rig.position.add(goal.sub(hip()));rig.updateWorldMatrix(true,true)
+  const upright=pitch>.8
+  bend('neck_01',w*(upright?-.32:.11))
+  bend('neck_03',w*((upright?-.42:.09)+.04*sin(2*a)))
+  bend('head',w*(upright?-.3:.04))
+  bend('tail_01',w*(upright?-1.25:k==='pushhorse'?-1.02:k==='airboat'?.52:.1))
+  bend('tail_03',w*(k==='skipping'?-.32:.18*sin(a)))
+  for(const kit of kits.values())kit.g.visible=false
+  if(factories[k]){
+   if(!kits.has(k)){const g=group(props);kits.set(k,{g,draw:factories[k](g)})}
+   const kit=kits.get(k)
+   props.visible=kit.g.visible=true
+   kit.draw(q,legs)
+   const growth=k==='skipping'?motionEase(1.88,2.4,q.age):k==='stilts'?motionEase(1.14,1.48,q.age):w
+   kit.g.scale.setScalar(k==='stilts'?1:growth)
+   kit.g.visible=growth>0
+   // Deploy the braid from grip height.
+   kit.g.position.set(0,k==='skipping'?1.95*(1-growth):0,0)
+  }
+  legs.forEach((l,i)=>{
+   l.initial=chains[i].map(chain=>chain.map(b=>b.getWorldQuaternion(Q())))
+   if(k==='skipping')l.hind=V(.12*sin(a)+.14*l.side,.14+jump,l.side*.18)
+   if(k==='pushhorse')l.front=V(1.02+l.foot.x,.14+l.foot.y,.19*l.side)
+   if(k==='pushjockey')l.hind=V(-.78+l.foot.x,.14+l.foot.y,.19*l.side)
+   if(l.front)limb(q,l,i,true)
+   if(l.hind)limb(q,l,i,false)
+  })
+ }
+ function riderPose(m,rider){
+  if(!current)return
+  const {q}=current,{amount:w,key:k,a,phase,length}=q
+  if(!k.startsWith('push')){
+   if(k!=='airboat'){
+    m.lean=motionMix(m.lean,1.64+.055*sin(2*a),w)
+    m.headPitch=motionMix(m.headPitch,-.84,w)
+    m.hipX=motionMix(m.hipX,.06,w)
+    m.handY=motionMix(m.handY,.09,w)
+    m.grip=motionMix(m.grip,.62,w)
+    m.sway*=1-w
+   }
+   return
+  }
+  const behind=k==='pushhorse',r=motionEase(.56,2.12,q.age),arc=sin(PI*r)
+  const goal=behind?V(-2.09,.655+.042*cos(2*a),q.sway):V(1.21,.484+.032*cos(2*a),q.sway)
+  rider.position.lerp(root.localToWorld(goal),r).add(V(0,.58*arc,.70*arc))
+  const target=root.getWorldQuaternion(Q()).multiply(Q().setFromAxisAngle(axis,behind?0:-1.31+.06*sin(2*a)))
+  rider.quaternion.slerp(target,r)
+  rider.updateMatrixWorld(true)
+  const relative=p=>rider.worldToLocal(root.localToWorld(p)).toArray()
+  m.mountPose={weight:r,lean:behind?.32+.07*sin(2*a):.13,headPitch:behind?-.07:.84,roll:.08*sin(a),target:s=>{
+   const p=phase+(s>0?.5:0)
+   const f=labFoot(p,length,.27,.31),hand=labFoot(p,length,.125,.5)
+   const ankle=behind?V(-2.11+f.x,.116+f.y,s*.12):V(.70+.038*s*sin(a),1.08+.064*s*sin(a),s*.205)
+   const wrist=behind?V(-1.56,.99+.046*s*sin(a),s*.21+q.sway):V(1.59+hand.x,.112+hand.y,s*.175)
+   return {ankle:relative(ankle),wrist:relative(wrist),roll:behind?.37*f.y:.42,
+    kneePole:relative(behind?V(-1.54,.36,s*.16):V(.73,.3,s*.21)),
+    elbowPole:relative(behind?V(-2,.66,s*.28):V(1.14,.32,s*.27)),rein:false,stirrup:false}
+  }}
+ }
+ function connect(jockey,rider){
+  if(!current||!current.q.key.startsWith('push'))return
+  const {q,legs}=current,front=q.key==='pushjockey'
+  for(const [i,l] of legs.entries()){
+   const contact=jockey.contacts.find(c=>c.side===l.side)
+   const ankle=jockey.bones['Foot_'+(l.side>0?'L':'R')]
+   const point=front?local(ankle):root.worldToLocal(rider.localToWorld(contact.grip.clone()))
+   const catchUp=motionEase(1.48,2.06,q.age)
+   const ready=front?V(.96,1.17,.27*l.side):V(-1.48,.85,.24*l.side)
+   l[front?'front':'hind']=ready.lerp(point.add(front?V(-.035,.061,0):V(.05,0,0)),catchUp)
+   limb(q,l,i,front)
+  }
+ }
+ return {hide,pose,riderPose,connect}
+}

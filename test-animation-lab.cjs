@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs')
-const source=['field','race','chaos','jockey','runner-motion','shuffle-curves','shuffle','dust','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
+const source=['field','race','chaos','jockey','runner-motion','shuffle-curves','shuffle','dust','lab-stunts','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
 eval(source+`
 const clock=labPlayhead()
 clock.reset(10,8)
@@ -176,7 +176,29 @@ assert(Math.abs(counts.sprint/(counts.sprint+counts.shuffle)-.5)<.03)
 console.log({activeRaces,multiple,maxCount})
 console.log(counts)
 let phase,location,document,Option
-for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','?lab=tumbleweed','?lab=desync','?lab=elastic','?lab=helicopter']){
+assert.equal(Object.keys(labStunts).length,6)
+for(const key of Object.keys(labStunts)){
+ assert(!Object.hasOwn(specialGaits,key))
+ const at=t=>labStuntPreview(key,t,7).stunt
+ for(const t of [0,12])assert.equal(at(t).amount,0)
+ for(const phase of [.001,.25,.5,.999]){
+  const q=at(labStrideTime(key,phase))
+  assert.equal(q.amount,1)
+  assert(Math.abs(q.phase-phase)<1e-8)
+ }
+ for(let i=1;i<720;i++){
+  const t=i/60,q=at(t)
+  assert(Math.abs((at(t+1e-5).travel-at(t-1e-5).travel)/2e-5-q.speed)<1e-6)
+  assert(q.phase>=0&&q.phase<1)
+  if(t>=2.45&&t<=9.55)assert.equal(q.amount,1)
+  if(key==='stilts'&&q.phase<.49){
+   const foot=f=>labFoot(f,q.length,.29)
+   assert(Math.abs(foot(q.phase+.01).x-foot(q.phase).x+.01*q.length)<1e-7)
+   assert.equal(foot(q.phase).y,0)
+  }
+ }
+}
+for(const link of [...Object.keys(labStunts).map(k=>'?lab='+k),'','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','?lab=tumbleweed','?lab=desync','?lab=elastic','?lab=helicopter']){
  phase=0;location={search:link};const nodes={}
  const element=()=>({classList:{toggle(k,v){this[k]=v}},after(child){this.next=child},add(){},setAttribute(k,v){this[k]=v}})
  document={createElement:element,getElementById:id=>nodes[id]??=element()}
@@ -198,9 +220,11 @@ for(const link of ['','?lab=rear','?lab=shuffle','?lab=sprint','?lab=kangaroo','
  assert.equal(button.hidden,true)
  phase=0
  const late=createAnimationLab(T,{add(){}},{addEventListener(){}},true,false)
- assert.equal(late.update(),false)
- $('angle').next.onclick();assert.equal(late.update(),true)
+ const explicit=Object.hasOwn(labStunts,link.slice(5))
+ assert.equal(late.update(),explicit)
+ if(!explicit)$('angle').next.onclick()
+ assert.equal(late.update(),true)
  assert.equal(late.pantomime,link==='?lab=desync')
 }
-console.log('Animation lab controls, frame stepping, playback, links, automatic exit and all seven gait curves passed')
+console.log('Animation lab controls, frame stepping, playback, links, automatic exit and six isolated stunt previews passed')
 `)

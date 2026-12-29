@@ -191,6 +191,7 @@ function makeStable(T,scene,part,asset){
    root.add(wheel)
   }
   const wake=isAkhal?rotorWake(T,root):null
+  let rehearsal=null
   const hindFeet=isAkhal?['L','R'].map(side=>boneByName('DEF-hind_hoof.'+side)):[]
   function pose(h,stride,time=0,wardrobeTime=time){
    riderRoot.visible=root.visible;riderShadowRoot.visible=false;if(!root.visible)return
@@ -206,6 +207,15 @@ function makeStable(T,scene,part,asset){
    const hop=isAkhal?h.kangaroo:null
    const upright=hop||sprint||(isAkhal?h.shuffle:null)
    const m=runnerMotion(upright?{...h,speed:upright.gallopSpeed}:h,id,time)
+   const stunt=isAkhal&&h.stunt
+   if(stunt){
+    if(!rehearsal)rehearsal=createLabStuntRig(T,root,horseRig,boneByName,local,unposed,translations)
+    for(const name of ['Gallop','Walk']){
+     m.weights.Idle+=m.weights[name]*stunt.amount
+     m.weights[name]*=1-stunt.amount
+    }
+    m.bounce*=1-stunt.amount
+   }else rehearsal?.hide()
    const age=h.rearAge??h.motion?.rearAge
    const rear=upright||(isAkhal&&Number.isFinite(age)?rearChoreography(age,id):null)
    if(rear){
@@ -285,7 +295,7 @@ function makeStable(T,scene,part,asset){
    if(hop)shadow.scale.multiplyScalar(1-.43*hop.height)
    for(const [name,action] of actions){
     const d=action.getClip().duration
-    if(isAkhal){const sample=akhalGaitSample(name,d,m,rotor?motionMix(time,1.5,rotor.amount):roll?motionMix(time,1.5,roll.amount):upright?motionMix(time,1.5,upright.brace):time,id);action.time=sample.time;action.setEffectiveWeight(sample.weight);continue}
+    if(isAkhal){const sample=akhalGaitSample(name,d,m,stunt?motionMix(time,1.5,stunt.amount):rotor?motionMix(time,1.5,rotor.amount):roll?motionMix(time,1.5,roll.amount):upright?motionMix(time,1.5,upright.brace):time,id);action.time=sample.time;action.setEffectiveWeight(sample.weight);continue}
     const fraction=name==='Idle'?time/d+id*.173:m.phase/(2*Math.PI)
     action.time=name==='Death'?d*Math.min(.999999,m.fall):d*((fraction%1+1)%1)
     action.setEffectiveWeight((m.weights[name]||0)+(alternate&&name==='Idle'?(m.weights.Death||0)+(m.weights.Idle_HitReact_Left||0):0))
@@ -299,6 +309,7 @@ function makeStable(T,scene,part,asset){
    if(rotor)horseRig.position.y+=rotor.height
    mixer.update(0);if(costume)costume.pose(m,time,h.desync)
    root.updateMatrixWorld(true)
+   if(stunt)rehearsal.pose(stunt)
    if(rear||m.rear>.001||roll||rubber||rotor){
     const worldAxis=new T.Vector3(0,0,1).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
     const bend=(name,angle,rotationAxis=worldAxis)=>{
@@ -444,7 +455,7 @@ function makeStable(T,scene,part,asset){
    // in the saddle frame while sampling its skinned mesh for ground contact.
    const localBack=root.getWorldQuaternion(new T.Quaternion()).invert().multiply(back.getWorldQuaternion(new T.Quaternion()))
    const bodyDelta=localBack.multiply(restBack)
-   saddle.quaternion.identity().slerp(bodyDelta,Math.max(m.rear,motionEase(0,.25,m.fall),isAkhal?.78:alternate||isCostume?.65:0))
+   saddle.quaternion.identity().slerp(bodyDelta,Math.max(stunt?.amount||0,m.rear,motionEase(0,.25,m.fall),isAkhal?.78:alternate||isCostume?.65:0))
    let hump=-Infinity
    if((alternate||isAkhal&&(rubber||m.fall>.001||m.rear>.001||Math.abs(m.pitch)>.1||Math.abs(m.roll)>.08))&&!h.sinkDepth){
     let floor=Infinity;const v=new T.Vector3(),offset=new T.Vector3(),anchor=back.getWorldPosition(new T.Vector3())
@@ -497,7 +508,9 @@ function makeStable(T,scene,part,asset){
     const localTarget=v=>riderRoot.worldToLocal(new T.Vector3(...v).applyQuaternion(riderQuat).add(saddlePos)).toArray()
     m.mountPose={...mount,roll:0,hip:[0,0,0],target:s=>{const target=mount.target(s);for(const k of ['ankle','wrist','kneePole','elbowPole'])target[k]=localTarget(target[k]);return target}}
    }
+   if(stunt)rehearsal.riderPose(m,riderRoot)
    jockey.pose(m,riderRoot.worldToLocal(mouth.clone()))
+   if(stunt&&jockey.rigged)rehearsal.connect(jockey,riderRoot)
    wardrobe.update(m,wardrobeTime);horseWardrobe?.update(wardrobeTime)
    const contact=jockeyGroundContact(state,progress)
    if(contact>0&&jockey.lowestPoint){
