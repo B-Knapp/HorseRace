@@ -163,6 +163,8 @@ function createHorseWardrobe(T,{root,saddle}){
      c.fillStyle=(i+j)%2?'#f9fafc':'#164ca4';c.fillRect(i*w/48,8+j*24,22,24)
     }
    }
+   const theme=typeof labPairs!=='undefined'&&labPairs.get(options.horseBody)
+   if(theme)pairFabric(c,w,h,kind,theme,trim)
    tex.needsUpdate=true
   }
  }
@@ -321,16 +323,32 @@ function createHorseWardrobe(T,{root,saddle}){
   wing.scale.set(.046,.063,.097);wing.rotation.x=side*.23
  }
  add(knot,new T.SphereGeometry(.053,16,12),black,.035,.04)
+ const millinery=typeof fitPairHat==='function'&&fitPairHat(T,extras,true,1,o=>{
+  if(o.isMaterial)materials.push(o)
+  return o
+ })
+ const tassels=millinery?panel(slots.horseBody,pairFringe(panels.quarter),mat(0xffffff)):null
+ const redBow=mat(0xc62028)
+ const apron=millinery?panel(bib,panels.front,print('apron')):null
  let palette=''
  function apply(options={}){
+  const theme=millinery&&labPairs.get(options.horseBody)
+  if(millinery)millinery(options.horseHead)
   for(const key in slots){
-   const on=options[key]===horseWardrobeDefaults[key]||key==='horseNeck'&&['bib','checks'].includes(options[key])||key==='horseBody'&&options[key]==='monogram'
+   const on=!!theme&&key==='horseBody'||options[key]===horseWardrobeDefaults[key]||key==='horseNeck'&&['bib','checks'].includes(options[key])||key==='horseBody'&&options[key]==='monogram'
    slots[key].visible=on
    if(sockets[key])sockets[key].visible=on
   }
   for(const id in hats)hats[id].visible=options.horseHead===id
   band.visible=options.horseHead==='checks';domino.visible=options.horseEyes==='mask'
-  lamps.visible=options.horseSaddle==='lights';bib.visible=options.horseNeck==='bib'
+  lamps.visible=options.horseSaddle==='lights';bib.visible=!!theme||options.horseNeck==='bib'
+  if(apron){
+   tassels.visible=!!theme&&[3,5,8,10].includes(theme.n)
+   if(tassels.visible)tassels.material.color.set(theme.n===10?'#d49c56':options.accent)
+   apron.visible=!!theme;shirt.visible=!theme
+   knot.visible=!theme||[9,10,11].includes(theme.n)
+   for(const child of knot.children)child.material=theme?redBow:black
+  }
   const next=[options.primary,options.accent,options.horseNeck,options.horseBody].join('/')
   if(next!==palette){paint(options.primary||'#254354',options.accent||'#d6ad6c',options);palette=next}
   const sheen=options.fabric==='satin'?.37:options.fabric==='velvet'?.98:.74

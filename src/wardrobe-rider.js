@@ -38,6 +38,7 @@ function cutRiderCloth(map,options){
  const {abs,sin,cos}=Math,{width,height}=map.image
  const pattern=new Uint8Array(width*height),shade=new Float32Array(width*height)
  const dye=0,trim=1,paper=2,leather=3,gold=4
+ const theme=typeof labPairs!=='undefined'&&labPairs.get(options.torso)
  const tailored=options.torso==='jacket',racing=options.torso==='silks'
  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
   const x=(i%height+.5)/height-.5,y=(j+.5)/height,front=i<height,sleeve=i>=2*height
@@ -112,6 +113,7 @@ function cutRiderCloth(map,options){
     if(belt&&front&&u<.05&&abs(y-.261)<.035&&(u>.037||abs(y-.261)>.024||u<.007))c=gold
    }
   }
+  if(theme)c=pairTailoring(theme.n,x,y,front,sleeve)
   // Directional weave sits on top of the baked folds and gathered cuffs.
   light*=1+.044*sin(72*y+17*x)+.031*cos(43*y-27*x)+.025*sin(151*y+sin(11*x)*8)
   if(options.fabric==='twill')light*=1+.045*sin((i+2*j)*1.57)
@@ -122,7 +124,7 @@ function cutRiderCloth(map,options){
  return {pattern,shade}
 }
 function paintRiderCloth(T,map,{pattern,shade},options){
- const palette=[options.primary,options.accent,'#f5f1df','#412b26','#e5b96a']
+ const palette=[options.primary,options.accent,'#f5f1df','#412b26','#e5b96a','#224e84']
   .map(c=>new T.Color(c).convertLinearToSRGB().toArray().map(v=>v*255))
  const data=new Uint8ClampedArray(map.image.data.buffer)
  for(let i=0;i<pattern.length;i++){
@@ -340,6 +342,9 @@ function createRiderWardrobe(T,riderRig){
   }
   cpPos.needsUpdate=true;capeGeo.computeVertexNormals()
  }
+ const drape=typeof pairMantle==='function'&&pairMantle(T,capeGeo,keep)
+ if(drape)cape.add(drape.mantle)
+ const millinery=typeof fitPairHat==='function'&&fitPairHat(T,sockets.headwear,false,cap.scale.x*1000,keep)
  function refresh(){
   const show=slot=>!imports.has(slot)
   shirt.visible=trim.visible=show('torso')
@@ -351,7 +356,8 @@ function createRiderWardrobe(T,riderRig){
   for(const [key,g] of Object.entries(formal))g.visible=show('headwear')&&options.headwear===key
   mask.visible=show('face')&&options.face==='mask'
   bowTie.visible=show('neck')&&options.neck==='bow'
-  hair.geometry=cap.visible||hat.visible||formal[options.headwear]?.visible?tucked:loose
+  if(millinery)millinery(show('headwear')?options.headwear:null)
+  hair.geometry=!!(millinery&&labPairs.has(options.headwear))||cap.visible||hat.visible||formal[options.headwear]?.visible?tucked:loose
   goggles.visible=show('face')&&options.face!=='none'&&!mask.visible
   const transparent=options.face==='clear'
   if(goggles.material.transparent!==transparent){
@@ -362,6 +368,11 @@ function createRiderWardrobe(T,riderRig){
   boots.geometry=options.feet==='black'?raceBoot:originalBoot
   cape.visible=show('back')&&options.back!=='none'
   liningMesh.visible=options.back==='mantle'
+  if(drape){
+   drape.apply(options.torso)
+   capeMat.visible=!drape.mantle.visible
+   if(!capeMat.visible)liningMesh.visible=false
+  }
   capeMat.side=liningMesh.visible?T.BackSide:T.DoubleSide
   badgeAnchor.visible=show('torso')&&show('accessory')&&options.accessory==='medal'&&!!indices
   gloves.visible=show('hands');pants.visible=show('legs');boots.visible=show('feet')
@@ -375,6 +386,9 @@ function createRiderWardrobe(T,riderRig){
   const dye=outer.color.set(options.primary),accent=lining.color.set(options.accent)
   collar.material.color.copy(options.neck==='none'?dye:accent)
   trim.material.color.copy(options.torso==='silks'?accent:dye)
+  if(millinery&&options.torso==='pair11'){
+   outer.color.setHex(0xc41b26);bowTie.scale.set(1.54,1.44,1.2)
+  }else bowTie.scale.setScalar(1)
   if(bowTie.visible)collar.material.color.setHex(0xfff9ef)
 
   if(options.legs==='charcoal'&&['uniform','dinner','base'].includes(options.torso))pants.material.color.copy(dye)
