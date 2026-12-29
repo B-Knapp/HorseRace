@@ -38,7 +38,7 @@ function signaturePose(T,sample,legs){
  if(k==='2.1'){q.x=-1.48+.25*u;q.partner=V(1.12+.25*u,.59+.05*beat,.08);q.heading=PI;q.pitch=1.09+.13*v}
  if(k==='5.2'){
   const bob=.035*beat
-  q.pitch=.45;q.y=1.09+bob;q.x=-1.08;q.z=-.46;q.roll=0
+  q.pitch=.14;q.y=.99+bob;q.x=-1.25;q.z=-.46;q.roll=0
   q.partner=V(.49,.64+bob,.46);q.eyeLine=1.39+bob
  }
  if(k==='4.1'){q.roll=.19*u;q.y+=.11*u;q.pitch+=.06*v}
@@ -126,7 +126,7 @@ function signaturePose(T,sample,legs){
    }
    case '4.4':wrist=[.08,.44+.25*h,s*.21];break
    case '5.1':if(i)l.front=V(1.13+.09*u,.42,.42);break
-   case '5.2':hand=[1.65,.52,s*.41];wrist=[.44,.36,s*.34];break
+   case '5.2':hand=[1.76,-.09,s*.41];wrist=[.44,.36,s*.34];break
    case '6.1':hand=[.35,.82+s*.39+.055*beat,s*.99];break
    case '6.3':hand=[1.36,.72+.04*h,.26*s];break
    case '7.1':hand=i?[.54,1.52,.61+.23*wave]:hand;wrist=i?[.16,.94,.34+.2*wave]:wrist;break
@@ -286,7 +286,7 @@ function signatureRig(k,g,{T,V,bar,mesh,ring,block,group,root,local,chains,bone}
    }
    case '5.2':{
     const human=jockey.bones.Head?local(jockey.bones.Head):V(.49,1.34,.45)
-    const seam=V(Math.max(muzzle.x+.18,human.x+.34),1.46+.035*cos(2*a),0)
+    const seam=V(Math.max(muzzle.x+.31,local(bone('DEF-head')).x+.43,human.x+.47),1.46+.035*cos(2*a),0)
     for(const s of [-1,1]){
      const angle=-s*.22
      const y=q.eyeLine-seam.y
