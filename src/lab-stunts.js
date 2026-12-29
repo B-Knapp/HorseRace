@@ -42,14 +42,14 @@ function cascadeBeats(t,remaining){
 }
 const labCatalogue=Object.freeze({...extremeLab,...festivalLab,...varietyLab,...labStunts})
 function labStuntPreview(key,t,stride){
- const [,pace,length]=labCatalogue[key],tau=2*Math.PI
+ const [,pace,length]=labCatalogue[key]??signatures[key],tau=2*Math.PI
  const age=Math.min(t,12-t),amount=motionEase(.55,2.45,age)
  // Integrate the entry/exit speed ramp analytically so scrubbing has no history.
  const u=Math.min(1,Math.max(0,(age-.3)/2))
  const excess=(16-pace)*(age-2*(u**3-.5*u**4)-Math.max(0,age-2.3))
  const travel=pace*t+(t<=6?excess:2.6*(16-pace)-excess)
  const speed=motionMix(16,pace,u*u*(3-2*u))
- const phase=key==='jack'?(Math.max(0,Math.min(3,(t-2.45)*3/7.1))+.52)%1:key==='cartwheel'?Math.max(0,Math.min(4,(t-2.45)*4/7.1))%1:(key==='leapfrog'||key==='vault')?Math.max(0,Math.min(3,(t-2.45)*3/7.1))%1:travel/length%1
+ const phase=typeof signatures!=="undefined"&&signatures[key]?((t-2.45)*pace/length+5)%1:key==='jack'?(Math.max(0,Math.min(3,(t-2.45)*3/7.1))+.52)%1:key==='cartwheel'?Math.max(0,Math.min(4,(t-2.45)*4/7.1))%1:(key==='leapfrog'||key==='vault')?Math.max(0,Math.min(3,(t-2.45)*3/7.1))%1:travel/length%1
  const free=extremePaired.includes(key)||['cart','carpet'].includes(key)||key.startsWith('push')||['threeleg','rowing','leapfrog','tandem','piggyback'].includes(key)
  const stage=age<.55?'Gallop':age>=2.45?'Stride':t<6?free?'Dismount':'Entry':free?'Remount':'Exit'
  const h=motionPreview(2,t,stride)
@@ -66,7 +66,8 @@ function labStrideTime(key,phase){
  if(key==='jack')return 2.45+(1+phase-.52)*7.1/3
  if(key==='cartwheel')return 2.45+(1+phase)*7.1/4
  if(key==='leapfrog'||key==='vault')return 2.45+(1+phase)*7.1/3
- const [,speed,length]=labCatalogue[key]
+ const [,speed,length]=labCatalogue[key]??signatures[key]
+ if(!labCatalogue[key])return 2.45+(1+phase)*length/speed
  const offset=1.3*(16-speed)
  return ((Math.floor((6*speed+offset)/length)+phase)*length-offset)/speed
 }
@@ -320,7 +321,7 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
   g.traverse(o=>o.layers.enable(1));g.visible=false
   return g
  }
- function hide(){props.visible=false;current=null}
+ function hide(){if(current?.q.signature)kits.get(current.q.key).reset();props.visible=false;current=null}
  function pose(sample){
   hide()
   const {key:k,amount:w,t,phase,length}=sample
@@ -343,16 +344,18 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
   const variety=Object.hasOwn(varietyLab,k)
   const festival=Object.hasOwn(festivalLab,k)
   const extreme=Object.hasOwn(extremeLab,k)
-  const sport=extreme||festival||variety||Object.hasOwn(sportsDay,k)
+  const signature=typeof signatures!=="undefined"&&!!signatures[k]
+  q.signature=signature
+  const sport=signature||extreme||festival||variety||Object.hasOwn(sportsDay,k)
   if(sport){
-   Object.assign(q,(extreme?extremePose:festival?festivalPose:variety?varietyPose:sportsPose)(T,sample,legs))
+   Object.assign(q,(signature?signaturePose:extreme?extremePose:festival?festivalPose:variety?varietyPose:sportsPose)(T,sample,legs))
    x=q.x;y=q.y;z=q.z;roll=q.roll;pitch=q.pitch
    if(extreme)prepare(k)
    if(!kits.has(k)){
     const g=group(props)
-    kits.set(k,{g,...(festival?festivalRig:variety?varietyRig:sportsRig)(k,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains})})
+    kits.set(k,{g,...(signature?signatureRig:festival?festivalRig:variety?varietyRig:sportsRig)(k,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains,bone})})
     // Props are built after the stable has enabled the photo-finish layer.
-    if(variety||festival)g.traverse(o=>o.layers.enable(1))
+    if(signature||variety||festival)g.traverse(o=>o.layers.enable(1))
    }
   }
   current={q,legs,sport}
@@ -375,6 +378,14 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
   bend('neck_01',neckWeight*(upright?-.32:.11-.55*(q.bow||0)))
   bend('neck_03',neckWeight*((upright?-.42:.09)+.04*sin(2*a)))
   bend('head',neckWeight*(upright?-.3:.04))
+  if(signature){
+   const muzzle=local(bone('DEF-muzzle')),tip=local(bone('DEF-head'))
+   if(k==='1.3')legs[1].front.lerp(tip.add(V(.08,.29,.19)),q.bow)
+   if(k==='1.4'||k==='14.2')legs[1].front.lerp(muzzle.add(V(.09,-.23,.125)),motionEase(.26,.91,cos(a)))
+   if(k==='13.2')legs.forEach(l=>l.front.copy(muzzle).add(V(.35+l.side*.13,-.08,.09*l.side)))
+   if(k==='5.4')legs.forEach(l=>{const step=(q.travel+.52*l.side)%2.08;l.front.x=.69-step+2.08*motionEase(.82,2.08,step);l.front.y=.14+.29*sin(PI*motionEase(.82,2.08,step))})
+  }
+  if(k==='10.4'){bend('jaw',w*.39*Math.max(0,cos(a)));turn(bone('DEF-neck_02'),Q().setFromAxisAngle(up,w*.17*sin(5*a)))}
   if(k==='piggyback')turn(bone('DEF-neck_02'),Q().setFromAxisAngle(up,w*.24*sin(2.4*t)))
   if(k==='helium'){
    const tailBase=bone('DEF-tail_01')
@@ -405,7 +416,7 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
    if(k==='pushjockey')l.hind=V(-.78+l.foot.x,.14+l.foot.y,.19*l.side)
    if(k==='piggyback')return
    if(k==='centaur')l.hind=null
-   if(l.front&&!(k==='leapfrog'&&q.over>0))limb(q,l,i,true)
+   if(l.front&&k!=='1.1'&&!(k==='leapfrog'&&q.over>0))limb(q,l,i,true)
    if(l.hind)limb(q,l,i,false)
   })
   if(sport){
@@ -417,6 +428,7 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
  function riderPose(m,rider){
   if(!current)return
   const {q}=current,{amount:w,key:k,a,phase,length}=q
+  if(q.signature)return signatureRider(T,q,m,rider,root,current.legs)
   if(extremePaired.includes(k))return extremeRider(T,q,m,rider,root)
   if(k==='cart'||k==='carpet')return festivalRider(T,q,m,rider,root)
   if(k==='piggyback'||k==='tandem')return varietyRider(T,q,m,rider,root)
@@ -456,6 +468,13 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations,tex,coat
   if(!current)return
   if(current.sport){
    const {q,legs}=current
+   if(q.key==='1.1'){
+    for(const [i,l] of legs.entries()){
+     const hand=jockey.contacts.find(c=>c.side===-l.side).grip.clone()
+     l.front.lerp(root.worldToLocal(rider.localToWorld(hand)),motionEase(1.6,2.42,q.age))
+     limb(q,l,i,true)
+    }
+   }
    if(q.key==='piggyback'){
     const catchUp=motionEase(1.7,2.36,q.age)
     for(const [i,l] of legs.entries()){

@@ -21,6 +21,7 @@ function labPlayhead(){
   repeat(value){loop=value}}
 }
 function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
+ const exclusive=typeof signatures==="undefined"?{}:signatures,catalogue={...labCatalogue,...exclusive}
  const clock=labPlayhead(),now=()=>performance.now()
  const button=document.createElement('button'),panel=document.createElement('div')
  button.type='button';panel.id='labPanel';button.setAttribute('aria-controls',panel.id)
@@ -30,6 +31,8 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
  <div class="labRow">
   <b>ANIMATION LAB</b>
   <select aria-label="Animation preview" id="labMotion"></select>
+  <select hidden id="labBody" aria-label="Costume rider"><option value="0">Male</option><option value="1">Female</option></select>
+  <button id="labReset">Restart</button>
   <span id="labSilks" hidden>
    <select id="labLane" aria-label="Racing silks">${['Red','Blue','Gold','Green','Purple','Orange','Teal','Pink'].map((color,i)=>'<option value="'+i+'">'+(i+1)+' · '+color+'</option>').join('')}</select>
    <select id="labPace" aria-label="Rider pose"><option value="1">Parade</option><option value="2">Gallop</option><option value="3">Sprint</option><option value="0">Standing</option></select>
@@ -55,7 +58,7 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
  const portrait=()=>select.value==='jockey'
  select.add(new Option('Jockey • Racing silks','jockey'))
  if(akhal){
-  for(const [id,[title]] of Object.entries(labCatalogue))select.add(new Option(title,id))
+  for(const [id,[title]] of Object.entries(catalogue))select.add(new Option(title,id))
   select.add(new Option('Helicopter','helicopter'))
   select.add(new Option('Tumbleweed','tumbleweed'))
   select.add(new Option('Pantomime • Out of Sync','desync'))
@@ -64,20 +67,21 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
   select.add(new Option('Upright Sprint','sprint'))
   select.add(new Option('Sideways Shuffle','shuffle'))
  }
- const stunt=()=>akhal&&Object.hasOwn(labCatalogue,select.value)
+ const stunt=()=>akhal&&Object.hasOwn(catalogue,select.value)
  const upright=()=>Object.hasOwn(specialGaits,select.value)
  motionPreviews.forEach(([label],i)=>{if(i!==7&&i!==8)select.add(new Option(label,i))})
  const link=new URLSearchParams(location.search).get('lab')
- select.value=link==='jockey'?'jockey':link==='rear'||!akhal?'12':Object.hasOwn(labCatalogue,link)||Object.hasOwn(specialGaits,link)?link:'sprint'
+ select.value=link==='jockey'?'jockey':link==='rear'||!akhal?'12':Object.hasOwn(catalogue,link)||Object.hasOwn(specialGaits,link)?link:'sprint'
  const grid=new T.GridHelper(16,32,0xdaf4ee,0xdaf4ee)
  grid.position.y=.042;grid.material.transparent=true;grid.material.opacity=.48;grid.material.depthWrite=false
  scene.add(grid)
  let extension=0,wasStunt=false,wasPortrait=false
  let active=false,helper=null,yaw=0,elev=.085,drag=null
  function reset(){
+  $('labBody').hidden=!exclusive[select.value]
   $('labSilks').hidden=!portrait()
   if(portrait()){yaw=.67;$('labRider').checked=true}
-  else if(stunt())yaw=labCatalogue[select.value][6]||({airboat:-.62,skipping:.58,stilts:.31,unicycle:.19})[select.value]||.13
+  else if(stunt())yaw=catalogue[select.value][6]||({airboat:-.62,skipping:.58,stilts:.31,unicycle:.19})[select.value]||.13
   else if(wasStunt||wasPortrait)yaw=0
   if(wasPortrait!==portrait())zoom.value=1
   wasPortrait=portrait()
@@ -99,7 +103,9 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
   if(active)reset()
  }
  button.onclick=()=>setOpen(!active)
- select.onchange=reset
+ $('labReset').onclick=reset
+ $('labBody').onchange=reset
+ select.onchange=()=>{reset();const url=new URL(location.href);url.searchParams.set('lab',select.value);history.replaceState(null,'',url)}
  $('labLoop').onchange=e=>clock.repeat(e.target.checked)
  $('labPlay').onclick=()=>clock.toggle(now())
  $('labPrev').onclick=()=>clock.step(-1)
@@ -163,7 +169,7 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
    return
   }
   const shuffle=select.value==='shuffle',rear=(upright()&&!['tumbleweed','desync','elastic'].includes(select.value))||select.value==='12',incident=+select.value>=16
-  const fit=stunt()&&labCatalogue[select.value]
+  const fit=stunt()&&catalogue[select.value]
   const x=fit?fit[3]:shuffle?-.38:incident?-.48:extension/2,y=fit?fit[4]:select.value==='kangaroo'?2.05:rear?1.84:incident?1.13:tall?1.85:1.48,z=incident?.45:0
   const d=fit?Math.max(fit[5],6.5/cam.aspect)/(.56*zoom.value):Math.max(select.value==='kangaroo'?8.35:rear?7.65:tall?7.35:6.35,(select.value==='elastic'?11+2*extension:select.value==='desync'?11:incident?10:9)/cam.aspect)/+zoom.value
   cam.fov=32;cam.updateProjectionMatrix()
@@ -176,7 +182,7 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
   setOpen(false)
   return true
  }
- return {draw,camera,close,get lane(){return portrait()?+$('labLane').value:null},get horseOnly(){return portrait()||stunt()||upright()},get pantomime(){return select.value==='desync'},update(){
+ return {draw,camera,close,get costume(){return exclusive[select.value]?.[7]},get lane(){return exclusive[select.value]?+$('labBody').value:portrait()?+$('labLane').value:null},get horseOnly(){return portrait()||stunt()||upright()},get pantomime(){return select.value==='desync'},update(){
   if(active&&phase!==0)setOpen(false)
   button.hidden=phase!==0
   if(active)$('cameraMode').disabled=true

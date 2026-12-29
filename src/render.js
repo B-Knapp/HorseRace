@@ -142,7 +142,7 @@ async function init3(asset){
   if(!active)return
   const {root,pose}=active
   active.setMarkings?.(field[i].markings)
-  if(portrait)active.setCostume(null)
+  if(portrait)active.setCostume(i===lab.lane?lab.costume||null:null)
   else active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
   root.visible=preview?(lab.pantomime?i===7:(portrait?lab.lane:choice)===i):presentation?.kind==='enclosure'?presentation.id===i:true
   if(!root.visible){active.hide();return}

@@ -237,6 +237,7 @@ function createRiderWardrobe(T,riderRig){
  const ivory=material(0xfffafa,.55),formal={}
  for(const id of ['top','cordobes','peaked']){
   const g=formal[id]=new T.Group()
+  if(id==='top')g.name='signatureTop'
   sockets.headwear.add(g);g.scale.copy(cap.scale)
   g.position.y=.077;g.position.z=-.005
   const tall=id==='top',service=id==='peaked'
