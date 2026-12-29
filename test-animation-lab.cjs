@@ -1,6 +1,17 @@
 const assert=require('node:assert/strict'),fs=require('node:fs')
-const source=['field','race','chaos','jockey','runner-motion','shuffle-curves','shuffle','dust','sports-day','variety-lab','lab-stunts','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
+const source=['field','race','chaos','jockey','runner-motion','shuffle-curves','shuffle','dust','sports-day','variety-lab','festival-lab','lab-stunts','animation-lab'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')
 eval(source+`
+for(const key of ['egg','skate','hula','cart','cartwheel','carpet']){
+ assert(labCatalogue[key] && !labStunts[key] && !specialGaits[key])
+ for(const phase of [0,.125,.25,.5,.625,.875]){
+  const t=labStrideTime(key,phase),sample=labStuntPreview(key,t,7)
+  assert.equal(sample.stunt.amount,1)
+  assert(Math.abs(Math.sin(Math.PI*(sample.stunt.phase-phase)))<1e-7)
+  labStuntPreview(key,11,7)
+  assert.deepEqual(sample,labStuntPreview(key,t,7))
+ }
+ for(const t of [0,12])assert.equal(labStuntPreview(key,t,7).stunt.amount,0)
+}
 for(const k of ['hobby','mower','tandem','waiter','piggyback']){
  assert(labCatalogue[k] && labStunts[k]===labCatalogue[k] && !specialGaits[k])
  for(const phase of [0,.25,.5,.75]){

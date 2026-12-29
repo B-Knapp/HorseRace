@@ -30,7 +30,7 @@ function raceStunt(key,t,remaining,distance,speed){
  }
  return {key,t,age,amount,travel,speed,length,phase,cyclesTravelled}
 }
-const labCatalogue=Object.freeze({...varietyLab,...labStunts})
+const labCatalogue=Object.freeze({...festivalLab,...varietyLab,...labStunts})
 function labStuntPreview(key,t,stride){
  const [,pace,length]=labCatalogue[key],tau=2*Math.PI
  const age=Math.min(t,12-t),amount=motionEase(.55,2.45,age)
@@ -39,8 +39,8 @@ function labStuntPreview(key,t,stride){
  const excess=(16-pace)*(age-2*(u**3-.5*u**4)-Math.max(0,age-2.3))
  const travel=pace*t+(t<=6?excess:2.6*(16-pace)-excess)
  const speed=motionMix(16,pace,u*u*(3-2*u))
- const phase=key==='leapfrog'?Math.max(0,Math.min(3,(t-2.45)*3/7.1))%1:travel/length%1
- const free=key.startsWith('push')||['threeleg','rowing','leapfrog','tandem','piggyback'].includes(key)
+ const phase=key==='cartwheel'?Math.max(0,Math.min(4,(t-2.45)*4/7.1))%1:key==='leapfrog'?Math.max(0,Math.min(3,(t-2.45)*3/7.1))%1:travel/length%1
+ const free=['cart','carpet'].includes(key)||key.startsWith('push')||['threeleg','rowing','leapfrog','tandem','piggyback'].includes(key)
  const stage=age<.55?'Gallop':age>=2.45?'Stride':t<6?free?'Dismount':'Entry':free?'Remount':'Exit'
  const h=motionPreview(2,t,stride)
  // Match gallop on the loop seam. Apply the phase offset only while
@@ -52,6 +52,7 @@ function labStuntPreview(key,t,stride){
 }
 // Pick one full stride in the steady-speed portion for the lab scrubber.
 function labStrideTime(key,phase){
+ if(key==='cartwheel')return 2.45+(1+phase)*7.1/4
  if(key==='leapfrog')return 2.45+(1+phase)*7.1/3
  const [,speed,length]=labCatalogue[key]
  const offset=1.3*(16-speed)
@@ -217,7 +218,7 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
   b.quaternion.premultiply(frame.clone().invert().multiply(q).multiply(frame))
   b.updateWorldMatrix(false,true)
  }
- function bend(name,a){turn(bone('DEF-'+name),Q().setFromAxisAngle(axis,a))}
+
  const chains=[-1,1].map(s=>['femur tibia metatarsus hind_pastern hind_hoof','humerus radius metacarpus fore_pastern fore_hoof'].map(names=>names.split(' ').map(n=>bone('DEF-'+n+(s<0?'.L':'.R')))))
  // Direct the knee, hock and fetlock independently. Cache the mixer pose
  // before moving a parent so the next seek always starts from clean bones.
@@ -226,7 +227,15 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
   const delta=end.clone().sub(start),s=l.side,k=q.key
   const along=(u,x,y,z=0)=>start.clone().addScaledVector(delta,u).add(V(x,y,z*s))
   let knee,hock,ankle,tilt=0
-  if(k==='piggyback'){
+  if(k==='cartwheel'){
+   knee=along(.34,.015,.02,.04);hock=along(.69,0,0);ankle=along(.92,0,0)
+  }else if(k==='skate'){
+   knee=along(.35,0,front?-.14:.075,-.26*s)
+   hock=along(.72,0,front?.055:.02,.14*s);ankle=along(.92,0,.02)
+  }else if(k==='carpet'||k==='hula'&&front){
+   knee=along(.35,front?.19:.36,front?-.19:.075,.36)
+   hock=along(.7,front?.14:.1,front?-.055:-.111,.19);ankle=along(.91,.035,.018)
+  }else if(k==='piggyback'){
    knee=along(.35,front?-.14:.22,front?-.1:.13,.13)
    hock=along(.72,front?.074:-.1,front?.06:-.14,.082)
    ankle=along(.91,-.02,.01)
@@ -278,7 +287,8 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
     b.position.copy(b.parent.worldToLocal(root.localToWorld(src[j].clone().lerp(dst[j],w))))
     b.updateWorldMatrix(false,true)
    }
-   const rotation=j===4?Q().setFromAxisAngle(axis,tilt-q.pitch):
+   const rotation=j===4&&q.orientation?
+    Q().setFromAxisAngle(axis,(q.spin||0)+(front&&k==='cartwheel'?PI:0)).multiply(q.orientation.clone().invert()):j===4?Q().setFromAxisAngle(axis,tilt-q.pitch):
     Q().setFromUnitVectors(src[j+1].clone().sub(src[j]).normalize(),dst[j+1].clone().sub(dst[j]).normalize())
    const inherited=b.getWorldQuaternion(Q())
    const desired=root.getWorldQuaternion(Q()).multiply(Q().slerp(rotation,w)).multiply(root.getWorldQuaternion(Q()).invert()).multiply(l.initial[+front][j])
@@ -308,33 +318,40 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
   const q={...sample,a,save,balance,pitch,roll,sway:z}
   const legs=[-1,1].map((side,i)=>({side,foot:labFoot(phase+i*.5,length,k==='stilts'?.29:.22,k==='pushhorse'?.34:.5)}))
   const variety=Object.hasOwn(varietyLab,k)
-  const sport=variety||Object.hasOwn(sportsDay,k)
+  const festival=Object.hasOwn(festivalLab,k)
+  const sport=festival||variety||Object.hasOwn(sportsDay,k)
   if(sport){
-   Object.assign(q,(variety?varietyPose:sportsPose)(T,sample,legs))
+   Object.assign(q,(festival?festivalPose:variety?varietyPose:sportsPose)(T,sample,legs))
    x=q.x;y=q.y;z=q.z;roll=q.roll;pitch=q.pitch
    if(!kits.has(k)){
     const g=group(props)
-    kits.set(k,{g,...(variety?varietyRig:sportsRig)(k,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains})})
+    kits.set(k,{g,...(festival?festivalRig:variety?varietyRig:sportsRig)(k,g,{T,V,Q,bar,mesh,ring,block,group,root,local,chains})})
     // Props are built after the stable has enabled the photo-finish layer.
-    if(variety)g.traverse(o=>o.layers.enable(1))
+    if(variety||festival)g.traverse(o=>o.layers.enable(1))
    }
   }
   current={q,legs,sport}
   const hip=()=>local(chains[0][0][0]).lerp(local(chains[1][0][0]),.5)
   const goal=hip().lerp(V(x,y,z),w)
-  if(k==='rowing'){
+  if(q.orientation){
+   rig.quaternion.slerp(q.orientation,w)
+  }else if(k==='rowing'){
    // Pick one direction through the half turn even when gallop roll changes sign.
    rig.quaternion.setFromEuler(new T.Euler(rig.rotation.x*(1-w),PI*w,motionMix(rig.rotation.z,pitch,w),'YXZ'))
   }else rig.quaternion.slerp(Q().setFromEuler(new T.Euler(roll,0,pitch)),w)
   rig.updateWorldMatrix(true,true)
   rig.position.add(goal.sub(hip()));rig.updateWorldMatrix(true,true)
   const upright=pitch>.8
+  // Neck and tail flex in the horse's own sagittal plane, even upside down.
+  const flexAxis=q.orientation?axis.clone().applyQuaternion(rig.quaternion):axis
+  const bend=(name,a)=>turn(bone('DEF-'+name),Q().setFromAxisAngle(flexAxis,a))
+  if(k==='skate')turn(bone('DEF-neck_02'),Q().setFromAxisAngle(up,w*.63))
   const neckWeight=w*(k==='rowing'?Math.cos(Math.PI*w):1)
   bend('neck_01',neckWeight*(upright?-.32:.11-.55*(q.bow||0)))
   bend('neck_03',neckWeight*((upright?-.42:.09)+.04*sin(2*a)))
   bend('head',neckWeight*(upright?-.3:.04))
   if(k==='piggyback')turn(bone('DEF-neck_02'),Q().setFromAxisAngle(up,w*.24*sin(2.4*t)))
-  const tail={tandem:-2.88,piggyback:-1.82,rowing:2.36,cossack:-2.52,hopper:-2.18,sack:-2.04,leapfrog:-.87*(q.under||0)}
+  const tail={egg:-1.83,hula:-1.91,carpet:-2.31,cartwheel:-2.2,tandem:-2.88,piggyback:-1.82,rowing:2.36,cossack:-2.52,hopper:-2.18,sack:-2.04,leapfrog:-.87*(q.under||0)}
   bend('tail_01',w*(tail[k]??(upright?-1.25:k==='pushhorse'?-1.02:k==='airboat'?.52:.1)))
   bend('tail_03',w*(k==='skipping'?-.32:.18*sin(a)))
   for(const kit of kits.values())kit.g.visible=false
@@ -367,6 +384,7 @@ function createLabStuntRig(T,root,rig,bone,local,rotations,translations){
  function riderPose(m,rider){
   if(!current)return
   const {q}=current,{amount:w,key:k,a,phase,length}=q
+  if(k==='cart'||k==='carpet')return festivalRider(T,q,m,rider,root)
   if(k==='piggyback'||k==='tandem')return varietyRider(T,q,m,rider,root)
   if(['threeleg','leapfrog','rowing'].includes(k)){
    if(k==='leapfrog')q.seat=local(bone('DEF-spine_03'))

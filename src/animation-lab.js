@@ -83,7 +83,7 @@ function createAnimationLab(T,scene,canvas,akhal,autoOpen=true){
   wasPortrait=portrait()
   wasStunt=stunt()
   $('labStrideControl').hidden=!wasStunt
-  elev=select.value==='helicopter'?.36:.085
+  elev=select.value==='helicopter'?.36:select.value==='carpet'?.315:select.value==='skate'?.17:.085
   const duration=stunt()?12:upright()?gaitLabFinish[select.value]+gaitLanding:({12:4,13:7,15:4,16:.7+JOCKEY_FALL_TIME+1.1+JOCKEY_RISE_TIME+1.4,18:JOCKEY_MOUNT_TIME+2})[select.value]||6
   seek.max=duration;clock.reset(now(),duration)
  }
