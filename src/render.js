@@ -88,8 +88,7 @@ async function init3(asset){
  const crowdLabel=document.getElementById("crowdBuild");if(crowdLabel)crowdLabel.textContent=spectatorModels?"Detailed spectators":"Classic spectators"
  const gate=makeStartingGate(T,s,part),attendants=makeGateAttendants(T,s,part,spectatorModels)
  const horses=makeStable(T,s,part,asset)
- const turf=modern?makeTurfDamage(T,s):null
- const dust=turf?null:makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s,houndPack,cowboyBoot,incidentModels)
+ const dust=makeHoofDust(T,s),crowd=spectatorModels?makeDetailedSpectators(T,s,spectatorModels,modern):makeTracksideCrowd(T,s),chaosVisuals=makeChaosVisuals(T,s,houndPack,cowboyBoot,incidentModels)
  const updateLight=modern?parkLight(T,s,r,sun,hemi,horses):null
  // Precompile only the two UFO groups against the race lighting before playback.
  chaosVisuals.warmUfo(r,cam).catch(error=>console.warn('UFO shader warm-up skipped',error))
@@ -97,7 +96,7 @@ async function init3(asset){
  chaosVisuals.warmIncidents(r,cam).catch(error=>console.warn('Incident shader warm-up skipped',error))
  for(const variants of horses)for(const variant of Object.values(variants))variant.enablePhotoLayer()
  const gaitAt=recordedGaitSampler(asset.akhal?new URLSearchParams(location.search).get('gait'):'none',directGaits)
- function placeRecorded(active,h,i,time,wardrobeTime=time,stamp=false){
+ function placeRecorded(active,h,i,time,wardrobeTime=time){
   active.setMarkings?.(field[i].markings)
   active.setCostume(race?.costumes?race.costumes[i]:field[i].costume)
   const [x,z,yaw]=track(h.x-1.85,h.y)
@@ -114,7 +113,6 @@ async function init3(asset){
    if(h.elastic)active.root.translateX(-h.elastic.stretch)
   }
   active.pose(h,field[i].stride,time,wardrobeTime)
-  if(stamp)turf.sample(i,h,active,!!ufo)
  }
  const photoMoved=new Set()
  photoController=makePhotoFinish(T,r,photoScene,(recording,time)=>{
@@ -150,7 +148,6 @@ async function init3(asset){
  if(s.userData.paradeTrees)s.userData.paradeTrees.visible=!preview&&['parade','enclosure'].includes(presentation?.kind)
  const portrait=preview&&lab.lane!=null
  gate.pose(t,phase===0,presentation?.kind==='gate'?presentation:null)
- turf?.begin(!preview&&phase!==0&&!remaining?race:null,t,phase===1&&!remaining)
  attendants.draw(presentation?.kind==='gate'?presentation:null)
  horses.forEach((variants,i)=>{
   const active=preview&&lab.pantomime?variants.costume:preview&&lab.horseOnly?variants.horse:variants[field[i].species]||variants.horse
@@ -171,7 +168,7 @@ async function init3(asset){
    root.position.set(presentation.x,0,presentation.z);root.rotation.y=presentation.yaw
    pose({...motionPreview(0,presentation.seconds,field[i].stride),celebrate:presentation.celebrate},field[i].stride,presentation.seconds)
    if(!presentation.mounted)active.hideRider()
-  }else placeRecorded(active,frame[i],i,t,remaining>0?(GATE_PRESENTATION_MS-remaining)/1000:t,!!turf&&phase===1&&!remaining)
+  }else placeRecorded(active,frame[i],i,t,remaining>0?(GATE_PRESENTATION_MS-remaining)/1000:t)
  })
  $('angle').disabled=phase===3||presentation?.kind==='enclosure'||presentation?.kind==='gate'
  $('angle').textContent=overview?'Broadcast':'Oval view'
@@ -189,8 +186,7 @@ async function init3(asset){
  buildings?.(parkSeconds,session?.parkResult??null,currentShot.kind==='Infield'&&racing,!!preview)
  crowd.draw(parkSeconds,excitement)
  const gaits=race?.frames?gaitAt.assignments(race):null
- turf?.draw()
- dust?.draw(race?.frames,t,cam,panes.main.h*r.getPixelRatio(),(phase===1||phase===3)&&!remaining&&!preview,gaits)
+ dust.draw(race?.frames,t,cam,panes.main.h*r.getPixelRatio(),(phase===1||phase===3)&&!remaining&&!preview,gaits)
  updateLight?.(cam)
  // Scissored passes use the same already-posed scene. Restore full viewport
  // before anything else renders (including incremental slit-scan photography).
@@ -204,11 +200,11 @@ async function init3(asset){
    r.setViewport(main.x,main.y,main.w,main.h);r.setScissor(main.x,main.y,main.w,main.h)
    r.render(s,cam)
    // Dust and animation are computed once; omit tiny particles in the wide strip.
-   const spray=turf?.spray??dust.points,dustVisible=spray.visible;spray.visible=false
+   const dustVisible=dust.points.visible;dust.points.visible=false
    try{
     r.setViewport(upper.x,upper.y,upper.w,upper.h);r.setScissor(upper.x,upper.y,upper.w,upper.h)
     r.render(s,upperCam)
-   }finally{spray.visible=dustVisible}
+   }finally{dust.points.visible=dustVisible}
   }finally{r.setScissorTest(false);r.setViewport(0,0,w,h);r.setScissor(0,0,w,h)}
  }else{r.setScissorTest(false);r.setViewport(0,0,w,h);r.render(s,cam)}
  raceAudio?.tick({phase,t,remaining,race,gaits,presentation,cam,betting:!!session})
