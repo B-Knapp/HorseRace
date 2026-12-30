@@ -59,7 +59,7 @@ const motions=['Watching','Turning to follow','Reading the racecard','Applause',
 const hair='short02 bob01 short04 bob02 afro01 braid01 short04 ponytail01 short02 long01 short04 bob02 afro01 bob01 short02 ponytail01 short04 braid01 short02 long01'.split(' ')
 const packs={}
 async function unpack(sex){
- const response=await fetch('./review/'+sex+'.gzbin')
+ const response=await fetch('./review/'+sex+'.gzbin?v=592')
  if(!response.ok)throw Error('Wardrobe download failed')
  const buffer=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  let offset=new Uint8Array(buffer).indexOf(10)+1
@@ -115,12 +115,12 @@ async function person(i,k){
   brim.scale.set(i%2?.202:.148,1,i%2?.209:.165)
  }
  if(k===2){
-  piece(prop,new T.BoxGeometry(.208,.143,.006),0xf7edcd,0,0,0)
+  piece(prop,new T.BoxGeometry(.243,.143,.006),0xf7edcd,0,0,0)
   for(let y=0;y<5;y++)piece(prop,new T.BoxGeometry(.16,y?.003:.018,.008),0x244f40,0,.047-y*.021,0)
-  prop.rotation.x=-.48
+  prop.rotation.x=-.39
  }
  if(k===6){
-  for(const x of [-.039,.039])piece(prop,new T.CylinderGeometry(.033,.024,.127,16),0x242827,x,0,0).rotation.x=Math.PI/2
+  for(const x of [-.033,.033])piece(prop,new T.CylinderGeometry(.033,.024,.127,16),0x242827,x,0,0).rotation.x=Math.PI/2
   piece(prop,new T.BoxGeometry(.08,.025,.05),0x312f2a,0,0,0)
  }
  const [head,left,right]=anchors.map(a=>new T.Vector3(...a)),temp=new T.Vector3()
@@ -134,7 +134,8 @@ async function person(i,k){
   const hm=bones[anchors[0][3]].matrixWorld
   hat.position.copy(head).applyMatrix4(hm);hat.quaternion.setFromRotationMatrix(hm)
   prop.position.copy(left).applyMatrix4(bones[anchors[1][3]].matrixWorld).lerp(temp.copy(right).applyMatrix4(bones[anchors[2][3]].matrixWorld),.5)
-  prop.position.y+=k===6?.057:.067
+  if(k===2){prop.position.z=.346;prop.position.y+=.061}
+  if(k===6){prop.position.copy(head).add(new T.Vector3(0,.041,.164)).applyMatrix4(hm);prop.quaternion.copy(hat.quaternion)}
  }}
 }
 const collections=[looks,motions,vehicles],prefix='SMV',cache=new Map()
