@@ -228,5 +228,6 @@ function makeCostumeModel(T){
   back.rotation.z=(front-rear)*.44
  }
  pose({phase:0,run:0,walk:0,fall:0,idle:1},0)
- return {model,pose,back,mouth}
+ return {model,pose,back,mouth,feet:legs.map(l=>l.foot)}
 }
+

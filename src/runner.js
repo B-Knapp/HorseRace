@@ -169,6 +169,7 @@ function makeStable(T,scene,part,asset,count=names.length){
   part(leather,0x36211a,0,.023,0,.056,.287,.306,.6,true)
   const local=bone=>root.worldToLocal(bone.getWorldPosition(new T.Vector3()))
   root.updateMatrixWorld(true)
+  const turfFeet=typeof turfProbe==='function'?turfProbe(T,model,costume?.feet):null
   const restBack=back.getWorldQuaternion(new T.Quaternion()).invert()
   const point=isAkhal?head.worldToLocal(root.localToWorld(local(boneByName(AKHAL_BONES.muzzle)).add(new T.Vector3(-.07,.03,0)))):isDonkey||isDeer||isHeavy||isCostume?new T.Vector3():head.worldToLocal(root.localToWorld(new T.Vector3(...(isCow?[1.45,1.08,0]:isCamel?[1.40,1.81,0]:[1.607,1.696,0]))))
   const skull=boneByName(isAkhal?AKHAL_BONES.skull:isCow?'DEF-spine.018':isCamel?'head':'Head')||(isCostume?head.parent:head)
@@ -622,7 +623,7 @@ function makeStable(T,scene,part,asset,count=names.length){
    }
    riderShadowRoot.visible=root.visible&&blend>.70;riderShadowRoot.position.set(riderRoot.position.x,0,riderRoot.position.z);riderShadow.scale.set(1,1+1.1*m.freeGround,1)
   }
-  return {root,pose,prepareGait,jockey,saddle,setMarkings,setCostume,photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
+  return {root,pose,turfFeet,prepareGait,jockey,saddle,setMarkings,setCostume,photoObjects:[root,riderRoot,riderShadowRoot],enablePhotoLayer(){for(const obj of [root,riderRoot,riderShadowRoot])obj.traverse(o=>o.layers.enable(1))},hideRider(){riderRoot.visible=false;riderShadowRoot.visible=false},hide(){root.visible=false;riderRoot.visible=false;riderShadowRoot.visible=false}}
  }
  return names.slice(0,count).map((_,id)=>{
   const variants={horse:create(id,'horse')}
@@ -669,3 +670,4 @@ function rotorWake(T,root){
  mesh.visible=false;mesh.material.forceSinglePass=true;root.add(mesh)
  return mesh
 }
+
