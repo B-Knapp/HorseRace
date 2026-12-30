@@ -53,11 +53,15 @@ function broadcastPlan(race){
    const now=order(t),before=order(t-4),leader=now[0];
    if(leader&&before[0]&&leader.id!==before[0].id&&previous!=='Overtake')shot={kind:'Overtake',id:leader.id};
    else if(leader&&now[1]&&leader.h.x-now[1].h.x<4&&previous!=='Battle')shot={kind:'Battle',id:leader.id};
-   else shot={kind:previous==='Tracking'?(curve(leader?.h.x||0)?'Rail':((leader?.h.x||0)%LAP<FINAL_TURN?'Infield':'Grandstand')):'Tracking'};
+   else {
+    const m=(leader?.h.x||0)%LAP
+    const clear=m>=BACK_START&&m<FINAL_TURN-125
+    shot={kind:previous!=='Tracking'?'Tracking':curve(m)?'Rail':clear?'Infield':'Grandstand'}
+   }
   }
   const gag=urgent?.chaosKey?race.incidents?.find(e=>e.uid===urgent.chaosUid):null;
   const cover=gag?(gag.key==='hounds'?gag.end+3.1:Math.min(gag.end,gag.start+(gag.category==='Global'?12:10))+.25):0;
-  let end=Math.min(finishStart,Math.max(cover,t+(urgent?minimum:shot.kind==='Start'?minimum:movingShot(shot)?21:12)));
+  let end=Math.min(finishStart,Math.max(cover,t+(urgent?minimum:shot.kind==='Start'?minimum:shot.kind==='Infield'?6.5:movingShot(shot)?21:12)));
   // A fall can take over after the gag lands. Shorten anticipation if necessary.
   if(gag){
    const release=Math.max(t+6,gag.impact+2)
@@ -151,6 +155,8 @@ function directGaits(race,gaits){
   plan.splice(i--,1)
  }
  for(const shot of plan){
+  // A gait edit may have extended or shifted a stationary shot.
+  if(shot.kind==='Infield'&&shot.end-shot.start>6.501)shot.kind='Tracking'
   if(shot.kind!=='Finish')shot.mount=stationaryMount(shot,race.frames[Math.floor(shot.start*Hz)])
  }
  return plan
@@ -201,11 +207,12 @@ function startCameraFraming(frame,lead){
 }
 function stationaryMount(shot,frame){
  const h=frame[shot.id]||frame.reduce((a,b)=>b.x>a.x?b:a)
+ if(shot.kind==='Infield')return [6,7.2,-8]
  if(shot.kind==='Start'){const [cx,cz]=track(15,18);return [cx,4.8,cz]}
  const globalFocus=Number.isFinite(shot.focusX),focusM=globalFocus?shot.focusX+(shot.chaosKey==='marbles'?9:shot.chaosKey==='sinkhole'?3:0):h.x
  const m=globalFocus?focusM+16:shot.kind==='Winner'?h.x+9:h.x+Math.min(85,Math.max(25,h.speed*3))
- const [cx,cz]=track(m,shot.kind==='Rail'?12:shot.kind==='Infield'?-37:shot.kind==='Grandstand'?34:shot.kind==='Winner'?12:23)
- return [cx,shot.kind==='Rail'?3.8:shot.kind==='Infield'?4.5:shot.kind==='Grandstand'?10:shot.kind==='Winner'?3.4:shot.chaosKey==='sinkhole'?8:5.5,cz]
+ const [cx,cz]=track(m,shot.kind==='Rail'?12:shot.kind==='Grandstand'?34:shot.kind==='Winner'?12:23)
+ return [cx,shot.kind==='Rail'?3.8:shot.kind==='Grandstand'?10:shot.kind==='Winner'?3.4:shot.chaosKey==='sinkhole'?8:5.5,cz]
 }
 // Period television coverage: stationary trackside cameras on tripods and towers.
 function editorialCamera(cam,s,T,frame,lead,wide,replay,shot){
@@ -376,6 +383,20 @@ function courseCoverage(plan,path){
    else result.push({kind,start:a,end:b,course:true})
   }
  }
+ // Keep the long lens entirely on the open backstretch. Return excess
+ // time to the tracking car without moving event or finish boundaries.
+ for(let i=0;i<result.length;i++){
+  const shot=result[i]
+  if(shot.kind!=='Infield')continue
+  const a=shot.start,b=shot.end,previous=result[i-1]
+  const safe=start=>metres(start)>=BACK_START&&metres(start+6.5)<=FINAL_TURN
+  if(b-a>=12.5&&safe(a)){
+   shot.end=a+6.5
+   result.splice(++i,0,{kind:'Tracking',course:true,start:shot.end,end:b})
+  }else if(previous?.course&&previous.kind==='Tracking'&&safe(b-6.5)){
+   previous.end=shot.start=b-6.5
+  }else shot.kind='Tracking'
+ }
  coursePlans.set(plan,result)
  return result
 }
@@ -388,7 +409,7 @@ function courseCameraSpec(shot,sample,aspect){
  let cx,cy,cz,ty=1.48,minHeight,margin
  switch(shot.kind){
   case 'Infield':
-   cx=6;cy=8.2;cz=R-12;minHeight=18;margin=1.55
+   cx=6;cy=7.2;cz=-8;minHeight=14;margin=1.32
    break
   case 'Rail':
    cx=13-HALF_STRAIGHT;cy=5.9;cz=R-25;minHeight=10;margin=1.18
@@ -411,7 +432,9 @@ function courseCameraSpec(shot,sample,aspect){
  const across=Math.abs((dx*Math.sin(yaw)-dz*Math.cos(yaw))/h)
  const width=sample.width*across+12*along
  const depth=sample.width*along+12*across
- const height=Math.max(minHeight,width*margin/Math.max(.6,aspect),5+depth*(cy-ty)/d)
+ const required=Math.max(width*margin/Math.max(.6,aspect),5+depth*(cy-ty)/d)
+ const height=(minHeight+required+Math.hypot(minHeight-required,1.6))*.5
  const fov=2*Math.atan(height/(2*Math.max(4,d-depth*.23)))*180/Math.PI
  return {cx,cy,cz,tx,ty,tz,fov:clamp(fov,3,68)}
 }
+

@@ -1,0 +1,13 @@
+Bellweather Park • Course fleet
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+Tevy • farm tractor and family estate
+https://tevy.dev/models/farm-tractor
+https://tevy.dev/models/estate-car
+Grab3D • utility van, off-road 4×4 and saloon
+https://grab3d.com/models/vehicles/1980s-van/
+https://grab3d.com/models/vehicles/off-road-4x4/
+https://grab3d.com/models/vehicles/1980s-sedan/
+Mint Modeler • white box truck, adapted as a horsebox and television truck
+https://mint.gg/free-3d-models/white-box-truck
+Truck and saloon textures resized for browser rendering.
+Original HorseRace water bowser and gang mower by Frog Guy, combined into static meshes.

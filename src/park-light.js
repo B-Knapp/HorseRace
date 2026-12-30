@@ -1,6 +1,6 @@
 // Bellweather Park • natural light, close-up shadows and race-day surfaces.
 function makeParkSky(T){
- const w=1536,h=768,c=document.createElement('canvas')
+ const w=matchMedia("(pointer: coarse)").matches?1024:1536,h=w/2,c=document.createElement('canvas')
  c.width=w;c.height=h
  const ctx=c.getContext('2d'),image=ctx.createImageData(w,h),data=image.data
  // Equirectangular texture. Match the cream horizon to the distance fog.
@@ -38,9 +38,11 @@ function makeParkSky(T){
 function parkLight(T,scene,renderer,sun,hemi,horses){
  const enabled=new URLSearchParams(location.search).get('shadows')!=='off'
  const compact=renderer.capabilities.maxTextureSize<4096||matchMedia('(pointer: coarse)').matches
- hemi.color.setHex(0xe0eeff);hemi.groundColor.setHex(0x9a986c);hemi.intensity=1.54
- sun.color.setHex(0xffebc7);sun.intensity=2.11
+ hemi.color.setHex(0xe6f2ff);hemi.groundColor.setHex(0x918b74);hemi.intensity=1.58
+ sun.color.setHex(0xffedce);sun.intensity=2.17
  const direction=new T.Vector3(-8,13,6).normalize().multiplyScalar(62)
+ const right=new T.Vector3(direction.z,0,-direction.x).normalize()
+ const vertical=new T.Vector3().crossVectors(direction,right).normalize()
  const target=new T.Vector3(),ray=new T.Vector3()
  if(enabled){
   renderer.shadowMap.enabled=true
@@ -59,13 +61,19 @@ function parkLight(T,scene,renderer,sun,hemi,horses){
   }
  }
  return cam=>{
-  if(scene.fog){scene.fog.color.setHex(0xd9e5e5);scene.fog.near=83;scene.fog.far=425}
+  if(scene.fog){scene.fog.color.setHex(0xd9e5e5);scene.fog.near=96;scene.fog.far=405}
   if(!enabled)return
   // Intersect the optical axis with the subject plane, even for the lab.
   cam.getWorldDirection(ray)
   const distance=ray.y<-.015?Math.min(145,Math.max(0,(1.4-cam.position.y)/ray.y)):18
   target.copy(cam.position).addScaledVector(ray,distance)
   target.y=0
+  // Align the moving shadow footprint to complete light-space texels.
+  const step=54/sun.shadow.mapSize.x
+  for(const axis of [right,vertical]){
+   const d=target.dot(axis)
+   target.addScaledVector(axis,Math.round(d/step)*step-d)
+  }
   sun.target.position.copy(target)
   sun.position.copy(target).add(direction)
   renderer.shadowMap.needsUpdate=true
@@ -230,3 +238,4 @@ function addPaddockSurfaces(T,s,part){
  // Darker strip under the fascia, with a sunlit lip on the concourse.
  part(s,0x72796e,0,.097,R+32.8,146,.014,4)
 }
+

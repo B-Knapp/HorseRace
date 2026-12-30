@@ -7,13 +7,14 @@ const parkPosts=[
  {m:287,lane:-18,type:'van'}, {m:357,lane:-17,type:'tender'},
  {m:460,lane:-18,type:'tractor'}, {m:561,lane:-17,type:'van'}
 ]
-function addParkStaff(T,s,assets){
+function addParkStaff(T,s,assets,renderer){
+ const load=parkFleet(T,renderer)
  const green=0x184637,cream=0xf1e5c9,gold=0xd9ad54,iron=0x35454a,ink=0x19222c,
   tyre=0x232527,hub=0xaea99a,glass=0x426575,red=0xa33329,white=0xf8f5e7
  const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,16),new T.SphereGeometry(.5,10,7)]
  const material=new T.MeshStandardMaterial({roughness:.77})
  const dummy=new T.Object3D(),colour=new T.Color(),up=new T.Vector3(0,1,0)
- const V=(...a)=>new T.Vector3(...a),yards=[],beacons=[]
+ const V=(...a)=>new T.Vector3(...a),yards=[]
  // Instance by equipment yard so the camera can cull a complete installation.
  function station(m,lane){
   const [x,z,yaw]=track(m,lane),group=new T.Group()
@@ -111,6 +112,8 @@ function addParkStaff(T,s,assets){
   // Recessed pull-off connected to the inner service road.
   const pad=new T.Mesh(new T.PlaneGeometry(9,8),gravel)
   pad.rotation.x=-Math.PI/2;pad.position.set(0,.024,2.5);group.add(pad)
+  // Preserve the original vehicle as a fallback until its replacement is ready.
+  const fallbackStart=group.children.length
   const wheels=(x,r,z)=>{
    for(const side of [-1,1]){
     const disc=(c,offset,d,w)=>b(c,x,r+.024,side*(z+offset),d,w,d,1,Math.PI/2)
@@ -167,13 +170,77 @@ function addParkStaff(T,s,assets){
     if(van)makeSign(T,group,'COURSE STAFF',-1.297,1.561,sign*.922,1.51,.371,sign<0?Math.PI:0)
    }
   }
-  const bulb=new T.Mesh(shapes[1],new T.MeshStandardMaterial({color:0xe48722,emissive:0xff8b06}))
-  bulb.position.set(tractor?-.91:.28,tractor?2.82:2.139,0);bulb.scale.set(.18,.198,.18)
-  group.add(bulb);beacons.push(bulb)
+  finish(tractor?8:5)
+  const fallback=group.children.slice(fallbackStart)
   shadow(0,0,6.5,3.64)
-  official(2.92,.025,1.16,id)
-  finish(4.75)
+  const key=tractor?'tractor':van?'van':post.m===89?'utility':'estate'
+  load(key,obj=>{
+   group.remove(...fallback)
+   for(const item of fallback){
+    if(item.isInstancedMesh)item.dispose()
+    else {item.geometry.dispose();item.material.map?.dispose();item.material.dispose()}
+   }
+   obj.position.y=.027;group.add(obj)
+  })
+  // Keep the attendant independent of the replaceable vehicle batch.
+  const attendant=station(post.m,post.lane)
+  attendant.official(3.16,.025,1.16,id)
+  attendant.finish(tractor?8:5)
+  if(tractor){
+   const tank=post.m===198
+   pad.scale.x=1.45;pad.position.x=-1.9
+   load(tank?'V36':'V37',obj=>{
+    obj.position.set(tank?-4.39:-3.64,.026,0)
+    group.add(obj);shadow(tank?-4:-3.45,0,4.2,tank?2.75:4)
+   })
+
+  }
  }
+ function transport(m,television){
+  load('truck',obj=>{
+   const {group,bit,finish,shadow}=station(m,-20)
+   const pad=new T.Mesh(new T.PlaneGeometry(12,8),gravel)
+   pad.rotation.x=-Math.PI/2;pad.position.set(0,.024,2);group.add(pad)
+   obj.position.y=.027;group.add(obj);shadow(0,0,9,4)
+   for(const side of [-1,1]){
+    const z=side*1.403
+    bit(green,-.98,1.27,z,4.84,.21,.04)
+    bit(gold,-.98,1.43,z,4.84,.045,.04)
+    makeSign(T,group,television?'PARK TV   •   OB 1':'BELLWEATHER STUD',-1,1.98,z*1.024,3.44,.63,side<0?Math.PI:0)
+    if(!television)for(let i=0;i<4;i++){
+     const x=-2.8+i*1.17
+     bit(iron,x,2.84,z,.91,.55,.049)
+     bit(glass,x,2.84,z*1.022,.83,.46,.035)
+     bit(cream,x,2.84,z*1.04,.05,.47,.03)
+    }
+   }
+   if(television){
+    bit(iron,-2.68,4.47,0,.095,2.12,.095,1)
+    for(let j=0;j<4;j++)bit(iron,-2.68,5.47-j*.16,0,.055,.043,1.1-j*.13)
+    bit(cream,.04,3.63,0,1.45,.25,.98)
+    for(let i=0;i<2;i++){
+     const x=-4.12-i*.73
+     bit(ink,x,.35,0,.61,.38,.61,1,Math.PI/2)
+     for(const z of [-.21,.21])bit(iron,x,.35,z,.66,.05,.66,1,Math.PI/2)
+    }
+   }else{
+    bit(green,-3.46,1.65,0,.08,2.5,2.49)
+    for(let j=0;j<8;j++)bit(iron,-3.52,.6+j*.29,0,.05,.045,2.37)
+   }
+   finish(8)
+  })
+ }
+ transport(245,false);transport(396,true)
+ const lot=station(321,-20)
+ const surface=new T.Mesh(new T.PlaneGeometry(21,9),gravel)
+ surface.rotation.x=-Math.PI/2;surface.position.set(0,.024,1.5);lot.group.add(surface)
+ for(let i=0;i<=6;i++)lot.bit(cream,-9+i*3,.031,0,.075,.012,5.4)
+ ;['estate','sedan','utility','sedan','estate'].forEach((key,i)=>load(key,obj=>{
+  const x=-7.5+i*3+(i>2?3:0)
+  obj.position.set(x,.027,0);obj.rotation.y=(i%2?1:-1)*Math.PI/2+.028*(i-2)
+  lot.group.add(obj);lot.shadow(x,0,3.12,6)
+ }))
+ lot.finish(12)
  let n=0
  parkPosts.forEach((post,i)=>post.type==='tower'?observation(post,++n):vehicle(post,i))
  const eye=V(),dir=V(),offset=V()
@@ -189,6 +256,5 @@ function addParkStaff(T,s,assets){
    const back=shot==='Infield'&&m>=TURN_IN&&m<FINAL_TURN
    group.visible=!(lane<0&&(nearBend||back))&&(depth>radius+3||depth < -radius)
   }
-  for(const [i,light] of beacons.entries())light.material.emissiveIntensity=.08+.7*Math.max(0,Math.cos(seconds*4.2+i*2.4))**9
  }
 }

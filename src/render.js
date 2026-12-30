@@ -84,7 +84,7 @@ async function init3(asset){
  batch.forEach((o,i)=>{o.updateMatrix();inst.setMatrixAt(i,o.matrix);s.remove(o)})
  s.add(inst)
  }
- const staff=modern?addParkStaff(T,s,courseAssets):null
+ const staff=modern?addParkStaff(T,s,courseAssets,r):null
  const crowdLabel=document.getElementById("crowdBuild");if(crowdLabel)crowdLabel.textContent=spectatorModels?"Detailed spectators":"Classic spectators"
  const gate=makeStartingGate(T,s,part),attendants=makeGateAttendants(T,s,part,spectatorModels)
  const horses=makeStable(T,s,part,asset)
@@ -234,3 +234,4 @@ window.addEventListener('DOMContentLoaded',()=>{
   $('view').parentNode.after(note)
  })
 })
+
