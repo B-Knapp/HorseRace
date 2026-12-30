@@ -1,0 +1,23 @@
+BELLWEATHER PARK  /  0.59  /  VISUAL STUDIES
+
+All supplied models and photographic skins used here are CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+People
+CharacterCreator graphical exports by Kasper Olesen and MakeHuman contributors.
+https://github.com/kblood/CharacterCreator/tree/e41b9b4368fe923ea2d83e4e635b898ce233d815
+MakeHuman system skins by Data Collection AB, Joel Palmius and Jonas Hauquier.
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+Adaptations for this study include baked body and clothing shapes, cropped hidden geometry,
+resized textures, vertex colours, procedural hats and props and twelve custom IK loops.
+No animation source library is included.
+
+Fleet (source geometry and finishes for review)
+V01  Tevy Farm Tractor LOD1           https://tevy.dev/models/farm-tractor
+V02  Grab3D 1980s Van                 https://grab3d.com/models/vehicles/1980s-van/
+V03  Grab3D Off-Road 4x4              https://grab3d.com/models/vehicles/off-road-4x4/
+V04  Tevy Ambulance LOD1              https://tevy.dev/models/ambulance
+V05  Tevy Family Estate Car LOD1      https://tevy.dev/models/estate-car
+Wheel motion is added for inspection. The ambulance is a modern shape pending adaptation.
+
+Source selection and research by Frog Guy. Review numbers follow display order.
